@@ -3,8 +3,10 @@
 Build order for the Aedyn Climb digital prototype. See `CLAUDE.md` for architecture and
 rules decisions.
 
-Open design and rules questions are **not** tracked here — they live in
-[`open-questions.md`](open-questions.md), numbered so they can be answered by reference.
+Design and rules questions are **not** tracked here. Open ones live in
+[`open-questions.md`](open-questions.md), numbered Q1–Q28 so they can be answered by reference;
+answered ones move to [`closed-questions.md`](closed-questions.md) with the reasoning. This file
+tracks only *work*.
 
 **Principle: each phase is a decision point.** Do not merge phases. A wrong choice is cheap
 to fix at the end of its own phase and expensive to fix three phases later.
@@ -122,24 +124,20 @@ with Symbiosis", "the Consumer", "any card on the field", "your opponent's Harve
 targeting a **first-class schema field**, not prose in a description. Everything downstream
 depends on it — legality checks, the RL action space, and UI targeting highlights.
 
-**Handed up by 1b, in order of how much they constrain the model:**
+**Handed up by 1b**, in order of how much each constrains the model. The reasoning lives in
+[`open-questions.md`](open-questions.md); this is the ordering:
 
-1. **`MODIFY_EFFECT` — effects as operands.** Thunderstorm Behemoth doubles all Symbiosis
-   effects. Doubling is well-defined for an effect that *does* something (resolve it twice) and
-   **undefined** for one that grants a static condition — and Symbiosis is used both ways across
-   the set. Also unresolved: whose effects, and whether two Behemoths stack to 4×.
-2. **`TRIGGER_EFFECT` — triggers as addressable objects.** Coral Koi-Dragon fires another card's
-   Lie in Wait on demand, so a trigger cannot be a branch inside the code that owns it. This is
-   the constraint that shapes everything else, and it is why the model cannot be "run the effect
-   where the event happens".
-3. **`EXTRA_ATTACKS` — params that are queries.** Inferno Phoenix reads its attack count off the
-   board. Decide whether dynamic values are a general param type — if so, every int becomes
-   int-or-query and the RL feature encoding has to cope — or a contained special case.
-4. **Nested targeting.** If a triggered effect needs its own target, whose range and who chooses?
+1. **Q2 — `MODIFY_EFFECT`, effects as operands.** Thunderstorm Behemoth doubles Symbiosis
+   effects, so effects must be things other effects can take as arguments.
+2. **Q3 — `TRIGGER_EFFECT`, triggers as addressable objects.** Coral Koi-Dragon fires another
+   card's Lie in Wait on demand, so a trigger cannot be a branch inside the code that owns it.
+   This is why the model cannot be "run the effect where the event happens".
+3. **Q4 — parameters that are queries.** Inferno Phoenix reads its attack count off the board.
+4. **Q5 — activation costs**, and whether a cost gates the atoms after it.
 
 - [ ] `shared/protocol/card_schema.json` — JSON Schema for one card
 - [ ] All eight examples validate against it, and every `$todo` in `shared/cards/` is either
-      resolved or promoted to an open question here
+      resolved or promoted to a numbered question in `open-questions.md`
 - [ ] Symbiosis, Lie in Wait, Conqueror, Breakthrough, Frenzy, Strike, Enter all expressed as
       `{trigger, effect, target, params}` — **no special cases**
 
@@ -253,62 +251,6 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
       length, first-player advantage
 - [ ] Card cost sweeps: vary one card's cost, measure win-rate delta
 - [ ] Feed results back into `shared/cards/` — each balance change is a commit with a reason
-
----
-
-## Decisions log
-
-Questions this roadmap raised and closed, kept as the phase-by-phase record.
-**Everything still open lives in [`open-questions.md`](open-questions.md)**, numbered Q1–Q26 so
-it can be answered by reference. Settled decisions graduate to `CLAUDE.md` → *Resolved decisions*.
-
-- [x] **"Nearby" and diagonals.** **Resolved: Nearby is all 8 adjacent tiles; movement is
-      4-directional.** The game therefore has two different adjacency rules, deliberately:
-      *targeting* adjacency is 8, *movement* adjacency is 4. Stated outright here because that
-      split is exactly the kind of thing that gets implemented inconsistently — the engine must
-      not share one `neighbours()` helper between them. Affects Symbiosis, the most-used keyword
-      in the set.
-- [x] **Drain / Decay / Discard — three words, two concepts.** ~~Three verbs, one defined nowhere.~~
-      **Resolved: Discard deleted.** Drain = into the owner's Drained Zone (soft; returns on
-      reshuffle), and it means the same thing from hand or from the field. Decay = into the Decay
-      Zone, out of the game. Discard was an exact synonym for draining from hand. Ricon and Royal
-      Sovereign must be rewritten as Drain in 1d.
-- [x] **Movement geometry.** ~~Never stated anywhere.~~ **Resolved and written into `rules.md`
-      under the Movement Step.** Default movement is orthogonal only, like a rook; 1 movement
-      point per tile; cannot move through an occupied tile. **Move Diagonally** adds diagonal
-      steps at **1** point each — not 2 — and they may be taken **even when both adjacent
-      orthogonal tiles are occupied**. That last clause is the one the engine will get wrong:
-      the diagonal is a step in its own right, not a shortcut through those two tiles, so it
-      cannot be implemented as orthogonal pathfinding with a discount.
-- [x] **The `Type` column conflates two orthogonal fields.** ~~Token is a fifth card type.~~
-      The sheet's five values (Harvester, Starter, Creature, Fruit, Token) mix **where a card
-      comes from** with **what a card is**. Provisions is `Type = Starter` yet its frame carries
-      the Fruit symbol; Chomper is also `Type = Starter` and is a creature. **Resolved: split
-      into `source` × `type`.** `source` is `starter | aedyn` (already in `CLAUDE.md`); `type` is
-      `harvester | creature | fruit | token`. Lands in 1b, not 1c — 1b already writes both
-      Chomper (`starter` + `creature`) and Adamant Pear (`aedyn` + `fruit`).
-- [x] **Stat mismatches against `CLAUDE.md`.** ~~The sheet has Nobb at 3/5/2 (CLAUDE.md says 2/5/1)
-      and Chomper at 2/2/0 (CLAUDE.md says 2/2/1).~~ **Resolved: the spreadsheet is authoritative
-      for printed stats.** CLAUDE.md corrected to Nobb 3/5/2 and Chomper 2/2/0. The transformation
-      worked example is unaffected — it turns only on max HP 5 → 6.
-- [x] **`Exploration` was a cut mechanic.** **Resolved: deleted.** Removed from the registry and
-      from the chain-starters list in `rules.md`. The Ideas sheet still mentions "evolutions in an
-      exploration" under Hide; that is dead text too.
-- [x] **How many summons per Summon Step?** **Resolved: as many as you have free summon tiles.**
-      A creature may be placed on any unoccupied tile marked by a summon arrow on any of your
-      cards -- and summon arrows are **not exclusive to Harvesters**, a creature can carry one
-      too. So the summon rate is a board property that both players build up, not a flat one per
-      turn. Consequence for Phase 4: creature-heavy bags get better as the board grows, so the
-      bag-composition check must be run at several game lengths, not just from the opening hand.
-      Correction to the sheet: Nobb's Summon column is `v`, but **normal Nobb has no summon range
-      at all** -- he gains one front and one back (`N=1, S=1`) only on transforming. Being unable
-      to summon is a large part of why you transform.
-- [x] **`(N Mana)` on cards: gain or cost?** **Resolved: a positive `(N Mana)` is always a
-      gain.** Every Fruit is therefore free to eat and Root-positive; the buy cost is the only
-      price. Costs, when they are eventually needed, will be written either as `-N Mana` or as a
-      dedicated Pay keyword, and must gate the rest of the effect -- nothing after the cost
-      resolves until it is paid. Not needed for v1; decide the notation before the first card
-      wants it.
 
 ---
 

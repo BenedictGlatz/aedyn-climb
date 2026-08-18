@@ -160,3 +160,38 @@ def test_generated_doc_is_up_to_date() -> None:
     subprocess.run([sys.executable, str(GENERATOR_PATH)], check=True, capture_output=True)
     after = DOC_PATH.read_text(encoding="utf-8")
     assert before == after, "shared/docs/keywords.md is stale — run engine/tools/gen_keyword_doc.py"
+
+
+# --- question tracker ---------------------------------------------------------------------
+# open-questions.md is a working document, not generated, so these guard the two mistakes that
+# actually cost something: a duplicate number (two people answer different questions with the
+# same reference) and a question that is open and closed at the same time.
+
+OPEN_QUESTIONS_PATH = REPO_ROOT / "shared" / "docs" / "open-questions.md"
+CLOSED_QUESTIONS_PATH = REPO_ROOT / "shared" / "docs" / "closed-questions.md"
+QUESTION_PATTERN = re.compile(r"^- \[( |x)\] \*\*(Q\d+) — ", re.MULTILINE)
+
+
+def test_open_question_numbers_are_unique_and_contiguous() -> None:
+    text = OPEN_QUESTIONS_PATH.read_text(encoding="utf-8")
+    numbers = [int(qid[1:]) for _, qid in QUESTION_PATTERN.findall(text)]
+    assert numbers, "no questions found -- has the heading format changed?"
+    assert len(numbers) == len(set(numbers)), "duplicate question numbers"
+    assert numbers == sorted(numbers), "question numbers are out of order"
+    assert numbers == list(range(1, len(numbers) + 1)), f"gap in numbering: {numbers}"
+
+
+def test_open_questions_are_unticked_and_closed_ones_are_ticked() -> None:
+    """The checkbox is the signal. An open question with a tick reads as done at a glance."""
+    for path, expected in ((OPEN_QUESTIONS_PATH, " "), (CLOSED_QUESTIONS_PATH, "x")):
+        marks = {mark for mark, _ in QUESTION_PATTERN.findall(path.read_text(encoding="utf-8"))}
+        assert marks <= {expected}, f"{path.name}: unexpected checkbox states {marks}"
+
+
+def test_no_question_is_both_open_and_closed() -> None:
+    open_text = OPEN_QUESTIONS_PATH.read_text(encoding="utf-8")
+    open_ids = {qid for _, qid in QUESTION_PATTERN.findall(open_text)}
+    closed_headings = re.findall(r"^- \[x\] \*\*(.+?)\*\*", CLOSED_QUESTIONS_PATH.read_text(
+        encoding="utf-8"), re.MULTILINE)
+    clashes = [h for h in closed_headings if h.split(" — ")[0] in open_ids]
+    assert not clashes, f"questions listed as both open and closed: {clashes}"
