@@ -1,0 +1,162 @@
+"""Contract tests for the keyword registry.
+
+Per CLAUDE.md hard rule 5, the protocol schema is the contract: a change to it should break a
+Python test in the same commit. These tests are that break for the keyword registry.
+
+NOT COVERED YET — lands in Phase 1c, once cards exist:
+  * every keyword a card references exists in the registry (the foreign key)
+  * every `status: "v1"` keyword has a registered engine effect handler
+  * a card's keyword params match the registry's declared arity and types
+Without those, the registry can still drift from the engine. Do not skip them.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+REGISTRY_PATH = REPO_ROOT / "shared" / "protocol" / "keywords.json"
+LOCALE_PATH = REPO_ROOT / "shared" / "locales" / "en.json"
+GENERATOR_PATH = REPO_ROOT / "engine" / "tools" / "gen_keyword_doc.py"
+DOC_PATH = REPO_ROOT / "shared" / "docs" / "keywords.md"
+
+ID_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+@pytest.fixture(scope="module")
+def registry() -> dict[str, Any]:
+    return json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def keywords(registry: dict[str, Any]) -> list[dict[str, Any]]:
+    return registry["keywords"]
+
+
+@pytest.fixture(scope="module")
+def locale() -> dict[str, str]:
+    return json.loads(LOCALE_PATH.read_text(encoding="utf-8"))
+
+
+def test_ids_are_unique(keywords: list[dict[str, Any]]) -> None:
+    ids = [entry["id"] for entry in keywords]
+    duplicates = {kid for kid in ids if ids.count(kid) > 1}
+    assert not duplicates, f"duplicate keyword ids: {sorted(duplicates)}"
+
+
+def test_ids_are_screaming_snake_case(keywords: list[dict[str, Any]]) -> None:
+    bad = [entry["id"] for entry in keywords if not ID_PATTERN.match(entry["id"])]
+    assert not bad, f"ids must be SCREAMING_SNAKE_CASE: {bad}"
+
+
+@pytest.mark.parametrize("field", ["kind", "status", "defined_in"])
+def test_enum_fields_use_declared_vocabulary(
+    registry: dict[str, Any], keywords: list[dict[str, Any]], field: str
+) -> None:
+    allowed = set(registry["vocabularies"][field])
+    bad = {entry["id"]: entry[field] for entry in keywords if entry[field] not in allowed}
+    assert not bad, f"{field} values outside the declared vocabulary: {bad}"
+
+
+def test_trigger_uses_declared_vocabulary_or_null(
+    registry: dict[str, Any], keywords: list[dict[str, Any]]
+) -> None:
+    allowed = set(registry["vocabularies"]["trigger"]) | {None}
+    bad = {entry["id"]: entry["trigger"] for entry in keywords if entry["trigger"] not in allowed}
+    assert not bad, f"trigger values outside the declared vocabulary: {bad}"
+
+
+def test_trigger_kind_keywords_are_the_only_ones_with_a_trigger(
+    keywords: list[dict[str, Any]],
+) -> None:
+    """A trigger on a non-trigger kind would mean the effect model has two ways to say the
+    same thing, which is exactly the special-casing CLAUDE.md hard rule 2 forbids."""
+    bad = [
+        entry["id"]
+        for entry in keywords
+        if entry["trigger"] is not None and entry["kind"] != "trigger"
+    ]
+    assert not bad, f"non-trigger keywords carrying a trigger: {bad}"
+
+
+def test_params_are_well_formed(keywords: list[dict[str, Any]]) -> None:
+    for entry in keywords:
+        for param in entry["params"]:
+            assert "name" in param, f"{entry['id']}: param without a name"
+            assert "type" in param, f"{entry['id']}: param {param['name']} without a type"
+            unknown = set(param) - {"name", "type", "optional"}
+            assert not unknown, f"{entry['id']}: param {param['name']} has unknown keys {unknown}"
+
+
+def test_optional_params_come_last(keywords: list[dict[str, Any]]) -> None:
+    """Keeps the params list usable positionally, which the RL feature encoding will want."""
+    for entry in keywords:
+        seen_optional = False
+        for param in entry["params"]:
+            if param.get("optional"):
+                seen_optional = True
+            else:
+                assert not seen_optional, (
+                    f"{entry['id']}: required param {param['name']} follows an optional one"
+                )
+
+
+def test_every_key_resolves_in_the_locale(
+    keywords: list[dict[str, Any]], locale: dict[str, str]
+) -> None:
+    missing = [
+        key
+        for entry in keywords
+        for key in (entry["name_key"], entry["text_key"])
+        if key not in locale
+    ]
+    assert not missing, f"keys referenced by the registry but absent from en.json: {missing}"
+
+
+def test_locale_has_no_orphan_keyword_keys(
+    keywords: list[dict[str, Any]], locale: dict[str, str]
+) -> None:
+    referenced = {key for entry in keywords for key in (entry["name_key"], entry["text_key"])}
+    orphans = [
+        key for key in locale if key.startswith("keyword.") and key not in referenced
+    ]
+    assert not orphans, f"en.json keyword keys no registry entry references: {orphans}"
+
+
+def test_no_locale_string_is_empty(locale: dict[str, str]) -> None:
+    empty = [key for key, value in locale.items() if not value.strip()]
+    assert not empty, f"empty locale strings: {empty}"
+
+
+def test_used_by_entries_are_deduplicated(keywords: list[dict[str, Any]]) -> None:
+    for entry in keywords:
+        used_by = entry.get("used_by", [])
+        assert len(used_by) == len(set(used_by)), f"{entry['id']}: duplicate names in used_by"
+
+
+def test_proposed_keywords_come_from_cards(keywords: list[dict[str, Any]]) -> None:
+    """One direction only. A `proposed` keyword must be `cards-only` -- unratified wording can
+    only arise where the rules never said anything. The converse does not hold: `defined_in` is
+    permanent provenance, so a cards-only keyword stays cards-only after being ratified to v1."""
+    bad = [
+        entry["id"]
+        for entry in keywords
+        if entry["status"] == "proposed" and entry["defined_in"] != "cards-only"
+    ]
+    assert not bad, f"proposed keywords must be cards-only: {bad}"
+
+
+def test_generated_doc_is_up_to_date() -> None:
+    """The committed keywords.md must match what the generator produces. Guards the rule that
+    the markdown is a build product and never hand-edited."""
+    before = DOC_PATH.read_text(encoding="utf-8")
+    subprocess.run([sys.executable, str(GENERATOR_PATH)], check=True, capture_output=True)
+    after = DOC_PATH.read_text(encoding="utf-8")
+    assert before == after, "shared/docs/keywords.md is stale — run engine/tools/gen_keyword_doc.py"

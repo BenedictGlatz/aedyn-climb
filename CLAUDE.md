@@ -54,29 +54,102 @@ These deviate from `shared/docs/rules.md` and supersede it.
 The split existed to solve table reachability, but made the two halves functionally separate decks
 with random unequal faction distributions, and left deck-out undefined.
 
-- **One shared 80-card Aedyn deck.** Scout draws from its top.
-- **The Observation is a conveyor**: 5 ordered slots. A new card enters at slot 1 each turn; the
-  card in slot 5 decays. Self-cleaning market, creates buy-now urgency, and gives Scout a natural
-  formalisation (Scout already inserts a chosen card and decays one).
-- Physically, deck and Observation sit along the long side of the board; only the active player
-  handles them.
+- **One shared 80-card Aedyn deck**, placed at the middle-left of the board.
+- **Each player has their own Observation of 3 cards**, on their own side. The conveyor (new
+  card in slot 1 each turn, slot 5 decays) is REMOVED — it was tedious upkeep, forced one
+  player to operate the deck on the other's behalf, and burned ~30 cards per game to decay for
+  nothing.
+- **Refill on demand, never on a timer.** A slot only refills when a card leaves it. Board
+  state therefore only changes when something actually happened.
+- You normally buy from **your own** Observation.
+- **Cross-buy:** you may buy from the opponent's Observation for **+1 Root**. Nothing needs
+  reaching for — you point, they hand it over. Preserves the "if I don't take it, they will"
+  tension that private rows would otherwise remove.
+- **Refresh valve:** once per turn you may pay 1 Root to decay one card in your own Observation
+  and refill it. Exists because 3 slots is small and a row of three unaffordable cards would
+  otherwise freeze with no way out. Guarantees no stuck row without needing the right card in
+  hand.
+- **Scout** is now unambiguously about **your own** Observation: the chosen card goes into your
+  Observation and one of your Observation's cards decays. Scout is the premium version of the
+  refresh valve — choose from several instead of taking what comes.
+- **Opening reveal is 3 and 3**, not 3 and 2.
+- Physically, deck sits at the middle-left of the board; each player's Observation sits on
+  their own side, so both players can operate their own row without reaching across the table.
 
-**Consequence to price in:** with a shared deck, Scout becomes a *denial* tool — milling burns
-cards the opponent could have bought. Scout(4)/Scout(5) cards probably need re-costing.
+**Consequence to price in:** with a shared deck, Scout remains a *denial* tool — milling burns
+cards the opponent could have bought — and the denial angle sharpens further now that Scout also
+manages a smaller, private 3-slot row. Scout(4)/Scout(5) cards probably need re-costing.
+
+**Further consequences:**
+- The deck-out open question largely closes. Refill-on-take burns far fewer cards than the
+  conveyor did. Confirm empirically in Phase 4.
+- The 3/2 opening split was a first-player-advantage lever and is now gone. If Phase 4 shows the
+  starting player winning 55%+, the opening reveal is one of the few knobs left.
+- 6 cards face up instead of 5, and private rows raise between-player variance. Measure it,
+  don't assume the refresh valve absorbs it.
+- Phase 4 must check that the refresh valve (1 Root) and the cross-buy (+1 Root) actually
+  compete for the same marginal Root rather than one dominating.
+
+The digital version implements this **identically**. A computer could shuffle a conveyor for
+free, but if the two versions diverge the playtest data stops transferring back to the physical
+game, which is the entire point of building it.
 
 ### Harvester transformation (Normal → Root-Induced)
 
 Not in the rules PDF at all. A Harvester with a DNA symbol transforms when its condition is met
 (e.g. Nobb: HP ≤ 3).
 
-- **Track damage, not current HP.** Nobb is 2/5/1 → 3/6/1. At 3 HP (2 damage marked),
+- **Track damage, not current HP.** Nobb is 3/5/2 → 4/6/2. At 3 HP (2 damage marked),
   transformation gives max 6 with 2 damage = 4 HP, then `ENTER: HEAL(2)` → 6.
+  (`Stat Analysis.xlsx` is authoritative for printed stats; the Root-Induced side exists on no
+  sheet, so its 4/6/2 is the +1/+1/+0 delta this doc has always implied — confirm in Phase 1b.)
 - **State-based check, not a chained trigger.** Evaluated after a chain fully resolves; mandatory;
   cannot be responded to. Consistent with the existing "Strike is cancelled if HP reaches 0 in the
   same chain" rule.
 - Transformation **counts as entering the field** (Root-Induced Nobb has `ENTER: HEAL(2)`), but the
   Harvester keeps its tile, keeps its damage, does **not** become exhausted, and the change is
   one-way.
+
+---
+
+## Design frame: Starter Bag vs Aedyn
+
+"You pack a bag; the forest is random." The Starter Bag is chosen before the game. The Aedyn is
+a FIXED shared 80-card pool.
+
+- **The Aedyn carries variance. The Starter Bag carries skill.** A high-variance Aedyn card is
+  doing its job. A high-variance starter card is a design failure, because it was chosen
+  deliberately.
+- Because the Aedyn is fixed and shared, balancing is one pool against itself, not an open
+  combinatorial space. This is what makes the RL balance work tractable rather than degenerate.
+- "Win rate when in deck" is therefore a **clean metric** here: every game draws from the same
+  80 cards, so per-card numbers are comparable across every logged match. Phase 7 telemetry must
+  capture per card: times seen in Observation, times bought, times cross-bought, win rate given
+  purchase.
+- **Balance order:** tune the Aedyn first with a FIXED Starter Bag held constant. One variable
+  at a time — if both move you cannot attribute a win-rate shift to either. Starter pool
+  expansion comes after.
+- Expanding the starter pool reduces coincidence not through card count but because meaningful
+  pre-game choice converts randomness into a decision the player owns. 10-from-12 is barely a
+  choice; 10-from-60 is a real one.
+
+## Variance model
+
+Players drain their hand and draw 5 fresh cards every turn, from a 10-card bag. Consequence:
+
+There is no card-DRAW luck, only card-ORDER luck. Every player sees their whole bag roughly
+every two turns. No brick hands, no dead draws. The only randomness is sequencing — whether the
+right card appears on the turn its tile mattered.
+
+Therefore: a starter card is broken when it is an AUTO-INCLUDE, not when it is powerful. Power
+on a starter is symmetric because both players reliably see their good cards. Judge starters by
+whether they dominate bag construction, not by raw strength.
+
+The Root economy is the real constraint on bag construction. Root resets to 0 each turn and
+starter cards generate it via exhaust effects, so the bag is simultaneously the army and the
+entire income engine. Combat stats trade directly against affording anything from the Aedyn.
+Phase 4 check: if a greedy bot reliably affords 6-cost Aedyn cards by turn four, that tension is
+not biting hard enough.
 
 ---
 
@@ -130,11 +203,27 @@ rather than left to be derived: because retaliation requires the creatures to be
 each other, a Longshot creature struck from an adjacent tile **cannot retaliate**. That
 downside is intended.
 
+### Starter and Aedyn cards share one schema
+
+ONE card schema with a `source` field (`"starter" | "aedyn"`), not two types.
+
+Evidence: the starter card Chomper (2 attack / 2 HP / 0 movement, CONQUEROR + TAUNT, exhaust
+effect producing 1 Root) is structurally identical to an Aedyn creature apart from having no
+cost. Starter cards use the same factions and the same keyword vocabulary. Two types would
+duplicate everything for one absent field.
+
+Cost is therefore **nullable**. Decide explicitly in Phase 1 whether a starter's missing cost is
+`null` or `0` — the two behave very differently the first time an effect reads "cards costing 2
+or less." Chomper is added to the Phase 1b hand-written example cards as a seventh case,
+specifically to exercise the null-cost path.
+
 ---
 
 ## Open questions
 
-- **Deck-out.** 80 shared cards with two buyers and Scout milling runs dry. Options: reshuffle the
+- **Deck-out (largely closed).** With refill-on-demand Observations, far fewer cards burn than
+  the old conveyor consumed — the shared 80-card Aedyn should last far longer. Still confirm
+  empirically in Phase 4 rather than assume it away. If it does still matter: reshuffle the
   Aedyn decay pile once then hard stop, or never reshuffle and treat it as a clock. Mill-to-stall
   is a strategy an RL agent will find — treat that as a signal, not a bug.
 - **Chain priority windows.** The hardest engine piece. Every window where a player could respond
@@ -143,6 +232,10 @@ downside is intended.
   executes structured atoms, the two can disagree and players will trust the text. Decide in
   Phase 1c whether effect text is authored per-locale or *generated* from the effect atoms via
   templates — generation is more upfront work but makes drift impossible.
+- **Cross-buy surcharge scaling.** The +1 Root cross-buy tax is fixed on a variable income. At
+  turn-three income of 3-4 Root it is a third of the turn; late game it is rounding. Decide
+  whether it should scale, or whether "early-game threat, late-game freebie" is the intended
+  shape. Either is defensible; it should be deliberate.
 
 ---
 
