@@ -144,93 +144,12 @@ The chain is resolved from behind.
   - +Y HP
   - +Z Movement
 
-### Effect keywords — general mechanics (phase- and turn-specific)
+### Effect keywords
 
-**Draw (X)**
-Draw X cards from your Sproutbag.
+The keyword glossary lives in [`keywords.md`](keywords.md), generated from
+`shared/protocol/keywords.json`. It is the single source for what each keyword means, which
+cards use it, and whether it is implemented, proposed, reserved or deferred.
 
-**Enter: [Effect]**
-When the card enters the field, [Effect] is triggered.
-
-**Exhaust**
-The exhausted card can't move, declare attacks, retaliate, or activate effects until the end
-of its active turn (the turn it can enter the Action Phase).
-
-**Frenzy: Effect**
-Effect triggers if this card kills an opponent's creature.
-
-**In Range**
-This means the attack range (as well as the summoning range for Harvesters).
-
-**Nearby**
-A creature one tile away from the card (in every direction).
-
-**Scout (X)**
-Reveal X cards from the Aedyn Deck (on your side). Choose one. The other cards decay. Let 1
-card in the Observation decay and put the chosen card in the Observation.
-
-**Strike: Effect**
-Whenever this card attacks, chain Effect.
-
-**Swift**
-Enter the field unexhausted.
-
-### Other effects
-
-**Breakthrough**
-If your creature deals more damage to an opponent's creature than the opponent's creature
-has max. HP, deal excessive damage to the opponent's Harvester.
-
-**Conqueror**
-If your creature drains an enemy creature in your turn: it decays instead. You must move
-your creature to the position of the decayed creature. Counts as "Moved by effect".
-
-**Dive (X)**
-Deal X damage to your Harvester; the card becomes untargetable by attacks and effects this
-turn. It can't attack (if it attacked and you chain this effect, the attack is cancelled).
-This is a Quick Effect.
-
-**Fly**
-This card can move above other cards. Does not count as "Moved by effect".
-
-**Jump**
-This card can move onto another untapped card of yours and move into attack range of the
-card jumped on (only free tiles; can move above other cards). Counts as "Moved by effect".
-
-**Lie in Wait: X**
-Whenever an opponent's creature moves/is moved into range of this card (by movement or
-effect): X. Does not trigger if you are already in range.
-
-**Mobilize**
-Instead of draining this card after taking it from the Observation, put it on top of your
-deck.
-
-**Push (X) a creature**
-If possible, a creature is moved X tiles in the direction relative to the user of this
-effect.
-
-**Shoot High**
-This card can hit above other units.
-
-**Swap [with another card]**
-Swap tiles [with another card]. Can only be activated if there is no card in between,
-unless the activator has Shoot High. Counts as "Moved by effect".
-
-**Symbiosis: [Effect]**
-This card is treated like a card with Symbiosis. [Effect] triggers if another card with
-Symbiosis is nearby.
-
-**Taunt**
-If this card is in range of another card, that card has to attack this one.
-
-**Teleport [a card] [to a location]**
-[A card] is moved [to a location]. If the card is not defined, the card can teleport itself.
-If the location is not defined, [a card] is moved to a free space nearby.
-
-**Venomous**
-Any combat damage to creatures is enough to kill it (must be > 0, otherwise it is no
-damage).
-
-**Whirl [a card]**
-The attack range of [a card] becomes upside down (as if you would turn the card 180°) until
-end of turn.
+It is kept out of this file deliberately: the engine reads the registry, so a definition edited
+here and not there would silently disagree with the game. This document holds the game
+*procedure*; the glossary holds the *vocabulary*.
