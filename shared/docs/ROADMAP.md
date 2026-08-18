@@ -59,21 +59,56 @@ Decisions taken:
 
 Still to sign off before 1c: the naming of `TODO_LONGSHOT`.
 
-### 1b. Hand-written cards
+### 1b. Hand-written cards `[x]`
 
-Chosen to break the schema, not to be representative. Write these **by hand**, not via importer.
+Chosen to break the schema, not to be representative. Written **by hand**, not via importer.
+Eight cards in `shared/cards/`, each carrying a `$todo` list of what it could not settle.
 
-- [ ] **Coral Koi-Dragon** — two keywords + an effect that triggers *another card's* effect
-- [ ] **Nobb, the Forest's Apprentice** — DNA transformation condition
-- [ ] **Nobb, Root-Induced** — the transformed state; `ENTER` on a non-summon
-- [ ] **Adamant Pear** — a Fruit: no stats, targets a Consumer
-- [ ] **Inferno Phoenix** — variable count ("once for each nearby Symbiosis card")
-- [ ] **Thunderstorm Behemoth** — an effect that *modifies other effects*. The real test.
-- [ ] **Chomper** — starter card, exercises the null-cost path (`source: "starter"`,
+- [x] **Coral Koi-Dragon** — two keywords + an effect that triggers *another card's* effect
+- [x] **Nobb, the Forest's Apprentice** — DNA transformation condition
+- [x] **Nobb, Root-Induced** — the transformed state; `ENTER` on a non-summon
+- [x] **Adamant Pear** — a Fruit: no stats, targets a Consumer
+- [x] **Inferno Phoenix** — variable count ("once for each nearby Symbiosis card")
+- [x] **Thunderstorm Behemoth** — an effect that *modifies other effects*. The real test.
+- [x] **Chomper** — starter card, exercises the null-cost path (`source: "starter"`,
       CONQUEROR + TAUNT, exhaust effect producing 2 Root)
-- [ ] **Provisions** — the minimal Fruit and the only `source: "starter"` + `type: "fruit"` card;
-      no attack, HP or movement at all. Exercises the source × type split and the 2-Root rebalance
-      baseline (Provisions stays at 1).
+- [x] **Provisions** — the minimal Fruit and the only `source: "starter"` + `type: "fruit"` card;
+      no attack, HP or movement at all
+- [x] `engine/tests/test_cards.py` — 17 contract tests, including the card → keyword **foreign
+      key** that 1a deferred. It landed here rather than in 1c because it only needed cards to
+      exist, and it is the check that stops a card inventing a keyword the engine cannot run.
+
+**Card shape proposed by these eight** (1c formalises it as JSON Schema):
+
+```json
+{ "id", "name_key", "text_key",
+  "source": "starter|aedyn", "type": "harvester|creature|fruit|token",
+  "faction", "cost", "copies", "stats", "attack_pattern", "summon_pattern",
+  "keywords": ["FLY"],
+  "effects": [ { "trigger", "once_per_turn", "atoms": [ { "effect", "target", "params" } ] } ],
+  "transformation": { "into", "condition" } }
+```
+
+**Decided here:**
+
+- **A starter's cost is `null`, not `0`.** The sheet writes `0`, but it writes `0` for Harvesters
+  too, and those are certainly not purchasable — so the `0` is filler for *not applicable*. `null`
+  keeps starters out of any effect reading "cards costing 2 or less". Closes the `CLAUDE.md`
+  question.
+- **`atoms` is an ordered list.** Adamant Pear resolves a Root gain *and* a buff from one
+  activation, so `{trigger, effect}` was never going to be enough.
+- **The sheet's three effect columns are one field, not three.** Permanent / Once-per-turn /
+  Triggered-when-Exhausted become `trigger: PERMANENT | ACTIVATED | ON_EXHAUST` plus an
+  `once_per_turn` flag. Two fields would let a card claim to be both.
+- **Exhausting is a trigger source**, not only a cost — every starter creature hangs an effect
+  off it. Modelled as `ON_EXHAUST` so all effects keep one shape.
+
+**Four keywords the cards proved were missing**, added to the registry (now 50 entries):
+
+- `GAIN_ROOT` — `v1`. The most common effect in the game had no entry, because `rules.md` never
+  names it and the sheet writes a bare `(N Mana)`.
+- `TRIGGER_EFFECT`, `MODIFY_EFFECT`, `EXTRA_ATTACKS` — `proposed`. These are precisely what 1c
+  exists to settle; see below.
 
 ### 1c. Settle the effect model
 
@@ -84,12 +119,28 @@ with Symbiosis", "the Consumer", "any card on the field", "your opponent's Harve
 targeting a **first-class schema field**, not prose in a description. Everything downstream
 depends on it — legality checks, the RL action space, and UI targeting highlights.
 
+**Handed up by 1b, in order of how much they constrain the model:**
+
+1. **`MODIFY_EFFECT` — effects as operands.** Thunderstorm Behemoth doubles all Symbiosis
+   effects. Doubling is well-defined for an effect that *does* something (resolve it twice) and
+   **undefined** for one that grants a static condition — and Symbiosis is used both ways across
+   the set. Also unresolved: whose effects, and whether two Behemoths stack to 4×.
+2. **`TRIGGER_EFFECT` — triggers as addressable objects.** Coral Koi-Dragon fires another card's
+   Lie in Wait on demand, so a trigger cannot be a branch inside the code that owns it. This is
+   the constraint that shapes everything else, and it is why the model cannot be "run the effect
+   where the event happens".
+3. **`EXTRA_ATTACKS` — params that are queries.** Inferno Phoenix reads its attack count off the
+   board. Decide whether dynamic values are a general param type — if so, every int becomes
+   int-or-query and the RL feature encoding has to cope — or a contained special case.
+4. **Nested targeting.** If a triggered effect needs its own target, whose range and who chooses?
+
 - [ ] `shared/protocol/card_schema.json` — JSON Schema for one card
-- [ ] All six examples validate against it
+- [ ] All eight examples validate against it, and every `$todo` in `shared/cards/` is either
+      resolved or promoted to an open question here
 - [ ] Symbiosis, Lie in Wait, Conqueror, Breakthrough, Frenzy, Strike, Enter all expressed as
       `{trigger, effect, target, params}` — **no special cases**
 
-**Exit criteria:** all six cards round-trip cleanly and no keyword needed a bespoke field.
+**Exit criteria:** all eight cards round-trip cleanly and no keyword needed a bespoke field.
 
 ### 1d. Import the rest
 

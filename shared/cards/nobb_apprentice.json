@@ -1,0 +1,40 @@
+{
+  "$comment": "Hand-written Phase 1b example. A Harvester with a DNA symbol: carries a transformation condition, and is the only 1b card whose effect counts events that happened earlier in the turn.",
+  "id": "nobb_apprentice",
+  "name_key": "card.nobb_apprentice.name",
+  "text_key": "card.nobb_apprentice.text",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "jungle",
+  "cost": null,
+  "copies": 1,
+  "stats": { "attack": 3, "hp": 5, "movement": 2 },
+  "attack_pattern": { "N": 1, "NE": 1, "E": 0, "SE": 0, "S": 0, "SW": 0, "W": 0, "NW": 1 },
+  "summon_pattern": { "N": 0, "NE": 0, "E": 0, "SE": 0, "S": 0, "SW": 0, "W": 0, "NW": 0 },
+  "keywords": ["JUMP"],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "once_per_turn": true,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": { "select": "none" },
+          "params": {
+            "amount": { "count_of_events": { "event": "SWAP", "by": "self", "during": "turn" } }
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": {
+    "into": "nobb_root_induced",
+    "condition": { "stat_at_most": { "stat": "hp", "value": 3 } }
+  },
+  "art": "placeholder/nobb_apprentice.png",
+  "$todo": [
+    "Summon pattern is all zeros: normal Nobb CANNOT SUMMON AT ALL. This supersedes the sheet's Summon column ('v'). It is also the real transformation incentive -- far stronger than the stat delta.",
+    "'Gain 1 Root for each Swap this card did this turn' needs a per-turn event counter. First card to prove the engine must keep a turn-scoped event log, not just a board state.",
+    "Nobb has no Swap of his own -- the Swaps must come from Fruits or other cards. Confirm that is intended and not a missing keyword."
+  ]
+}

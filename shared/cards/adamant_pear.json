@@ -1,0 +1,35 @@
+{
+  "$comment": "Hand-written Phase 1b example. An Aedyn Fruit: no stats, targets a Consumer, and is the first card whose single activation resolves TWO atoms in order.",
+  "id": "adamant_pear",
+  "name_key": "card.adamant_pear.name",
+  "text_key": "card.adamant_pear.text",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "steppe",
+  "cost": 4,
+  "copies": 1,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "once_per_turn": true,
+      "atoms": [
+        { "effect": "GAIN_ROOT", "target": { "select": "none" }, "params": { "amount": 2 } },
+        {
+          "effect": "MODIFY_STATS",
+          "target": { "select": "consumer" },
+          "params": { "attack": 0, "hp": 3, "movement": 0, "duration": "END_OF_TURN" }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/adamant_pear.png",
+  "$todo": [
+    "Pairs a Root gain with a buff in one activation, so `atoms` has to be an ordered list rather than a single effect. This is why the shape is {trigger, once_per_turn, atoms[]} and not {trigger, effect}.",
+    "The (2 Root) is a GAIN, so eating the Pear is free and profitable once bought. The 4-Root buy price is the whole cost.",
+    "+3 HP until end of turn on a card that tracks damage rather than current HP: when the buff expires with 3 damage marked, does the card die? Needs a rule."
+  ]
+}

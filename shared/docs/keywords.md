@@ -6,12 +6,12 @@
 This is the glossary. `rules.md` holds the game procedure — zones, turn structure, the
 chain, Fruits — and no longer duplicates keyword definitions.
 
-Registry version 1 · 46 entries.
+Registry version 1 · 50 entries.
 
 | Status | Count | Meaning |
 |---|---|---|
-| `v1` | 36 | Implemented in v1 |
-| `proposed` | 0 | Proposed definitions — awaiting sign-off |
+| `v1` | 37 | Implemented in v1 |
+| `proposed` | 3 | Proposed definitions — awaiting sign-off |
 | `reserved` | 7 | Reserved — slot exists, no handler |
 | `deferred` | 3 | Deferred — documented, not shaped for |
 
@@ -109,7 +109,7 @@ An exhausted card cannot move, declare attacks, retaliate, or activate effects u
 
 **Used by (3):** Coralwhipper, Inferno Phoenix, Crimson Nightstalker
 
-> Overview sheet gives the physical synonym: Exhaust = Tap. Exhaust is both a state and an effect that applies that state; the registry treats it as one keyword.
+> Overview sheet gives the physical synonym: Exhaust = Tap. Exhaust is both a state and an effect that applies that state; the registry treats it as one keyword.Extended in 1b: exhausting is also a TRIGGER SOURCE. Every starter creature carries an ON_EXHAUST effect, so exhausting is both a cost the player chooses to pay and an event other effects hang off. Modelled as the ON_EXHAUST trigger rather than as an activated ability with an exhaust cost, so that all effects keep one uniform shape.
 
 #### Fly — `FLY`
 
@@ -130,6 +130,16 @@ The given effect triggers if this card kills an opponent's creature.
 **Used by (3):** Tharo, Mauler of Iron, Razorback Boar, Apex Ibex
 
 > rules.md says 'kills an opponent's creature' -- explicitly not the Harvester. Interacts with CONQUEROR, which converts a drain into a decay.
+
+#### Gain Root — `GAIN_ROOT`
+
+Gain X Root. Root resets to 0 at the start of your turn.
+
+**Kind:** activated · **Params:** `amount: int` · **Source:** cards-only
+
+**Used by (16):** Provisions, Chomper, Supersonic Beetle, Emberfox, Craxolobster, Nobb, the Forest's Apprentice, Inferno Phoenix, Adamant Pear, Venomplum, Zenzon, Enigma Berries, Crowngourd, Elemental Nectapple, Vortex Bloom, Valorheart Berries, Abyssal Tempora
+
+> Added in 1b. The single most common effect in the game had no registry entry, because rules.md never names it -- the sheet writes it as a bare '(N Mana)'. Resolved 1b: a positive (N Mana) is always a GAIN. Costs, when needed, get their own notation and must gate the atoms after them.
 
 #### Heal — `HEAL`
 
@@ -380,6 +390,42 @@ Turn the target card's attack pattern upside down, as though the card were rotat
 **Used by (2):** Butch, Executive of the Sunken, Vortex Bloom
 
 > CLAUDE.md: implemented as rotated[i] = pattern[(i+4) % 8] over the array form of the attack pattern. This keyword is the main reason the pattern encoding is radial rather than a grid.
+
+---
+
+## Proposed definitions — awaiting sign-off
+
+Used by real cards but **never defined in the rules**. The wording below was authored during Phase 1a and is a rules decision to accept or reject, not settled rules.
+
+#### Extra Attacks — `EXTRA_ATTACKS`
+
+This card may attack X additional times this turn. The count may be read from the board rather than printed.
+
+**Kind:** combat · **Params:** `count: int_or_dynamic` · **Source:** cards-only
+
+**Used by (1):** Inferno Phoenix
+
+> PROPOSED. Inferno Phoenix attacks once per nearby Symbiosis card, so the count is read off the board at resolution rather than printed. First card needing a param that is a QUERY, not a number -- 1c must decide whether dynamic values are a general param type or a special case here.
+
+#### Modify Effect — `MODIFY_EFFECT`
+
+Change how the target's effects resolve, rather than changing the board directly.
+
+**Kind:** modifier · **Params:** `target: target`, `keyword: keyword_id`, `multiplier: int` · **Source:** cards-only
+
+**Used by (1):** Thunderstorm Behemoth
+
+> PROPOSED -- the hardest entry in the set. 'Double all Symbiosis effects' takes effects as OPERANDS, so the model needs a defined meaning for doubling one. Resolving twice works for an effect that does something (gain Root, deal damage); it is undefined for one that grants a static condition. Two open questions: whose effects, and what doubling a non-repeatable effect means.
+
+#### Trigger — `TRIGGER_EFFECT`
+
+Resolve the named effect on the target card as though its own condition had been met.
+
+**Kind:** activated · **Params:** `target: target`, `keyword: keyword_id` *(optional)* · **Source:** cards-only
+
+**Used by (2):** Coral Koi-Dragon, Aquagem
+
+> PROPOSED -- 1c must settle this. Firing another card's effect on demand means a trigger cannot be an internal step of the code that owns it; it has to be an addressable object that something else can invoke. This is the single constraint that shapes the whole effect model.
 
 ---
 

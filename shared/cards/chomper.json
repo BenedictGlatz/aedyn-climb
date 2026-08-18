@@ -1,0 +1,29 @@
+{
+  "$comment": "Hand-written Phase 1b example. Exercises the null-cost path and the ON_EXHAUST trigger. Structurally identical to an Aedyn creature apart from having no cost -- the evidence for one shared card schema.",
+  "id": "chomper",
+  "name_key": "card.chomper.name",
+  "text_key": "card.chomper.text",
+  "source": "starter",
+  "type": "creature",
+  "faction": "mountain",
+  "cost": null,
+  "copies": 3,
+  "stats": { "attack": 2, "hp": 2, "movement": 0 },
+  "attack_pattern": { "N": 1, "NE": 1, "E": 0, "SE": 0, "S": 0, "SW": 0, "W": 0, "NW": 1 },
+  "summon_pattern": null,
+  "keywords": ["CONQUEROR", "TAUNT"],
+  "effects": [
+    {
+      "trigger": "ON_EXHAUST",
+      "once_per_turn": false,
+      "atoms": [
+        { "effect": "GAIN_ROOT", "target": { "select": "none" }, "params": { "amount": 2 } }
+      ]
+    }
+  ],
+  "art": "placeholder/chomper.png",
+  "$todo": [
+    "Rebalanced from 1 Root to 2 (see the balance commit). The spreadsheet still says (1 Mana); the 1d importer must not overwrite this back.",
+    "Movement 0 plus Conqueror is a deliberate tension: Conqueror FORCES a move onto the vacated tile, which is the only way Chomper ever moves."
+  ]
+}

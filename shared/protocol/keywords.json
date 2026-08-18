@@ -12,6 +12,9 @@
       "term"
     ],
     "trigger": [
+      "PERMANENT",
+      "ACTIVATED",
+      "ON_EXHAUST",
       "ENTER",
       "ON_STRIKE",
       "ON_KILL",
@@ -30,6 +33,32 @@
       "ideas-sheet",
       "claude-md",
       "overview-sheet"
+    ],
+    "card_source": [
+      "starter",
+      "aedyn"
+    ],
+    "card_type": [
+      "harvester",
+      "creature",
+      "fruit",
+      "token"
+    ],
+    "faction": [
+      "jungle",
+      "water",
+      "mountain",
+      "steppe"
+    ],
+    "direction": [
+      "N",
+      "NE",
+      "E",
+      "SE",
+      "S",
+      "SW",
+      "W",
+      "NW"
     ]
   },
   "keywords": [
@@ -85,7 +114,7 @@
         "Inferno Phoenix",
         "Crimson Nightstalker"
       ],
-      "notes": "Overview sheet gives the physical synonym: Exhaust = Tap. Exhaust is both a state and an effect that applies that state; the registry treats it as one keyword."
+      "notes": "Overview sheet gives the physical synonym: Exhaust = Tap. Exhaust is both a state and an effect that applies that state; the registry treats it as one keyword.Extended in 1b: exhausting is also a TRIGGER SOURCE. Every starter creature carries an ON_EXHAUST effect, so exhausting is both a cost the player chooses to pay and an event other effects hang off. Modelled as the ON_EXHAUST trigger rather than as an activated ability with an exhaust cost, so that all effects keep one uniform shape."
     },
     {
       "id": "FRENZY",
@@ -879,6 +908,111 @@
       "defined_in": "overview-sheet",
       "used_by": [],
       "notes": "DEFERRED. Named on the Overview sheet as a Lowica/White faction mechanic. No definition and no card. Likely a positional adjacency mechanic given the name, but that is a guess -- recorded, not designed."
+    },
+    {
+      "id": "GAIN_ROOT",
+      "name_key": "keyword.gain_root.name",
+      "text_key": "keyword.gain_root.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "amount",
+          "type": "int"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "used_by": [
+        "Provisions",
+        "Chomper",
+        "Supersonic Beetle",
+        "Emberfox",
+        "Craxolobster",
+        "Nobb, the Forest's Apprentice",
+        "Inferno Phoenix",
+        "Adamant Pear",
+        "Venomplum",
+        "Zenzon",
+        "Enigma Berries",
+        "Crowngourd",
+        "Elemental Nectapple",
+        "Vortex Bloom",
+        "Valorheart Berries",
+        "Abyssal Tempora"
+      ],
+      "notes": "Added in 1b. The single most common effect in the game had no registry entry, because rules.md never names it -- the sheet writes it as a bare '(N Mana)'. Resolved 1b: a positive (N Mana) is always a GAIN. Costs, when needed, get their own notation and must gate the atoms after them."
+    },
+    {
+      "id": "TRIGGER_EFFECT",
+      "name_key": "keyword.trigger_effect.name",
+      "text_key": "keyword.trigger_effect.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "keyword",
+          "type": "keyword_id",
+          "optional": true
+        }
+      ],
+      "status": "proposed",
+      "defined_in": "cards-only",
+      "used_by": [
+        "Coral Koi-Dragon",
+        "Aquagem"
+      ],
+      "notes": "PROPOSED -- 1c must settle this. Firing another card's effect on demand means a trigger cannot be an internal step of the code that owns it; it has to be an addressable object that something else can invoke. This is the single constraint that shapes the whole effect model."
+    },
+    {
+      "id": "MODIFY_EFFECT",
+      "name_key": "keyword.modify_effect.name",
+      "text_key": "keyword.modify_effect.text",
+      "kind": "modifier",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "keyword",
+          "type": "keyword_id"
+        },
+        {
+          "name": "multiplier",
+          "type": "int"
+        }
+      ],
+      "status": "proposed",
+      "defined_in": "cards-only",
+      "used_by": [
+        "Thunderstorm Behemoth"
+      ],
+      "notes": "PROPOSED -- the hardest entry in the set. 'Double all Symbiosis effects' takes effects as OPERANDS, so the model needs a defined meaning for doubling one. Resolving twice works for an effect that does something (gain Root, deal damage); it is undefined for one that grants a static condition. Two open questions: whose effects, and what doubling a non-repeatable effect means."
+    },
+    {
+      "id": "EXTRA_ATTACKS",
+      "name_key": "keyword.extra_attacks.name",
+      "text_key": "keyword.extra_attacks.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [
+        {
+          "name": "count",
+          "type": "int_or_dynamic"
+        }
+      ],
+      "status": "proposed",
+      "defined_in": "cards-only",
+      "used_by": [
+        "Inferno Phoenix"
+      ],
+      "notes": "PROPOSED. Inferno Phoenix attacks once per nearby Symbiosis card, so the count is read off the board at resolution rather than printed. First card needing a param that is a QUERY, not a number -- 1c must decide whether dynamic values are a general param type or a special case here."
     }
   ]
 }
