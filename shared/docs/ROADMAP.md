@@ -3,6 +3,9 @@
 Build order for the Aedyn Climb digital prototype. See `CLAUDE.md` for architecture and
 rules decisions.
 
+Open design and rules questions are **not** tracked here — they live in
+[`open-questions.md`](open-questions.md), numbered so they can be answered by reference.
+
 **Principle: each phase is a decision point.** Do not merge phases. A wrong choice is cheap
 to fix at the end of its own phase and expensive to fix three phases later.
 
@@ -253,49 +256,23 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 ---
 
-## Open questions
+## Decisions log
 
-Move to `CLAUDE.md` → Resolved Decisions as they're settled.
+Questions this roadmap raised and closed, kept as the phase-by-phase record.
+**Everything still open lives in [`open-questions.md`](open-questions.md)**, numbered Q1–Q26 so
+it can be answered by reference. Settled decisions graduate to `CLAUDE.md` → *Resolved decisions*.
 
-- [ ] **Deck-out (largely closed).** Refill-on-demand Observations burn far fewer cards than the
-      old conveyor — confirm empirically in Phase 4. If it does still matter: reshuffle Aedyn
-      decay once then hard stop, or never reshuffle as a clock?
-- [ ] **Cross-buy surcharge scaling.** Flat +1 Root tax, or one that scales with turn/income?
-      "Early-game threat, late-game freebie" may be intended — decide deliberately, not by default.
-- [ ] **Longshot naming.** Working name for "cannot attack at range 1". Alternatives: Standoff,
-      Siege. It has now entered the schema as `TODO_LONGSHOT` — deliberately unmistakable, so the
-      rename is forced rather than forgotten. Decide before 1d writes 80 JSON files against it.
-- [ ] **Fruit timing edge cases.** Chaining multiple Fruits on one Consumer; Fruits on the
-      opponent's cards.
 - [x] **"Nearby" and diagonals.** **Resolved: Nearby is all 8 adjacent tiles; movement is
       4-directional.** The game therefore has two different adjacency rules, deliberately:
       *targeting* adjacency is 8, *movement* adjacency is 4. Stated outright here because that
       split is exactly the kind of thing that gets implemented inconsistently — the engine must
       not share one `neighbours()` helper between them. Affects Symbiosis, the most-used keyword
       in the set.
-- [ ] **Jump / Fly / Teleport interactions** with occupied tiles and "Moved by effect".
-
-### Raised by Phase 1a
-
-None block 1a; all bite in 1c or 1d.
-
-- [ ] **"Mana" vs "Root".** The spreadsheet says *Mana* on all 133 rows; `rules.md` and `CLAUDE.md`
-      say *Root*. Confirm Root is canonical so the 1d importer renames rather than preserves.
 - [x] **Drain / Decay / Discard — three words, two concepts.** ~~Three verbs, one defined nowhere.~~
       **Resolved: Discard deleted.** Drain = into the owner's Drained Zone (soft; returns on
       reshuffle), and it means the same thing from hand or from the field. Decay = into the Decay
       Zone, out of the game. Discard was an exact synonym for draining from hand. Ricon and Royal
       Sovereign must be rewritten as Drain in 1d.
-- [ ] **Tribes / subtypes.** Cards reference "your Beetles", "a non-forest creature", "green
-      cards", "blue cards", "mountain-creatures", "can only be eaten by blue cards". Needs a
-      `subtypes` field on the card schema in 1c. Is *forest* a synonym for *Jungle*?
-- [ ] **Faction naming, two systems.** Overview sheet: Tenagu (Green), Owiya (Blue), Balson Peaks
-      (Brown), Lowica (White). First Set sheet: Jungle, Water, Mountain, Steppe. Overview cell J15
-      also shows a cycle `Jungle > Water > Mountain > Valley > Jungle` using *Valley*, not
-      *Steppe* — possibly a faction advantage wheel that appears in no rule.
-- [ ] **Attack pattern glyphs beyond `CLAUDE.md`'s translation table.** The sheet uses `x`
-      (Dalora, Crimson Nightstalker, Coralwhipper — appears to mean the four diagonals) and `^x2`
-      (Tharo). Confirm, don't guess: a Harvester's summon range depends on it.
 - [x] **Movement geometry.** ~~Never stated anywhere.~~ **Resolved and written into `rules.md`
       under the Movement Step.** Default movement is orthogonal only, like a rook; 1 movement
       point per tile; cannot move through an occupied tile. **Move Diagonally** adds diagonal
@@ -310,33 +287,13 @@ None block 1a; all bite in 1c or 1d.
       into `source` × `type`.** `source` is `starter | aedyn` (already in `CLAUDE.md`); `type` is
       `harvester | creature | fruit | token`. Lands in 1b, not 1c — 1b already writes both
       Chomper (`starter` + `creature`) and Adamant Pear (`aedyn` + `fruit`).
-- [ ] **Token lifecycle.** Shieldog (summoned by Bronn) is `type: token`. Does a Token decay when
-      it leaves the field, or cease to exist? Only the lifecycle question is still open.
-- [ ] **Duplicate cards with divergent data.** Thunderhoove's two copies have different attack
-      patterns (`\ ^(2) /, / \` vs `\(2) ^ /(2), / \`); Feastweaver's three copies likewise
-      (`<\ />` vs `<^>` twice). One of each is a typo — the importer must **not** silently pick one.
 - [x] **Stat mismatches against `CLAUDE.md`.** ~~The sheet has Nobb at 3/5/2 (CLAUDE.md says 2/5/1)
       and Chomper at 2/2/0 (CLAUDE.md says 2/2/1).~~ **Resolved: the spreadsheet is authoritative
       for printed stats.** CLAUDE.md corrected to Nobb 3/5/2 and Chomper 2/2/0. The transformation
       worked example is unaffected — it turns only on max HP 5 → 6.
-- [ ] **"Nobb, Root-Induced" is not in the spreadsheet**, and no card carries a DNA symbol at all —
-      the whole transformation mechanic is currently `CLAUDE.md`-only. 1b must author it. Its
-      **4/6/2** is an inference from the +1/+1/+0 delta CLAUDE.md implied, not a printed stat line.
-      Confirm the delta (and Nobb's transform condition, HP ≤ 3) when 1b writes the card.
-- [ ] **`ENTER` has no card.** Defined in `rules.md`, used by zero First Set cards. Either the
-      effect columns are incomplete or the keyword was written speculatively.
 - [x] **`Exploration` was a cut mechanic.** **Resolved: deleted.** Removed from the registry and
       from the chain-starters list in `rules.md`. The Ideas sheet still mentions "evolutions in an
       exploration" under Hide; that is dead text too.
-- [ ] **Starter bag composition is no longer a hard rule.** The 7 Provisions + 3 creatures split
-      is now a *default*, not a law -- the economy is meant to enforce it. Originally both
-      Provisions and starter creatures produced 1 Root, which made Provisions strictly dominant
-      (from hand, unconditional) and pushed the optimum toward **more** than 7, not fewer.
-      **Rebalanced: starter creatures now produce 2 Root on exhaust.** A creature is now an
-      investment with a payback period -- it costs a summon tile and forfeits its attack and
-      movement on the turn it pays, but out-earns a Provisions once established. Phase 4 must
-      measure whether the payback period is short enough: run 7/3 against 9/1 and against 5/5,
-      over full games rather than opening hands, since summon capacity grows during the game.
 - [x] **How many summons per Summon Step?** **Resolved: as many as you have free summon tiles.**
       A creature may be placed on any unoccupied tile marked by a summon arrow on any of your
       cards -- and summon arrows are **not exclusive to Harvesters**, a creature can carry one
@@ -352,13 +309,6 @@ None block 1a; all bite in 1c or 1d.
       dedicated Pay keyword, and must gate the rest of the effect -- nothing after the cost
       resolves until it is paid. Not needed for v1; decide the notation before the first card
       wants it.
-- [ ] **There is no bag construction space yet.** The starter pool is 5 cards: Provisions plus one
-      creature per faction (Supersonic Beetle, Chomper, Emberfox, Craxolobster), each faction's bag
-      being exactly 7 + 3. Removing the composition rule is a rule removal today and a feature
-      later; per `CLAUDE.md`, expanding the starter pool comes **after** the Aedyn is tuned.
-- [ ] **300-line file limit vs. data files.** `CLAUDE.md` sets a 300-line max per file.
-      `keywords.json` is already ~700 lines and the 1d card JSON will be far larger however it is
-      split. Amend the rule to apply to code, not data.
 
 ---
 

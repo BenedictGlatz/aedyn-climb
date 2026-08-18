@@ -1013,6 +1013,29 @@
         "Inferno Phoenix"
       ],
       "notes": "PROPOSED. Inferno Phoenix attacks once per nearby Symbiosis card, so the count is read off the board at resolution rather than printed. First card needing a param that is a QUERY, not a number -- 1c must decide whether dynamic values are a general param type or a special case here."
+    },
+    {
+      "id": "DAMAGE",
+      "name_key": "keyword.damage.name",
+      "text_key": "keyword.damage.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "amount",
+          "type": "int"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "used_by": [
+        "Nobb, the Forest's Apprentice"
+      ],
+      "notes": "Added in 1b. Damage dealt by an EFFECT rather than by combat. rules.md only ever describes damage as a strike outcome, which is why the 1a extraction never saw it. Marks damage, never reduces current HP -- Harvester transformation depends on the distinction."
     }
   ]
 }

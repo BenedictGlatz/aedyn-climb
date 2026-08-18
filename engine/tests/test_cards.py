@@ -212,3 +212,28 @@ def test_transformed_cards_do_not_transform_again(cards: list[dict[str, Any]]) -
         assert by_id[transformation["into"]].get("transformation") is None, (
             f"{card['id']} transforms into a card that transforms again"
         )
+
+
+def test_every_effect_declares_a_cost(cards: list[dict[str, Any]]) -> None:
+    """`cost` is explicit even when free. An optional field that means something by its absence
+    is how a schema rots -- and activation costs are real: Nobb's Teleport costs 1 Root, which is
+    a different number from the buy cost in the card's top-right corner."""
+    for card in cards:
+        for effect in card["effects"]:
+            assert "cost" in effect, f"{card['id']}: effect without an explicit cost"
+            cost = effect["cost"]
+            if cost is None:
+                continue
+            assert set(cost) <= {"root"}, f"{card['id']}: unknown cost kind {sorted(cost)}"
+            assert isinstance(cost["root"], int) and cost["root"] > 0, card["id"]
+
+
+def test_only_activated_effects_cost_anything(cards: list[dict[str, Any]]) -> None:
+    """A permanent or triggered effect with a price has no window in which to pay it."""
+    bad = [
+        card["id"]
+        for card in cards
+        for effect in card["effects"]
+        if effect["cost"] is not None and effect["trigger"] != "ACTIVATED"
+    ]
+    assert not bad, f"non-activated effects carrying a cost: {bad}"

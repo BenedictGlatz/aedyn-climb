@@ -16,6 +16,7 @@
     {
       "trigger": "PERMANENT",
       "once_per_turn": false,
+      "cost": null,
       "atoms": [
         {
           "effect": "EXTRA_ATTACKS",
@@ -36,6 +37,7 @@
     {
       "trigger": "ACTIVATED",
       "once_per_turn": true,
+      "cost": null,
       "atoms": [
         { "effect": "GAIN_ROOT", "target": { "select": "none" }, "params": { "amount": 3 } }
       ]
@@ -43,6 +45,7 @@
     {
       "trigger": "ON_EXHAUST",
       "once_per_turn": false,
+      "cost": null,
       "atoms": [
         {
           "effect": "EXHAUST",

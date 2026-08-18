@@ -6,11 +6,11 @@
 This is the glossary. `rules.md` holds the game procedure — zones, turn structure, the
 chain, Fruits — and no longer duplicates keyword definitions.
 
-Registry version 1 · 50 entries.
+Registry version 1 · 51 entries.
 
 | Status | Count | Meaning |
 |---|---|---|
-| `v1` | 37 | Implemented in v1 |
+| `v1` | 38 | Implemented in v1 |
 | `proposed` | 3 | Proposed definitions — awaiting sign-off |
 | `reserved` | 7 | Reserved — slot exists, no handler |
 | `deferred` | 3 | Deferred — documented, not shaped for |
@@ -50,6 +50,16 @@ If this creature drains an enemy creature during your turn, that creature decays
 **Used by (7):** Tharo, Mauler of Iron, Chomper, Buffo, Thunderhoove, Ice Golem, Doralu Twinhorn, Crowngourd
 
 > Converts drain into decay and forces a move onto the vacated tile. The move counts as MOVED_BY_EFFECT, so it can trigger the opponent's LIE_IN_WAIT.
+
+#### Damage — `DAMAGE`
+
+Mark X damage on the target. Damage is marked, never subtracted from a current-HP counter.
+
+**Kind:** activated · **Params:** `amount: int`, `target: target` · **Source:** cards-only
+
+**Used by (1):** Nobb, the Forest's Apprentice
+
+> Added in 1b. Damage dealt by an EFFECT rather than by combat. rules.md only ever describes damage as a strike outcome, which is why the 1a extraction never saw it. Marks damage, never reduces current HP -- Harvester transformation depends on the distinction.
 
 #### Decay — `DECAY`
 

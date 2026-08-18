@@ -160,10 +160,10 @@
   "card.chomper.text": "Conqueror, Taunt. Exhaust: gain 2 Root.",
 
   "card.nobb_apprentice.name": "Nobb, the Forest's Apprentice",
-  "card.nobb_apprentice.text": "Jump. Gain 1 Root for each Swap this card did this turn.",
+  "card.nobb_apprentice.text": "Jump. 1 Root: Teleport. Deal 1 damage to Nobb. Enter Root-Induced State when your HP is 3 or less.",
 
   "card.nobb_root_induced.name": "Nobb, Root-Induced",
-  "card.nobb_root_induced.text": "Jump. Enter: heal 2. Gain 1 Root for each Swap this card did this turn.",
+  "card.nobb_root_induced.text": "Enter: Heal 2. Jump. 1 Root: Teleport.",
 
   "card.adamant_pear.name": "Adamant Pear",
   "card.adamant_pear.text": "Gain 2 Root. The Consumer gains 0/+3/0 until end of turn.",
@@ -175,5 +175,8 @@
   "card.thunderstorm_behemoth.text": "Double all Symbiosis effects. Draw 2.",
 
   "card.coral_koi_dragon.name": "Coral Koi-Dragon",
-  "card.coral_koi_dragon.text": "Fly, Shoot High. Trigger a Lie in Wait effect in range."
+  "card.coral_koi_dragon.text": "Fly, Shoot High. Trigger a Lie in Wait effect in range.",
+
+  "keyword.damage.name": "Damage",
+  "keyword.damage.text": "Mark X damage on the target. Damage is marked, never subtracted from a current-HP counter."
 }

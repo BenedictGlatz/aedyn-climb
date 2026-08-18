@@ -99,10 +99,12 @@ game, which is the entire point of building it.
 Not in the rules PDF at all. A Harvester with a DNA symbol transforms when its condition is met
 (e.g. Nobb: HP ≤ 3).
 
-- **Track damage, not current HP.** Nobb is 3/5/2 → 4/6/2. At 3 HP (2 damage marked),
+- **Track damage, not current HP.** Nobb is 2/5/1 → 3/6/2. At 3 HP (2 damage marked),
   transformation gives max 6 with 2 damage = 4 HP, then `ENTER: HEAL(2)` → 6.
-  (`Stat Analysis.xlsx` is authoritative for printed stats; the Root-Induced side exists on no
-  sheet, so its 4/6/2 is the +1/+1/+0 delta this doc has always implied — confirm in Phase 1b.)
+- **The printed card frame is authoritative for stats, not `Stat Analysis.xlsx`.** Established in
+  Phase 1b: the sheet has Nobb at 3/5/2 with attack pattern `\^/` and an effect about counting
+  Swaps. The card says 2/5/1, `\ /`, and "Teleport, deal 1 damage to Nobb". Nothing matches, so
+  the sheet is stale wherever a printed card exists. The 1d importer must treat it accordingly.
 - **State-based check, not a chained trigger.** Evaluated after a chain fully resolves; mandatory;
   cannot be responded to. Consistent with the existing "Strike is cancelled if HP reaches 0 in the
   same chain" rule.

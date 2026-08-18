@@ -16,6 +16,7 @@
     {
       "trigger": "ACTIVATED",
       "once_per_turn": true,
+      "cost": null,
       "atoms": [
         {
           "effect": "TRIGGER_EFFECT",

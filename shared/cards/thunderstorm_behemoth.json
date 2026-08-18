@@ -16,6 +16,7 @@
     {
       "trigger": "PERMANENT",
       "once_per_turn": false,
+      "cost": null,
       "atoms": [
         {
           "effect": "MODIFY_EFFECT",
@@ -32,6 +33,7 @@
     {
       "trigger": "ACTIVATED",
       "once_per_turn": true,
+      "cost": null,
       "atoms": [
         { "effect": "DRAW", "target": { "select": "none" }, "params": { "count": 2 } }
       ]

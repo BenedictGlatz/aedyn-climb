@@ -16,6 +16,7 @@
     {
       "trigger": "ACTIVATED",
       "once_per_turn": true,
+      "cost": null,
       "atoms": [
         { "effect": "GAIN_ROOT", "target": { "select": "none" }, "params": { "amount": 2 } },
         {
