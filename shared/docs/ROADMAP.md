@@ -213,14 +213,12 @@ Move to `CLAUDE.md` → Resolved Decisions as they're settled.
       rename is forced rather than forgotten. Decide before 1d writes 80 JSON files against it.
 - [ ] **Fruit timing edge cases.** Chaining multiple Fruits on one Consumer; Fruits on the
       opponent's cards.
-- [ ] **"Nearby" and diagonals.** Rules say one tile in every direction — confirm this includes
-      diagonals, and that it's consistent with the 8-direction pattern encoding.
-      **Sharpened by 1a:** now that *movement* is settled as orthogonal-only, the tempting
-      inference is that adjacency is orthogonal too. It probably isn't — attack patterns already
-      use all eight directions (`\ ^ /`), and Nearby is a targeting term, not a movement one. So
-      Nearby is very likely all 8 tiles while movement is 4. Worth stating outright, because two
-      different adjacency rules in one game is exactly the kind of thing that gets implemented
-      inconsistently. Affects Symbiosis, which is the most-used keyword in the set.
+- [x] **"Nearby" and diagonals.** **Resolved: Nearby is all 8 adjacent tiles; movement is
+      4-directional.** The game therefore has two different adjacency rules, deliberately:
+      *targeting* adjacency is 8, *movement* adjacency is 4. Stated outright here because that
+      split is exactly the kind of thing that gets implemented inconsistently — the engine must
+      not share one `neighbours()` helper between them. Affects Symbiosis, the most-used keyword
+      in the set.
 - [ ] **Jump / Fly / Teleport interactions** with occupied tiles and "Moved by effect".
 
 ### Raised by Phase 1a
@@ -251,9 +249,15 @@ None block 1a; all bite in 1c or 1d.
       orthogonal tiles are occupied**. That last clause is the one the engine will get wrong:
       the diagonal is a step in its own right, not a shortcut through those two tiles, so it
       cannot be implemented as orthogonal pathfinding with a discount.
-- [ ] **Token is a fifth card type.** The Type column has Harvester, Starter, Creature, Fruit and
-      **Token** (Shieldog, summoned by Bronn). Token appears nowhere in `CLAUDE.md` or `rules.md`.
-      Does a Token decay when it leaves the field, or cease to exist?
+- [x] **The `Type` column conflates two orthogonal fields.** ~~Token is a fifth card type.~~
+      The sheet's five values (Harvester, Starter, Creature, Fruit, Token) mix **where a card
+      comes from** with **what a card is**. Provisions is `Type = Starter` yet its frame carries
+      the Fruit symbol; Chomper is also `Type = Starter` and is a creature. **Resolved: split
+      into `source` × `type`.** `source` is `starter | aedyn` (already in `CLAUDE.md`); `type` is
+      `harvester | creature | fruit | token`. Lands in 1b, not 1c — 1b already writes both
+      Chomper (`starter` + `creature`) and Adamant Pear (`aedyn` + `fruit`).
+- [ ] **Token lifecycle.** Shieldog (summoned by Bronn) is `type: token`. Does a Token decay when
+      it leaves the field, or cease to exist? Only the lifecycle question is still open.
 - [ ] **Duplicate cards with divergent data.** Thunderhoove's two copies have different attack
       patterns (`\ ^(2) /, / \` vs `\(2) ^ /(2), / \`); Feastweaver's three copies likewise
       (`<\ />` vs `<^>` twice). One of each is a typo — the importer must **not** silently pick one.
@@ -270,6 +274,31 @@ None block 1a; all bite in 1c or 1d.
 - [x] **`Exploration` was a cut mechanic.** **Resolved: deleted.** Removed from the registry and
       from the chain-starters list in `rules.md`. The Ideas sheet still mentions "evolutions in an
       exploration" under Hide; that is dead text too.
+- [ ] **Starter bag composition is no longer a hard rule.** The 7 Provisions + 3 creatures split
+      is now a *default*, not a law — the economy is meant to enforce it. **Verify in Phase 4,
+      because the removed rule was a floor, not a ceiling.** Both Provisions and starter creatures
+      produce exactly 1 Root, but Provisions produces it from hand, unconditionally, while a
+      creature must first be summoned (consuming the once-per-turn Summon Step) and must then
+      exhaust, forfeiting its attack and movement. Provisions therefore *strictly dominates* as an
+      income source, so the pressure is toward **more** than 7, not fewer. A 10-Provisions bag is
+      the degenerate line an RL agent will find. The check: does a bot running 9–10 Provisions beat
+      the 7/3 default? If it does, the ratio needs a rule again, or creatures need to pay better.
+- [ ] **How many summons per Summon Step?** Load-bearing, and `rules.md` does not say. The Action
+      Phase says each step happens "only once per turn", but not that a Summon Step places one
+      creature. Harvester summon ranges differ — Dalora `v` is 1 tile, Nobb `\^/` is 3 — so if the
+      limit is *free tiles in range*, summon rate becomes a Harvester property (1–3/turn) and the
+      right bag composition becomes **Harvester-dependent**. That is the strongest argument for
+      dropping the fixed 7/3, and it is better than the one the change was made on. Starter
+      creatures cost 0, so nothing else throttles a multi-summon turn.
+- [ ] **`(N Mana)` on cards: gain or cost?** Provisions reads `(1 Mana)` and must mean *gain*.
+      Read consistently, Venomplum's `(1 Mana) The Consumer gains Venomous` and Enigma Berries'
+      `(Decay): (6 Mana)` are also gains, making every Fruit free to eat and Root-positive. This
+      flips the entire economy depending on which way it is read — confirm before 1d parses 133
+      effect strings on the assumption.
+- [ ] **There is no bag construction space yet.** The starter pool is 5 cards: Provisions plus one
+      creature per faction (Supersonic Beetle, Chomper, Emberfox, Craxolobster), each faction's bag
+      being exactly 7 + 3. Removing the composition rule is a rule removal today and a feature
+      later; per `CLAUDE.md`, expanding the starter pool comes **after** the Aedyn is tuned.
 - [ ] **300-line file limit vs. data files.** `CLAUDE.md` sets a 300-line max per file.
       `keywords.json` is already ~700 lines and the 1d card JSON will be far larger however it is
       split. Amend the rule to apply to code, not data.

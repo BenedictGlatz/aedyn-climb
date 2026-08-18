@@ -213,13 +213,13 @@ Movement caused by an effect rather than by the Movement Step. It does not consu
 
 #### Nearby — `NEARBY`
 
-One tile away from this card, in every direction.
+One tile away from this card in any of the eight directions, diagonals included.
 
 **Kind:** term (not a card keyword) · **Params:** — · **Source:** rules
 
 **Used by (6):** Ember, the bold Hare of Lowica, Frost, Royal Guardian, Root Bat, Verdant Scalehunter, Inferno Phoenix, Thunderhoove
 
-> rules.md: 'one tile away from the card (in every direction)'. Whether 'every direction' includes diagonals is an open ROADMAP question and must agree with the 8-direction pattern encoding.
+> Resolved 1a: Nearby is all 8 adjacent tiles. Note that MOVEMENT is only 4-directional -- the game deliberately uses two different adjacency rules, one for targeting and one for movement. The engine must not share a single neighbours() helper between them. Symbiosis depends on this reading.
 
 #### Observe — `OBSERVE`
 

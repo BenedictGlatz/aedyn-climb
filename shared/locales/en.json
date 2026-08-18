@@ -17,7 +17,7 @@
   "keyword.in_range.text": "Within this card's attack range; for a Harvester, within its summoning range.",
 
   "keyword.nearby.name": "Nearby",
-  "keyword.nearby.text": "One tile away from this card, in every direction.",
+  "keyword.nearby.text": "One tile away from this card in any of the eight directions, diagonals included.",
 
   "keyword.scout.name": "Scout",
   "keyword.scout.text": "Reveal X cards from the Aedyn. Choose one; the others decay. Let one card in your own Observation decay, and put the chosen card in your Observation.",

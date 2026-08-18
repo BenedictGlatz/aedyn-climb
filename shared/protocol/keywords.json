@@ -40,7 +40,10 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "count", "type": "int" }
+        {
+          "name": "count",
+          "type": "int"
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -91,7 +94,10 @@
       "kind": "trigger",
       "trigger": "ON_KILL",
       "params": [
-        { "name": "effect", "type": "effect" }
+        {
+          "name": "effect",
+          "type": "effect"
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -131,7 +137,7 @@
         "Inferno Phoenix",
         "Thunderhoove"
       ],
-      "notes": "rules.md: 'one tile away from the card (in every direction)'. Whether 'every direction' includes diagonals is an open ROADMAP question and must agree with the 8-direction pattern encoding."
+      "notes": "Resolved 1a: Nearby is all 8 adjacent tiles. Note that MOVEMENT is only 4-directional -- the game deliberately uses two different adjacency rules, one for targeting and one for movement. The engine must not share a single neighbours() helper between them. Symbiosis depends on this reading."
     },
     {
       "id": "SCOUT",
@@ -140,7 +146,10 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "count", "type": "int" }
+        {
+          "name": "count",
+          "type": "int"
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -161,7 +170,10 @@
       "kind": "trigger",
       "trigger": "ON_STRIKE",
       "params": [
-        { "name": "effect", "type": "effect" }
+        {
+          "name": "effect",
+          "type": "effect"
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -188,7 +200,6 @@
       ],
       "notes": "The inverse of the default summon rule ('Creatures enter the field exhausted, except stated otherwise'). Beetle Matriarch grants it to all your creatures."
     },
-
     {
       "id": "BREAKTHROUGH",
       "name_key": "keyword.breakthrough.name",
@@ -232,7 +243,10 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "self_damage", "type": "int" }
+        {
+          "name": "self_damage",
+          "type": "int"
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -281,7 +295,10 @@
       "kind": "trigger",
       "trigger": "ON_ENEMY_ENTERS_RANGE",
       "params": [
-        { "name": "effect", "type": "effect" }
+        {
+          "name": "effect",
+          "type": "effect"
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -316,7 +333,10 @@
       "kind": "movement",
       "trigger": null,
       "params": [
-        { "name": "distance", "type": "int" }
+        {
+          "name": "distance",
+          "type": "int"
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -347,7 +367,11 @@
       "kind": "movement",
       "trigger": null,
       "params": [
-        { "name": "target", "type": "target", "optional": true }
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -365,7 +389,11 @@
       "kind": "trigger",
       "trigger": null,
       "params": [
-        { "name": "effect", "type": "effect", "optional": true }
+        {
+          "name": "effect",
+          "type": "effect",
+          "optional": true
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -406,8 +434,16 @@
       "kind": "movement",
       "trigger": null,
       "params": [
-        { "name": "target", "type": "target", "optional": true },
-        { "name": "destination", "type": "location", "optional": true }
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        },
+        {
+          "name": "destination",
+          "type": "location",
+          "optional": true
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -440,7 +476,11 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "target", "type": "target", "optional": true }
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        }
       ],
       "status": "v1",
       "defined_in": "rules",
@@ -450,7 +490,6 @@
       ],
       "notes": "CLAUDE.md: implemented as rotated[i] = pattern[(i+4) % 8] over the array form of the attack pattern. This keyword is the main reason the pattern encoding is radial rather than a grid."
     },
-
     {
       "id": "TODO_LONGSHOT",
       "name_key": "keyword.todo_longshot.name",
@@ -463,7 +502,6 @@
       "used_by": [],
       "notes": "NAME NOT DECIDED. Working name Longshot; alternatives Standoff, Siege. The id is deliberately marked TODO_ so it cannot be mistaken for settled. Exists because the card frame cannot draw a range GAP unambiguously (CLAUDE.md frame-legibility principle), so 'cannot attack at range 1' must be a keyword rather than a pattern. Consequence, intended: a Longshot creature struck from an adjacent tile cannot retaliate."
     },
-
     {
       "id": "HEAL",
       "name_key": "keyword.heal.name",
@@ -471,8 +509,15 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "amount", "type": "int" },
-        { "name": "target", "type": "target", "optional": true }
+        {
+          "name": "amount",
+          "type": "int"
+        },
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -489,8 +534,14 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "duration_turns", "type": "int" },
-        { "name": "target", "type": "target" }
+        {
+          "name": "duration_turns",
+          "type": "int"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -506,7 +557,10 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "target", "type": "target" }
+        {
+          "name": "target",
+          "type": "target"
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -527,7 +581,10 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "target", "type": "target" }
+        {
+          "name": "target",
+          "type": "target"
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -553,7 +610,10 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "target", "type": "target" }
+        {
+          "name": "target",
+          "type": "target"
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -569,7 +629,11 @@
       "kind": "combat",
       "trigger": null,
       "params": [
-        { "name": "amount", "type": "int", "optional": true }
+        {
+          "name": "amount",
+          "type": "int",
+          "optional": true
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -586,8 +650,15 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "card", "type": "card_ref" },
-        { "name": "destination", "type": "location", "optional": true }
+        {
+          "name": "card",
+          "type": "card_ref"
+        },
+        {
+          "name": "destination",
+          "type": "location",
+          "optional": true
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -603,7 +674,10 @@
       "kind": "activated",
       "trigger": null,
       "params": [
-        { "name": "count", "type": "int" }
+        {
+          "name": "count",
+          "type": "int"
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -645,11 +719,26 @@
       "kind": "modifier",
       "trigger": null,
       "params": [
-        { "name": "attack", "type": "int" },
-        { "name": "hp", "type": "int" },
-        { "name": "movement", "type": "int" },
-        { "name": "duration", "type": "duration" },
-        { "name": "target", "type": "target" }
+        {
+          "name": "attack",
+          "type": "int"
+        },
+        {
+          "name": "hp",
+          "type": "int"
+        },
+        {
+          "name": "movement",
+          "type": "int"
+        },
+        {
+          "name": "duration",
+          "type": "duration"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
       ],
       "status": "v1",
       "defined_in": "cards-only",
@@ -685,7 +774,10 @@
       "kind": "trigger",
       "trigger": "ON_DAMAGED",
       "params": [
-        { "name": "effect", "type": "effect" }
+        {
+          "name": "effect",
+          "type": "effect"
+        }
       ],
       "status": "reserved",
       "defined_in": "ideas-sheet",
@@ -764,7 +856,6 @@
       "used_by": [],
       "notes": "DEFERRED, deliberately, and not merely unbuilt. Face-down creatures put hidden information ON THE FIELD. Phase 2's per-player view hides hands and decks only; Hide would extend that to board state, and would add a hidden-info plane to the Phase 6 RL observation. Revisit at Phase 2 as an explicit decision, not as an afterthought."
     },
-
     {
       "id": "BOND",
       "name_key": "keyword.bond.name",
