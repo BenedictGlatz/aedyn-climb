@@ -147,7 +147,10 @@ whether they dominate bag construction, not by raw strength.
 
 The Root economy is the real constraint on bag construction. Root resets to 0 each turn and
 starter cards generate it via exhaust effects, so the bag is simultaneously the army and the
-entire income engine. Combat stats trade directly against affording anything from the Aedyn.
+entire income engine. **Provisions produces 1 Root from hand; a starter creature produces 2, but
+only once summoned and only by exhausting, forfeiting its attack and movement that turn.** A
+creature is therefore an investment with a payback period rather than a worse Provisions — which
+is the whole reason a bag holds any. Combat stats trade directly against affording anything from the Aedyn.
 Phase 4 check: if a greedy bot reliably affords 6-cost Aedyn cards by turn four, that tension is
 not biting hard enough.
 
@@ -173,7 +176,10 @@ Each value is max reach in that direction; `0` means the card cannot attack ther
   orientation at resolution and render time. No mirrored duplicate cards.
 - **Whirl** (rotate 180°) becomes `rotated[i] = pattern[(i+4) % 8]` over the array form — the
   main reason for this encoding.
-- **Harvester summon range** uses the identical encoding.
+- **Summon range** uses the identical encoding, and is **not exclusive to Harvesters** — a
+  creature may carry one too. During the Summon Step a creature may be placed on any unoccupied
+  tile shown by a summon arrow on any of your cards, so the number of summons available in a turn
+  is the number of free summon tiles you control, not a flat one per turn.
 - Named keys in JSON for readable diffs; array form internally, where it doubles as an RL
   feature vector.
 
@@ -208,14 +214,15 @@ downside is intended.
 ONE card schema with a `source` field (`"starter" | "aedyn"`), not two types.
 
 Evidence: the starter card Chomper (2 attack / 2 HP / 0 movement, CONQUEROR + TAUNT, exhaust
-effect producing 1 Root) is structurally identical to an Aedyn creature apart from having no
+effect producing 2 Root) is structurally identical to an Aedyn creature apart from having no
 cost. Starter cards use the same factions and the same keyword vocabulary. Two types would
 duplicate everything for one absent field.
 
 Cost is therefore **nullable**. Decide explicitly in Phase 1 whether a starter's missing cost is
 `null` or `0` — the two behave very differently the first time an effect reads "cards costing 2
 or less." Chomper is added to the Phase 1b hand-written example cards as a seventh case,
-specifically to exercise the null-cost path.
+specifically to exercise the null-cost path, and **Provisions** as an eighth — it is the only
+`source: "starter"` + `type: "fruit"` card, and the only one with no combat stats at all.
 
 ---
 

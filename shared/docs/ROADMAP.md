@@ -70,7 +70,10 @@ Chosen to break the schema, not to be representative. Write these **by hand**, n
 - [ ] **Inferno Phoenix** — variable count ("once for each nearby Symbiosis card")
 - [ ] **Thunderstorm Behemoth** — an effect that *modifies other effects*. The real test.
 - [ ] **Chomper** — starter card, exercises the null-cost path (`source: "starter"`,
-      CONQUEROR + TAUNT, exhaust effect producing 1 Root)
+      CONQUEROR + TAUNT, exhaust effect producing 2 Root)
+- [ ] **Provisions** — the minimal Fruit and the only `source: "starter"` + `type: "fruit"` card;
+      no attack, HP or movement at all. Exercises the source × type split and the 2-Root rebalance
+      baseline (Provisions stays at 1).
 
 ### 1c. Settle the effect model
 
@@ -275,26 +278,29 @@ None block 1a; all bite in 1c or 1d.
       from the chain-starters list in `rules.md`. The Ideas sheet still mentions "evolutions in an
       exploration" under Hide; that is dead text too.
 - [ ] **Starter bag composition is no longer a hard rule.** The 7 Provisions + 3 creatures split
-      is now a *default*, not a law — the economy is meant to enforce it. **Verify in Phase 4,
-      because the removed rule was a floor, not a ceiling.** Both Provisions and starter creatures
-      produce exactly 1 Root, but Provisions produces it from hand, unconditionally, while a
-      creature must first be summoned (consuming the once-per-turn Summon Step) and must then
-      exhaust, forfeiting its attack and movement. Provisions therefore *strictly dominates* as an
-      income source, so the pressure is toward **more** than 7, not fewer. A 10-Provisions bag is
-      the degenerate line an RL agent will find. The check: does a bot running 9–10 Provisions beat
-      the 7/3 default? If it does, the ratio needs a rule again, or creatures need to pay better.
-- [ ] **How many summons per Summon Step?** Load-bearing, and `rules.md` does not say. The Action
-      Phase says each step happens "only once per turn", but not that a Summon Step places one
-      creature. Harvester summon ranges differ — Dalora `v` is 1 tile, Nobb `\^/` is 3 — so if the
-      limit is *free tiles in range*, summon rate becomes a Harvester property (1–3/turn) and the
-      right bag composition becomes **Harvester-dependent**. That is the strongest argument for
-      dropping the fixed 7/3, and it is better than the one the change was made on. Starter
-      creatures cost 0, so nothing else throttles a multi-summon turn.
-- [ ] **`(N Mana)` on cards: gain or cost?** Provisions reads `(1 Mana)` and must mean *gain*.
-      Read consistently, Venomplum's `(1 Mana) The Consumer gains Venomous` and Enigma Berries'
-      `(Decay): (6 Mana)` are also gains, making every Fruit free to eat and Root-positive. This
-      flips the entire economy depending on which way it is read — confirm before 1d parses 133
-      effect strings on the assumption.
+      is now a *default*, not a law -- the economy is meant to enforce it. Originally both
+      Provisions and starter creatures produced 1 Root, which made Provisions strictly dominant
+      (from hand, unconditional) and pushed the optimum toward **more** than 7, not fewer.
+      **Rebalanced: starter creatures now produce 2 Root on exhaust.** A creature is now an
+      investment with a payback period -- it costs a summon tile and forfeits its attack and
+      movement on the turn it pays, but out-earns a Provisions once established. Phase 4 must
+      measure whether the payback period is short enough: run 7/3 against 9/1 and against 5/5,
+      over full games rather than opening hands, since summon capacity grows during the game.
+- [x] **How many summons per Summon Step?** **Resolved: as many as you have free summon tiles.**
+      A creature may be placed on any unoccupied tile marked by a summon arrow on any of your
+      cards -- and summon arrows are **not exclusive to Harvesters**, a creature can carry one
+      too. So the summon rate is a board property that both players build up, not a flat one per
+      turn. Consequence for Phase 4: creature-heavy bags get better as the board grows, so the
+      bag-composition check must be run at several game lengths, not just from the opening hand.
+      Correction to the sheet: Nobb's Summon column is `v`, but **normal Nobb has no summon range
+      at all** -- he gains one front and one back (`N=1, S=1`) only on transforming. Being unable
+      to summon is a large part of why you transform.
+- [x] **`(N Mana)` on cards: gain or cost?** **Resolved: a positive `(N Mana)` is always a
+      gain.** Every Fruit is therefore free to eat and Root-positive; the buy cost is the only
+      price. Costs, when they are eventually needed, will be written either as `-N Mana` or as a
+      dedicated Pay keyword, and must gate the rest of the effect -- nothing after the cost
+      resolves until it is paid. Not needed for v1; decide the notation before the first card
+      wants it.
 - [ ] **There is no bag construction space yet.** The starter pool is 5 cards: Provisions plus one
       creature per faction (Supersonic Beetle, Chomper, Emberfox, Craxolobster), each faction's bag
       being exactly 7 + 3. Removing the composition rule is a rule removal today and a feature
