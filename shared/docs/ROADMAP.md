@@ -20,21 +20,41 @@ to fix at the end of its own phase and expensive to fix three phases later.
 
 ---
 
-## Phase 1 — Card schema `[ ]`
+## Phase 1 — Card schema `[~]`
 
 The schema is the foundation everything else hangs off. Get it wrong and every later phase
 inherits the mistake.
 
-### 1a. Keyword inventory
+### 1a. Keyword inventory `[x]`
 
-- [ ] Extract every keyword from `rules.md` and all sheets of `Stat Analysis.xlsx`
-- [ ] Deduplicate into one list; flag which have a rules definition and which do not
-- [ ] Separate **implemented** from **Ideas sheet only** (Ambush, Charm, Double Strike, Hide,
+- [x] Extract every keyword from `rules.md` and all sheets of `Stat Analysis.xlsx`
+- [x] Deduplicate into one list; flag which have a rules definition and which do not
+- [x] Separate **implemented** from **Ideas sheet only** (Ambush, Charm, Double Strike, Hide,
       Hurt, Immovable, Leap, Sweeping Blow) — the effect model must not harden around a
       partial list
-- [ ] Decide which idea keywords are in scope for v1
+- [x] Decide which idea keywords are in scope for v1
 
-### 1b. Six hand-written cards
+**Result: 49 entries** in `shared/protocol/keywords.json` — 25 `v1`, 14 `proposed`, 7 `reserved`,
+3 `deferred`. English strings in `shared/locales/en.json`; glossary generated to
+`shared/docs/keywords.md` by `engine/tools/gen_keyword_doc.py`; contract enforced by
+`engine/tests/test_keywords.py`. The glossary was removed from `rules.md`, which now holds
+procedure only.
+
+Decisions taken:
+
+- **v1 scope** = the 133-row First Set playable end to end.
+- **Idea keywords:** the 7 cheap ones (Immovable, Hurt, Double Strike, Ambush, Charm, Leap,
+  Sweeping Blow) are `reserved` — a trigger or flag slot exists, no engine handler until a card
+  needs one. **Hide is `deferred`**: face-down creatures mean hidden information *on the field*,
+  which Phase 2's per-player view (hands and decks only) does not cover. Revisit at Phase 2.
+- **14 undefined terms** got proposed definitions, marked `proposed`, awaiting sign-off.
+- **Keywords are separate from rules.** The registry is the source of truth; `keywords.md` is a
+  build product and is never hand-edited.
+- **i18n from day one.** The registry holds `name_key`/`text_key` only.
+
+Still to sign off before 1c: the 14 `proposed` definitions, and the naming of `TODO_LONGSHOT`.
+
+### 1b. Hand-written cards
 
 Chosen to break the schema, not to be representative. Write these **by hand**, not via importer.
 
@@ -44,6 +64,8 @@ Chosen to break the schema, not to be representative. Write these **by hand**, n
 - [ ] **Adamant Pear** — a Fruit: no stats, targets a Consumer
 - [ ] **Inferno Phoenix** — variable count ("once for each nearby Symbiosis card")
 - [ ] **Thunderstorm Behemoth** — an effect that *modifies other effects*. The real test.
+- [ ] **Chomper** — starter card, exercises the null-cost path (`source: "starter"`,
+      CONQUEROR + TAUNT, exhaust effect producing 1 Root)
 
 ### 1c. Settle the effect model
 
@@ -102,8 +124,8 @@ Python, pure functions over plain data, no hidden mutable globals. A future C# p
 - [ ] State-based checks after chain resolution: deaths, Harvester transformation
 - [ ] pytest coverage, including golden-file tests: `(seed, action_log)` → expected state
 
-**Rules to implement from `CLAUDE.md`:** shared Aedyn deck, conveyor Observation, transformation
-as state-based check.
+**Rules to implement from `CLAUDE.md`:** shared Aedyn deck, per-player refill-on-demand
+Observation (cross-buy, refresh valve), transformation as state-based check.
 
 ---
 
@@ -114,8 +136,17 @@ The cheapest bug-finding in the whole project. **Most rules holes surface here, 
 - [ ] ASCII board renderer + action log dump
 - [ ] Random-legal-action bot
 - [ ] 10,000 self-play games; every crash and infinite loop is a rules hole
-- [ ] Resolve **deck-out** empirically — how often does an 80-card shared deck actually run dry?
-- [ ] Greedy heuristic bot (attack if profitable, buy highest cost affordable)
+- [ ] Resolve **deck-out** empirically — refill-on-demand Observations should burn far fewer
+      cards than the old conveyor; confirm the 80-card shared deck rarely runs dry
+- [ ] Check **first-player advantage**: does the starting player win 55%+? The 3/2 opening
+      split is gone (now 3/3), so opening reveal count is one of the few knobs left if so
+- [ ] Measure variance from 6 face-up cards / private per-player rows — don't assume the
+      refresh valve absorbs it
+- [ ] Check the refresh valve (1 Root) and cross-buy (+1 Root) actually compete for the same
+      marginal Root rather than one dominating
+- [ ] Greedy heuristic bot (attack if profitable, buy highest cost affordable); check it doesn't
+      reliably afford 6-cost Aedyn cards by turn four — if it does, the Root economy isn't
+      constraining bag construction hard enough
 - [ ] First balance pass: win rate by Harvester, game length distribution, first-player advantage
 
 **Exit criteria:** 10k games with zero crashes and no unresolvable states.
@@ -167,16 +198,62 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 Move to `CLAUDE.md` → Resolved Decisions as they're settled.
 
-- [ ] **Deck-out.** Reshuffle Aedyn decay once then hard stop, or never reshuffle as a clock?
-      Resolve empirically in Phase 4.
+- [ ] **Deck-out (largely closed).** Refill-on-demand Observations burn far fewer cards than the
+      old conveyor — confirm empirically in Phase 4. If it does still matter: reshuffle Aedyn
+      decay once then hard stop, or never reshuffle as a clock?
+- [ ] **Cross-buy surcharge scaling.** Flat +1 Root tax, or one that scales with turn/income?
+      "Early-game threat, late-game freebie" may be intended — decide deliberately, not by default.
 - [ ] **Longshot naming.** Working name for "cannot attack at range 1". Alternatives: Standoff,
-      Siege. **Decide before it enters the schema** — renaming across schema, importer, and 80
-      JSON files is painful.
+      Siege. It has now entered the schema as `TODO_LONGSHOT` — deliberately unmistakable, so the
+      rename is forced rather than forgotten. Decide before 1d writes 80 JSON files against it.
 - [ ] **Fruit timing edge cases.** Chaining multiple Fruits on one Consumer; Fruits on the
       opponent's cards.
 - [ ] **"Nearby" and diagonals.** Rules say one tile in every direction — confirm this includes
       diagonals, and that it's consistent with the 8-direction pattern encoding.
 - [ ] **Jump / Fly / Teleport interactions** with occupied tiles and "Moved by effect".
+
+### Raised by Phase 1a
+
+None block 1a; all bite in 1c or 1d.
+
+- [ ] **"Mana" vs "Root".** The spreadsheet says *Mana* on all 133 rows; `rules.md` and `CLAUDE.md`
+      say *Root*. Confirm Root is canonical so the 1d importer renames rather than preserves.
+- [ ] **Drain / Decay / Discard — three words, possibly two concepts.** `rules.md` defines Drain
+      and Decay as *zones*; cards use both as verbs plus a third verb *Discard* defined nowhere.
+      Worst case: Dreadcoil Leviathan's "Drain all creatures in range" applies a hand-zone verb to
+      cards **on the field**. Proposed definitions are in the registry — ratify or replace them.
+- [ ] **Tribes / subtypes.** Cards reference "your Beetles", "a non-forest creature", "green
+      cards", "blue cards", "mountain-creatures", "can only be eaten by blue cards". Needs a
+      `subtypes` field on the card schema in 1c. Is *forest* a synonym for *Jungle*?
+- [ ] **Faction naming, two systems.** Overview sheet: Tenagu (Green), Owiya (Blue), Balson Peaks
+      (Brown), Lowica (White). First Set sheet: Jungle, Water, Mountain, Steppe. Overview cell J15
+      also shows a cycle `Jungle > Water > Mountain > Valley > Jungle` using *Valley*, not
+      *Steppe* — possibly a faction advantage wheel that appears in no rule.
+- [ ] **Attack pattern glyphs beyond `CLAUDE.md`'s translation table.** The sheet uses `x`
+      (Dalora, Crimson Nightstalker, Coralwhipper — appears to mean the four diagonals) and `^x2`
+      (Tharo). Confirm, don't guess: a Harvester's summon range depends on it.
+- [ ] **Movement geometry is undefined.** Royal Sovereign's "Can move diagonally" only means
+      something if the default is orthogonal-only, which `rules.md` never states. Ties into the
+      existing "Nearby and diagonals" question above.
+- [ ] **Token is a fifth card type.** The Type column has Harvester, Starter, Creature, Fruit and
+      **Token** (Shieldog, summoned by Bronn). Token appears nowhere in `CLAUDE.md` or `rules.md`.
+      Does a Token decay when it leaves the field, or cease to exist?
+- [ ] **Duplicate cards with divergent data.** Thunderhoove's two copies have different attack
+      patterns (`\ ^(2) /, / \` vs `\(2) ^ /(2), / \`); Feastweaver's three copies likewise
+      (`<\ />` vs `<^>` twice). One of each is a typo — the importer must **not** silently pick one.
+- [ ] **Stat mismatches against `CLAUDE.md`.** The sheet has Nobb at **3/5/2** (CLAUDE.md says
+      2/5/1) and Chomper at **2/2/0** (CLAUDE.md says 2/2/1). CLAUDE.md's transformation worked
+      example depends on the smaller Nobb numbers. Resolve before 1b.
+- [ ] **"Nobb, Root-Induced" is not in the spreadsheet**, and no card carries a DNA symbol at all —
+      the whole transformation mechanic is currently `CLAUDE.md`-only. 1b must author it.
+- [ ] **`ENTER` has no card.** Defined in `rules.md`, used by zero First Set cards. Either the
+      effect columns are incomplete or the keyword was written speculatively.
+- [ ] **Is `Exploration` a cut mechanic?** `rules.md` lists "Explorations" as something that starts
+      a chain and the Ideas sheet mentions "evolutions in an exploration", but nothing else
+      anywhere refers to it. Probably delete rather than implement.
+- [ ] **300-line file limit vs. data files.** `CLAUDE.md` sets a 300-line max per file.
+      `keywords.json` is already ~700 lines and the 1d card JSON will be far larger however it is
+      split. Amend the rule to apply to code, not data.
 
 ---
 
