@@ -71,6 +71,11 @@ The following steps can be performed in any order, but only once per turn.
 - **Movement Step:** Move your cards (as much as your creatures allow to).
   - Movement is calculated directly and not continuously. You can only activate effects
     before or after the movement of a card.
+  - **Cards move horizontally and vertically only — like a rook in chess.** Each tile entered
+    costs 1 movement point. A card cannot move through an occupied tile.
+  - A card with **Move Diagonally** may also step diagonally. A diagonal step costs **1**
+    movement point, not 2, and may be taken **even when both tiles beside it are occupied** —
+    the diagonal is a step in its own right, not a shortcut through the two orthogonal tiles.
 - **Summon Step:**
   - Summon Sprouts in the green range of your Harvester.
   - Creatures enter the field exhausted (tapped), except stated otherwise.
@@ -113,7 +118,6 @@ opponent's cards.
 - Fruits
 - Non-permanent Effects
 - Summons
-- Explorations
 - Striking (Strike is cancelled if HP reaches 0 in the same chain)
 - Moving
 - Creature/Harvester Effects

@@ -6,12 +6,12 @@
 This is the glossary. `rules.md` holds the game procedure — zones, turn structure, the
 chain, Fruits — and no longer duplicates keyword definitions.
 
-Registry version 1 · 49 entries.
+Registry version 1 · 46 entries.
 
 | Status | Count | Meaning |
 |---|---|---|
-| `v1` | 25 | Implemented in v1 |
-| `proposed` | 14 | Proposed definitions — awaiting sign-off |
+| `v1` | 36 | Implemented in v1 |
+| `proposed` | 0 | Proposed definitions — awaiting sign-off |
 | `reserved` | 7 | Reserved — slot exists, no handler |
 | `deferred` | 3 | Deferred — documented, not shaped for |
 
@@ -20,6 +20,16 @@ Registry version 1 · 49 entries.
 ## Implemented in v1
 
 Defined in the rules and required by the engine. These are the keywords Phase 1c must express as `{trigger, effect, target, params}` with no special cases.
+
+#### Absorb — `ABSORB`
+
+Prevent up to X damage that would be dealt to the target. With no amount given, prevent all of it.
+
+**Kind:** combat · **Params:** `amount: int` *(optional)* · **Source:** cards-only
+
+**Used by (2):** Bulwark Shieldfruit, Granite Magora
+
+> Ratified 1a. Prevention with an optional cap -- an omitted amount means unlimited, which is how Bulwark Shieldfruit and Granite Magora both read. Settled: absorbed damage does NOT count as damage taken, so it will not fire a HURT trigger if HURT is ever implemented.
 
 #### Breakthrough — `BREAKTHROUGH`
 
@@ -41,6 +51,16 @@ If this creature drains an enemy creature during your turn, that creature decays
 
 > Converts drain into decay and forces a move onto the vacated tile. The move counts as MOVED_BY_EFFECT, so it can trigger the opponent's LIE_IN_WAIT.
 
+#### Decay — `DECAY`
+
+Put the target card into the Decay Zone. Decayed cards are out of the game and never return.
+
+**Kind:** activated · **Params:** `target: target` · **Source:** cards-only
+
+**Used by (11):** Mountain Imp, Buffo, Razorback Boar, Thunderhoove, Apex Ibex, Turtle Lion, Venomplum, Enigma Berries, Aquagem, Dreadcoil Leviathan, Bronn Houndmaster
+
+> Ratified 1a. Move the target to the Decay Zone, permanently out of the game. The '(Decay):' prefix on several cards is a self-decay COST paid to activate -- a different shape from decaying a target, and 1c must model it as such. SACRIFICE was deleted as an exact synonym for decaying your own card, which is why Bronn Houndmaster is here. Still open: whether a Token decays or simply ceases to exist -- tracked with the Token card-type question.
+
 #### Dive — `DIVE`
 
 Deal X damage to your Harvester. This card becomes untargetable by attacks and effects this turn and cannot attack; if it had attacked, that attack is cancelled. This is a Quick Effect.
@@ -50,6 +70,16 @@ Deal X damage to your Harvester. This card becomes untargetable by attacks and e
 **Used by (2):** Marco, Outer Ring Hunter, Timid Megalodon
 
 > A Quick Effect: chainable in either player's turn. Timid Megalodon uses Dive (0), so the damage param genuinely reaches zero and must not be validated as positive.
+
+#### Drain — `DRAIN`
+
+Put the target card into its owner's Drained Zone. A card drained from the field leaves play but returns to the deck on the next reshuffle.
+
+**Kind:** activated · **Params:** `target: target` · **Source:** cards-only
+
+**Used by (6):** Dreadcoil Leviathan, Abyssal Tempora, Timid Megalodon, Apex Ibex, Ricon, Genius Unbound, Royal Sovereign
+
+> Ratified 1a. rules.md defined the Drained Zone and the Preparation-Phase drain but never the verb applied to cards on the field; it now means the same thing in both places -- put the target into its owner's Drained Zone. A soft removal, since drained cards return on the next reshuffle. DISCARD was deleted as an exact synonym for draining from hand, so Ricon and Royal Sovereign are Drain now and the importer must rewrite their text in 1d.
 
 #### Draw — `DRAW`
 
@@ -101,6 +131,16 @@ The given effect triggers if this card kills an opponent's creature.
 
 > rules.md says 'kills an opponent's creature' -- explicitly not the Harvester. Interacts with CONQUEROR, which converts a drain into a decay.
 
+#### Heal — `HEAL`
+
+Remove X damage from the target card. Damage is removed, never added above the card's maximum HP.
+
+**Kind:** activated · **Params:** `amount: int`, `target: target` *(optional)* · **Source:** cards-only
+
+**Used by (2):** Tharo, Mauler of Iron, Aquagem
+
+> Ratified 1a. Phrased as REMOVING DAMAGE, not raising current HP, because Harvester transformation tracks damage rather than current HP. rules.md states creatures regenerate and Harvesters do not, so Aquagem healing a Harvester is a deliberate exception.
+
 #### In Range — `IN_RANGE`
 
 Within this card's attack range; for a Harvester, within its summoning range.
@@ -151,6 +191,26 @@ Instead of draining this card when you take it from the Observation, put it on t
 
 > Modifies where a bought card goes (top of deck instead of the Drained Zone). Same shape as Rayguard Beetle's and Valorheart Berries' 'put it on top of your deck' clauses, which are written out longhand rather than as MOBILIZE.
 
+#### Move Diagonally — `MOVE_DIAGONALLY`
+
+This card may also move diagonally. A diagonal step costs 1 movement point, and may be taken even if the two tiles beside it are occupied.
+
+**Kind:** movement · **Params:** — · **Source:** cards-only
+
+**Used by (1):** Royal Sovereign
+
+> Ratified 1a, and it closed the movement-geometry hole it exposed. DEFAULT movement is orthogonal only, like a rook. This keyword adds diagonal steps at a cost of 1 movement point each, NOT 2 -- so a diagonal is one step, not a decomposed pair. It also ignores occupancy of the two orthogonal tiles that share the corner: the card may step diagonally even when both are blocked. That second clause is the load-bearing one for pathfinding -- a naive 'orthogonal moves with diagonal shortcuts' implementation gets it wrong, because the diagonal is not a shortcut through those tiles. Default movement geometry now lives in rules.md under Movement.
+
+#### Moved by Effect — `MOVED_BY_EFFECT`
+
+Movement caused by an effect rather than by the Movement Step. It does not consume the Movement Step, and it is what Lie in Wait means by a creature being moved into range.
+
+**Kind:** term (not a card keyword) · **Params:** — · **Source:** cards-only
+
+**Used by:** no card in the First Set
+
+> Ratified 1a. It distinguishes movement that did not consume the Movement Step, and it is what LIE_IN_WAIT means by 'moves/is moved'. Before this the label appeared on four keywords with no stated consequence.
+
 #### Nearby — `NEARBY`
 
 One tile away from this card, in every direction.
@@ -160,6 +220,26 @@ One tile away from this card, in every direction.
 **Used by (6):** Ember, the bold Hare of Lowica, Frost, Royal Guardian, Root Bat, Verdant Scalehunter, Inferno Phoenix, Thunderhoove
 
 > rules.md: 'one tile away from the card (in every direction)'. Whether 'every direction' includes diagonals is an open ROADMAP question and must agree with the 8-direction pattern encoding.
+
+#### Observe — `OBSERVE`
+
+Take X cards from the Observation without paying their Root cost.
+
+**Kind:** activated · **Params:** `count: int` · **Source:** cards-only
+
+**Used by (1):** Rayguard Beetle
+
+> Ratified 1a: take X cards from the Observation without paying their Root cost. Kept as a keyword rather than deleted like DISCARD and SACRIFICE, because buying is a core ACTION and there is no existing keyword to fold it into -- OBSERVE names the effect atom that grants a free buy. Rayguard Beetle's top-of-deck clause is MOBILIZE and should be written as such in 1d.
+
+#### Paralyze — `PARALYZE`
+
+The target card cannot move, declare attacks, retaliate, or activate effects for X of its turns.
+
+**Kind:** activated · **Params:** `duration_turns: int`, `target: target` · **Source:** cards-only
+
+**Used by (1):** Marco, Outer Ring Hunter
+
+> Ratified 1a: the param is a DURATION in the target's own turns, not an amount. Marco's 'Strike: Paralyze (2)' is therefore a two-turn lockout off a Harvester's permanent effect, which is severe -- flagged as a Phase 4 balance question, not a definition question.
 
 #### Push — `PUSH`
 
@@ -191,6 +271,16 @@ This card can attack over other units.
 
 > Attack-only counterpart to FLY. Also lifts the SWAP restriction on cards in between.
 
+#### Stat Modifier — `MODIFY_STATS`
+
+Change the target's Attack, HP and Movement by the given amounts, for the given duration. Written on cards as +X/+Y/+Z.
+
+**Kind:** modifier · **Params:** `attack: int`, `hp: int`, `movement: int`, `duration: duration`, `target: target` · **Source:** cards-only
+
+**Used by (9):** Fire Berries, Adamant Pear, Verdant Scalehunter, Buffo, Ice Golem, Royal Sovereign, Granite Magora, Craxolobster, Frost, Royal Guardian
+
+> Ratified 1a. rules.md defines the +X/+Y/+Z notation but not the effect that applies it. Cards use four distinct durations -- 'until end of turn', 'until your next turn' (Royal Sovereign), 'permanently' (Granite Magora, Craxolobster), and an untimed continuous aura (Ice Golem, Frost) -- so `duration` is an ENUM, not a turn count. Values are SIGNED: Craxolobster applies a negative permanent modifier.
+
 #### Strike — `STRIKE`
 
 Whenever this card attacks, chain the given effect.
@@ -200,6 +290,16 @@ Whenever this card attacks, chain the given effect.
 **Used by (2):** Marco, Outer Ring Hunter, Coralwhipper
 
 > rules.md: 'Whenever this card attacks, chain Effect.' Fires on declaring the attack, so it resolves before damage -- and rules.md's chain section notes a Strike is cancelled if HP reaches 0 in the same chain.
+
+#### Summon — `SUMMON`
+
+Put the named card onto the field at the given location. With no location given, it enters within your Harvester's summoning range.
+
+**Kind:** activated · **Params:** `card: card_ref`, `destination: location` *(optional)* · **Source:** cards-only
+
+**Used by (1):** Bronn Houndmaster
+
+> Ratified 1a as an EFFECT, distinct from the Summon Step. Bronn summons a Shieldog IN THE OPPONENT'S TURN, which the Action Phase does not otherwise allow -- so this creates a card outside the normal step. Still open: whether a card summoned this way enters exhausted (the default for the Summon Step). Bronn's Shieldog has 0 attack and is sacrificed at end of turn, so it may not matter for this card, but it will for the next one.
 
 #### Swap — `SWAP`
 
@@ -251,6 +351,16 @@ Move the target card to the given location. With no target, this card teleports 
 
 > Both params default when omitted: no target means self, no destination means a free tile nearby. Chronowraith supplies a destination as a relation ('in front of an opponent's creature'), so `location` must express relative positions, not just absolute tiles.
 
+#### Untap — `UNTAP`
+
+The target card is no longer exhausted.
+
+**Kind:** activated · **Params:** `target: target` · **Source:** cards-only
+
+**Used by (1):** Zenzon
+
+> Ratified 1a. The inverse of EXHAUST. Naming settled as the pair EXHAUST / UNTAP, since both words already appear in rules.md (the End Phase untaps each creature). 'Tap' stays a physical-play synonym for Exhaust and is not used in the schema.
+
 #### Venomous — `VENOMOUS`
 
 Any combat damage this card deals to a creature is enough to kill it. The damage must be greater than zero.
@@ -270,152 +380,6 @@ Turn the target card's attack pattern upside down, as though the card were rotat
 **Used by (2):** Butch, Executive of the Sunken, Vortex Bloom
 
 > CLAUDE.md: implemented as rotated[i] = pattern[(i+4) % 8] over the array form of the attack pattern. This keyword is the main reason the pattern encoding is radial rather than a grid.
-
----
-
-## Proposed definitions — awaiting sign-off
-
-Used by real cards but **never defined in the rules**. The wording below was authored during Phase 1a and is a rules decision to accept or reject, not settled rules.
-
-#### Absorb — `ABSORB`
-
-Prevent up to X damage that would be dealt to the target. With no amount given, prevent all of it.
-
-**Kind:** combat · **Params:** `amount: int` *(optional)* · **Source:** cards-only
-
-**Used by (2):** Bulwark Shieldfruit, Granite Magora
-
-> PROPOSED. Bulwark Shieldfruit absorbs ANY damage (no amount), Granite Magora prevents damage to all your creatures for a turn. Proposed as prevention with an optional cap -- omitted amount means unlimited. Open: does absorbed damage still count as 'damage taken' for a future HURT trigger? Proposed answer is no.
-
-#### Decay — `DECAY`
-
-Put the target card into the Decay Zone. Decayed cards are out of the game and never return.
-
-**Kind:** activated · **Params:** `target: target` · **Source:** cards-only
-
-**Used by (10):** Mountain Imp, Buffo, Razorback Boar, Thunderhoove, Apex Ibex, Turtle Lion, Venomplum, Enigma Berries, Aquagem, Dreadcoil Leviathan
-
-> PROPOSED as an EFFECT and as a COST. Proposed meaning: move to the Decay Zone, permanently out of the game. The '(Decay):' prefix on several cards is a self-decay COST paid to activate, which is a different shape from decaying a target and 1c should model it as such.
-
-#### Discard — `DISCARD`
-
-Put X cards from your hand into your Drained Zone.
-
-**Kind:** activated · **Params:** `count: int` · **Source:** cards-only
-
-**Used by (2):** Ricon, Genius Unbound, Royal Sovereign
-
-> PROPOSED. A third verb alongside Drain and Decay, defined nowhere. Proposed as a synonym for Drain applied to a card in HAND, i.e. hand -> Drained Zone. If that is right, Discard should be MERGED INTO DRAIN and the word dropped from card text. See ROADMAP open question on the Drain/Decay/Discard trio.
-
-#### Drain — `DRAIN`
-
-Put the target card into its owner's Drained Zone. A card drained from the field leaves play but returns to the deck on the next reshuffle.
-
-**Kind:** activated · **Params:** `target: target` · **Source:** cards-only
-
-**Used by (4):** Dreadcoil Leviathan, Abyssal Tempora, Timid Megalodon, Apex Ibex
-
-> PROPOSED as an EFFECT. rules.md defines the Drained Zone and the Preparation-Phase drain, but cards apply the verb to creatures ON THE FIELD ('Drain all creatures in range'), which rules.md never covers. Proposed meaning: remove from the field to its owner's Drained Zone -- a soft removal, since drained cards return via reshuffle. This is the single most load-bearing undefined term in the set.
-
-#### Exploration — `EXPLORATION`
-
-Undefined. Named in the rules as something that starts a chain, but described nowhere and used by no card.
-
-**Kind:** term (not a card keyword) · **Params:** — · **Source:** cards-only
-
-**Used by:** no card in the First Set
-
-> PROPOSED -- OR CUT. rules.md lists 'Explorations' as something that starts a chain, and the Ideas sheet mentions 'evolutions in an exploration' under Hide. Nothing else in rules.md, CLAUDE.md or any of the 133 cards refers to it. Most likely a cut mechanic whose mention survived; confirm and delete rather than implement.
-
-#### Heal — `HEAL`
-
-Remove X damage from the target card. Damage is removed, never added above the card's maximum HP.
-
-**Kind:** activated · **Params:** `amount: int`, `target: target` *(optional)* · **Source:** cards-only
-
-**Used by (2):** Tharo, Mauler of Iron, Aquagem
-
-> PROPOSED. Undefined in rules.md. Definition must be phrased as REMOVING DAMAGE, not raising current HP, because CLAUDE.md's Harvester transformation tracks damage rather than current HP. rules.md also states creatures regenerate and Harvesters do not, so healing a Harvester (Aquagem does exactly that) is an explicit exception worth naming.
-
-#### Move Diagonally — `MOVE_DIAGONALLY`
-
-This card may move diagonally as well as orthogonally.
-
-**Kind:** movement · **Params:** — · **Source:** cards-only
-
-**Used by (1):** Royal Sovereign
-
-> PROPOSED, AND IT EXPOSES A RULES HOLE. Royal Sovereign's 'Can move diagonally' only means something if the DEFAULT movement is orthogonal-only -- which rules.md never states anywhere. Movement geometry must be defined before this keyword can be. See ROADMAP open questions.
-
-#### Moved by Effect — `MOVED_BY_EFFECT`
-
-Movement caused by an effect rather than by the Movement Step. It does not consume the Movement Step, and it is what Lie in Wait means by a creature being moved into range.
-
-**Kind:** term (not a card keyword) · **Params:** — · **Source:** cards-only
-
-**Used by:** no card in the First Set
-
-> PROPOSED. rules.md tags CONQUEROR, JUMP and SWAP as counting as 'Moved by effect' and FLY as not counting, but never says what the tag DOES. Proposed: it distinguishes movement that did not consume the Movement Step, and it is what LIE_IN_WAIT means by 'moves/is moved'. Without a definition, four keywords carry a label with no consequence.
-
-#### Observe — `OBSERVE`
-
-Take X cards from the Observation without paying their Root cost.
-
-**Kind:** activated · **Params:** `count: int` · **Source:** cards-only
-
-**Used by (1):** Rayguard Beetle
-
-> PROPOSED. 'Observe one card for free' almost certainly means BUY from the Observation at zero Root cost. If so the word is redundant and the card should read 'buy a card for 0 Root', with MOBILIZE covering the top-of-deck clause. Confirm rather than guess -- 'for free' could instead mean without spending the once-per-turn buy.
-
-#### Paralyze — `PARALYZE`
-
-The target card cannot move, declare attacks, retaliate, or activate effects for X of its turns.
-
-**Kind:** activated · **Params:** `duration_turns: int`, `target: target` · **Source:** cards-only
-
-**Used by (1):** Marco, Outer Ring Hunter
-
-> PROPOSED. Undefined in rules.md; listed as an Owiya/Blue faction mechanic on the Overview sheet. Marco's 'Paralyze (2)' reads as a DURATION, not an amount -- but 2 turns of lockout from a Harvester's permanent effect is severe, so the param's meaning needs confirming before it is costed.
-
-#### Sacrifice — `SACRIFICE`
-
-Let one of your own cards on the field decay.
-
-**Kind:** activated · **Params:** `target: target` · **Source:** cards-only
-
-**Used by (1):** Bronn Houndmaster
-
-> PROPOSED. Used once, on the token Bronn summons. Proposed as decaying your own card as an effect -- in which case it is DECAY targeting yourself and the word should be dropped. Tokens may need to cease to exist rather than enter the Decay Zone; settle alongside the Token card type.
-
-#### Stat Modifier — `MODIFY_STATS`
-
-Change the target's Attack, HP and Movement by the given amounts, for the given duration. Written on cards as +X/+Y/+Z.
-
-**Kind:** modifier · **Params:** `attack: int`, `hp: int`, `movement: int`, `duration: duration`, `target: target` · **Source:** cards-only
-
-**Used by (9):** Fire Berries, Adamant Pear, Verdant Scalehunter, Buffo, Ice Golem, Royal Sovereign, Granite Magora, Craxolobster, Frost, Royal Guardian
-
-> PROPOSED. rules.md defines the +X/+Y/+Z notation but not the effect that applies it. Cards use at least four distinct durations: 'until end of turn', 'until your next turn' (Royal Sovereign), 'permanently' (Granite Magora, Craxolobster), and an untimed continuous aura (Ice Golem, Frost). `duration` must be an enum, not a turn count. Note Craxolobster applies a NEGATIVE permanent modifier, so values are signed.
-
-#### Summon — `SUMMON`
-
-Put the named card onto the field at the given location. With no location given, it enters within your Harvester's summoning range.
-
-**Kind:** activated · **Params:** `card: card_ref`, `destination: location` *(optional)* · **Source:** cards-only
-
-**Used by (1):** Bronn Houndmaster
-
-> PROPOSED as an EFFECT, distinct from the Summon Step. Bronn summons a Shieldog IN THE OPPONENT'S TURN, which the Action Phase structure does not otherwise allow -- so this is an effect that creates a card outside the normal step, not a step. Whether the summoned card enters exhausted (the default) is unstated.
-
-#### Untap — `UNTAP`
-
-The target card is no longer exhausted.
-
-**Kind:** activated · **Params:** `target: target` · **Source:** cards-only
-
-**Used by (1):** Zenzon
-
-> PROPOSED. The inverse of EXHAUST. rules.md uses 'Untap' once in the End Phase but never defines it; the Overview sheet gives Exhaust = Tap, so Untap = remove Exhausted. Naming should be unified -- either Tap/Untap or Exhaust/Ready, not both.
 
 ---
 

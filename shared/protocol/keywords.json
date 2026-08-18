@@ -474,13 +474,13 @@
         { "name": "amount", "type": "int" },
         { "name": "target", "type": "target", "optional": true }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Tharo, Mauler of Iron",
         "Aquagem"
       ],
-      "notes": "PROPOSED. Undefined in rules.md. Definition must be phrased as REMOVING DAMAGE, not raising current HP, because CLAUDE.md's Harvester transformation tracks damage rather than current HP. rules.md also states creatures regenerate and Harvesters do not, so healing a Harvester (Aquagem does exactly that) is an explicit exception worth naming."
+      "notes": "Ratified 1a. Phrased as REMOVING DAMAGE, not raising current HP, because Harvester transformation tracks damage rather than current HP. rules.md states creatures regenerate and Harvesters do not, so Aquagem healing a Harvester is a deliberate exception."
     },
     {
       "id": "PARALYZE",
@@ -492,29 +492,12 @@
         { "name": "duration_turns", "type": "int" },
         { "name": "target", "type": "target" }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Marco, Outer Ring Hunter"
       ],
-      "notes": "PROPOSED. Undefined in rules.md; listed as an Owiya/Blue faction mechanic on the Overview sheet. Marco's 'Paralyze (2)' reads as a DURATION, not an amount -- but 2 turns of lockout from a Harvester's permanent effect is severe, so the param's meaning needs confirming before it is costed."
-    },
-    {
-      "id": "DISCARD",
-      "name_key": "keyword.discard.name",
-      "text_key": "keyword.discard.text",
-      "kind": "activated",
-      "trigger": null,
-      "params": [
-        { "name": "count", "type": "int" }
-      ],
-      "status": "proposed",
-      "defined_in": "cards-only",
-      "used_by": [
-        "Ricon, Genius Unbound",
-        "Royal Sovereign"
-      ],
-      "notes": "PROPOSED. A third verb alongside Drain and Decay, defined nowhere. Proposed as a synonym for Drain applied to a card in HAND, i.e. hand -> Drained Zone. If that is right, Discard should be MERGED INTO DRAIN and the word dropped from card text. See ROADMAP open question on the Drain/Decay/Discard trio."
+      "notes": "Ratified 1a: the param is a DURATION in the target's own turns, not an amount. Marco's 'Strike: Paralyze (2)' is therefore a two-turn lockout off a Harvester's permanent effect, which is severe -- flagged as a Phase 4 balance question, not a definition question."
     },
     {
       "id": "DRAIN",
@@ -525,15 +508,17 @@
       "params": [
         { "name": "target", "type": "target" }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Dreadcoil Leviathan",
         "Abyssal Tempora",
         "Timid Megalodon",
-        "Apex Ibex"
+        "Apex Ibex",
+        "Ricon, Genius Unbound",
+        "Royal Sovereign"
       ],
-      "notes": "PROPOSED as an EFFECT. rules.md defines the Drained Zone and the Preparation-Phase drain, but cards apply the verb to creatures ON THE FIELD ('Drain all creatures in range'), which rules.md never covers. Proposed meaning: remove from the field to its owner's Drained Zone -- a soft removal, since drained cards return via reshuffle. This is the single most load-bearing undefined term in the set."
+      "notes": "Ratified 1a. rules.md defined the Drained Zone and the Preparation-Phase drain but never the verb applied to cards on the field; it now means the same thing in both places -- put the target into its owner's Drained Zone. A soft removal, since drained cards return on the next reshuffle. DISCARD was deleted as an exact synonym for draining from hand, so Ricon and Royal Sovereign are Drain now and the importer must rewrite their text in 1d."
     },
     {
       "id": "DECAY",
@@ -544,7 +529,7 @@
       "params": [
         { "name": "target", "type": "target" }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Mountain Imp",
@@ -556,9 +541,10 @@
         "Venomplum",
         "Enigma Berries",
         "Aquagem",
-        "Dreadcoil Leviathan"
+        "Dreadcoil Leviathan",
+        "Bronn Houndmaster"
       ],
-      "notes": "PROPOSED as an EFFECT and as a COST. Proposed meaning: move to the Decay Zone, permanently out of the game. The '(Decay):' prefix on several cards is a self-decay COST paid to activate, which is a different shape from decaying a target and 1c should model it as such."
+      "notes": "Ratified 1a. Move the target to the Decay Zone, permanently out of the game. The '(Decay):' prefix on several cards is a self-decay COST paid to activate -- a different shape from decaying a target, and 1c must model it as such. SACRIFICE was deleted as an exact synonym for decaying your own card, which is why Bronn Houndmaster is here. Still open: whether a Token decays or simply ceases to exist -- tracked with the Token card-type question."
     },
     {
       "id": "UNTAP",
@@ -569,12 +555,12 @@
       "params": [
         { "name": "target", "type": "target" }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Zenzon"
       ],
-      "notes": "PROPOSED. The inverse of EXHAUST. rules.md uses 'Untap' once in the End Phase but never defines it; the Overview sheet gives Exhaust = Tap, so Untap = remove Exhausted. Naming should be unified -- either Tap/Untap or Exhaust/Ready, not both."
+      "notes": "Ratified 1a. The inverse of EXHAUST. Naming settled as the pair EXHAUST / UNTAP, since both words already appear in rules.md (the End Phase untaps each creature). 'Tap' stays a physical-play synonym for Exhaust and is not used in the schema."
     },
     {
       "id": "ABSORB",
@@ -585,29 +571,13 @@
       "params": [
         { "name": "amount", "type": "int", "optional": true }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Bulwark Shieldfruit",
         "Granite Magora"
       ],
-      "notes": "PROPOSED. Bulwark Shieldfruit absorbs ANY damage (no amount), Granite Magora prevents damage to all your creatures for a turn. Proposed as prevention with an optional cap -- omitted amount means unlimited. Open: does absorbed damage still count as 'damage taken' for a future HURT trigger? Proposed answer is no."
-    },
-    {
-      "id": "SACRIFICE",
-      "name_key": "keyword.sacrifice.name",
-      "text_key": "keyword.sacrifice.text",
-      "kind": "activated",
-      "trigger": null,
-      "params": [
-        { "name": "target", "type": "target" }
-      ],
-      "status": "proposed",
-      "defined_in": "cards-only",
-      "used_by": [
-        "Bronn Houndmaster"
-      ],
-      "notes": "PROPOSED. Used once, on the token Bronn summons. Proposed as decaying your own card as an effect -- in which case it is DECAY targeting yourself and the word should be dropped. Tokens may need to cease to exist rather than enter the Decay Zone; settle alongside the Token card type."
+      "notes": "Ratified 1a. Prevention with an optional cap -- an omitted amount means unlimited, which is how Bulwark Shieldfruit and Granite Magora both read. Settled: absorbed damage does NOT count as damage taken, so it will not fire a HURT trigger if HURT is ever implemented."
     },
     {
       "id": "SUMMON",
@@ -619,12 +589,12 @@
         { "name": "card", "type": "card_ref" },
         { "name": "destination", "type": "location", "optional": true }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Bronn Houndmaster"
       ],
-      "notes": "PROPOSED as an EFFECT, distinct from the Summon Step. Bronn summons a Shieldog IN THE OPPONENT'S TURN, which the Action Phase structure does not otherwise allow -- so this is an effect that creates a card outside the normal step, not a step. Whether the summoned card enters exhausted (the default) is unstated."
+      "notes": "Ratified 1a as an EFFECT, distinct from the Summon Step. Bronn summons a Shieldog IN THE OPPONENT'S TURN, which the Action Phase does not otherwise allow -- so this creates a card outside the normal step. Still open: whether a card summoned this way enters exhausted (the default for the Summon Step). Bronn's Shieldog has 0 attack and is sacrificed at end of turn, so it may not matter for this card, but it will for the next one."
     },
     {
       "id": "OBSERVE",
@@ -635,12 +605,12 @@
       "params": [
         { "name": "count", "type": "int" }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Rayguard Beetle"
       ],
-      "notes": "PROPOSED. 'Observe one card for free' almost certainly means BUY from the Observation at zero Root cost. If so the word is redundant and the card should read 'buy a card for 0 Root', with MOBILIZE covering the top-of-deck clause. Confirm rather than guess -- 'for free' could instead mean without spending the once-per-turn buy."
+      "notes": "Ratified 1a: take X cards from the Observation without paying their Root cost. Kept as a keyword rather than deleted like DISCARD and SACRIFICE, because buying is a core ACTION and there is no existing keyword to fold it into -- OBSERVE names the effect atom that grants a free buy. Rayguard Beetle's top-of-deck clause is MOBILIZE and should be written as such in 1d."
     },
     {
       "id": "MOVE_DIAGONALLY",
@@ -649,12 +619,12 @@
       "kind": "movement",
       "trigger": null,
       "params": [],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Royal Sovereign"
       ],
-      "notes": "PROPOSED, AND IT EXPOSES A RULES HOLE. Royal Sovereign's 'Can move diagonally' only means something if the DEFAULT movement is orthogonal-only -- which rules.md never states anywhere. Movement geometry must be defined before this keyword can be. See ROADMAP open questions."
+      "notes": "Ratified 1a, and it closed the movement-geometry hole it exposed. DEFAULT movement is orthogonal only, like a rook. This keyword adds diagonal steps at a cost of 1 movement point each, NOT 2 -- so a diagonal is one step, not a decomposed pair. It also ignores occupancy of the two orthogonal tiles that share the corner: the card may step diagonally even when both are blocked. That second clause is the load-bearing one for pathfinding -- a naive 'orthogonal moves with diagonal shortcuts' implementation gets it wrong, because the diagonal is not a shortcut through those tiles. Default movement geometry now lives in rules.md under Movement."
     },
     {
       "id": "MOVED_BY_EFFECT",
@@ -663,10 +633,10 @@
       "kind": "term",
       "trigger": null,
       "params": [],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [],
-      "notes": "PROPOSED. rules.md tags CONQUEROR, JUMP and SWAP as counting as 'Moved by effect' and FLY as not counting, but never says what the tag DOES. Proposed: it distinguishes movement that did not consume the Movement Step, and it is what LIE_IN_WAIT means by 'moves/is moved'. Without a definition, four keywords carry a label with no consequence."
+      "notes": "Ratified 1a. It distinguishes movement that did not consume the Movement Step, and it is what LIE_IN_WAIT means by 'moves/is moved'. Before this the label appeared on four keywords with no stated consequence."
     },
     {
       "id": "MODIFY_STATS",
@@ -681,7 +651,7 @@
         { "name": "duration", "type": "duration" },
         { "name": "target", "type": "target" }
       ],
-      "status": "proposed",
+      "status": "v1",
       "defined_in": "cards-only",
       "used_by": [
         "Fire Berries",
@@ -694,21 +664,8 @@
         "Craxolobster",
         "Frost, Royal Guardian"
       ],
-      "notes": "PROPOSED. rules.md defines the +X/+Y/+Z notation but not the effect that applies it. Cards use at least four distinct durations: 'until end of turn', 'until your next turn' (Royal Sovereign), 'permanently' (Granite Magora, Craxolobster), and an untimed continuous aura (Ice Golem, Frost). `duration` must be an enum, not a turn count. Note Craxolobster applies a NEGATIVE permanent modifier, so values are signed."
+      "notes": "Ratified 1a. rules.md defines the +X/+Y/+Z notation but not the effect that applies it. Cards use four distinct durations -- 'until end of turn', 'until your next turn' (Royal Sovereign), 'permanently' (Granite Magora, Craxolobster), and an untimed continuous aura (Ice Golem, Frost) -- so `duration` is an ENUM, not a turn count. Values are SIGNED: Craxolobster applies a negative permanent modifier."
     },
-    {
-      "id": "EXPLORATION",
-      "name_key": "keyword.exploration.name",
-      "text_key": "keyword.exploration.text",
-      "kind": "term",
-      "trigger": null,
-      "params": [],
-      "status": "proposed",
-      "defined_in": "cards-only",
-      "used_by": [],
-      "notes": "PROPOSED -- OR CUT. rules.md lists 'Explorations' as something that starts a chain, and the Ideas sheet mentions 'evolutions in an exploration' under Hide. Nothing else in rules.md, CLAUDE.md or any of the 133 cards refers to it. Most likely a cut mechanic whose mention survived; confirm and delete rather than implement."
-    },
-
     {
       "id": "IMMOVABLE",
       "name_key": "keyword.immovable.name",

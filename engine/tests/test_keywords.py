@@ -141,17 +141,16 @@ def test_used_by_entries_are_deduplicated(keywords: list[dict[str, Any]]) -> Non
         assert len(used_by) == len(set(used_by)), f"{entry['id']}: duplicate names in used_by"
 
 
-def test_proposed_keywords_are_only_ones_defined_by_cards_alone(
-    keywords: list[dict[str, Any]],
-) -> None:
-    """`cards-only` means the rules never defined it, so its wording is unratified. If one ever
-    reaches `v1`, the definition has been accepted and belongs in the rules-defined set."""
-    mismatched = [
+def test_proposed_keywords_come_from_cards(keywords: list[dict[str, Any]]) -> None:
+    """One direction only. A `proposed` keyword must be `cards-only` -- unratified wording can
+    only arise where the rules never said anything. The converse does not hold: `defined_in` is
+    permanent provenance, so a cards-only keyword stays cards-only after being ratified to v1."""
+    bad = [
         entry["id"]
         for entry in keywords
-        if (entry["defined_in"] == "cards-only") != (entry["status"] == "proposed")
+        if entry["status"] == "proposed" and entry["defined_in"] != "cards-only"
     ]
-    assert not mismatched, f"cards-only and proposed must agree: {mismatched}"
+    assert not bad, f"proposed keywords must be cards-only: {bad}"
 
 
 def test_generated_doc_is_up_to_date() -> None:

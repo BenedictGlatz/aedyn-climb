@@ -82,9 +82,6 @@
   "keyword.paralyze.name": "Paralyze",
   "keyword.paralyze.text": "The target card cannot move, declare attacks, retaliate, or activate effects for X of its turns.",
 
-  "keyword.discard.name": "Discard",
-  "keyword.discard.text": "Put X cards from your hand into your Drained Zone.",
-
   "keyword.drain.name": "Drain",
   "keyword.drain.text": "Put the target card into its owner's Drained Zone. A card drained from the field leaves play but returns to the deck on the next reshuffle.",
 
@@ -97,9 +94,6 @@
   "keyword.absorb.name": "Absorb",
   "keyword.absorb.text": "Prevent up to X damage that would be dealt to the target. With no amount given, prevent all of it.",
 
-  "keyword.sacrifice.name": "Sacrifice",
-  "keyword.sacrifice.text": "Let one of your own cards on the field decay.",
-
   "keyword.summon.name": "Summon",
   "keyword.summon.text": "Put the named card onto the field at the given location. With no location given, it enters within your Harvester's summoning range.",
 
@@ -107,16 +101,13 @@
   "keyword.observe.text": "Take X cards from the Observation without paying their Root cost.",
 
   "keyword.move_diagonally.name": "Move Diagonally",
-  "keyword.move_diagonally.text": "This card may move diagonally as well as orthogonally.",
+  "keyword.move_diagonally.text": "This card may also move diagonally. A diagonal step costs 1 movement point, and may be taken even if the two tiles beside it are occupied.",
 
   "keyword.moved_by_effect.name": "Moved by Effect",
   "keyword.moved_by_effect.text": "Movement caused by an effect rather than by the Movement Step. It does not consume the Movement Step, and it is what Lie in Wait means by a creature being moved into range.",
 
   "keyword.modify_stats.name": "Stat Modifier",
   "keyword.modify_stats.text": "Change the target's Attack, HP and Movement by the given amounts, for the given duration. Written on cards as +X/+Y/+Z.",
-
-  "keyword.exploration.name": "Exploration",
-  "keyword.exploration.text": "Undefined. Named in the rules as something that starts a chain, but described nowhere and used by no card.",
 
   "keyword.immovable.name": "Immovable",
   "keyword.immovable.text": "This card cannot be moved by effects.",

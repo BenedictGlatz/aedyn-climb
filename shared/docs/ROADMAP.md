@@ -34,8 +34,10 @@ inherits the mistake.
       partial list
 - [x] Decide which idea keywords are in scope for v1
 
-**Result: 49 entries** in `shared/protocol/keywords.json` — 25 `v1`, 14 `proposed`, 7 `reserved`,
-3 `deferred`. English strings in `shared/locales/en.json`; glossary generated to
+**Result: 46 entries** in `shared/protocol/keywords.json` — 36 `v1`, 7 `reserved`, 3 `deferred`.
+(All 14 proposed definitions were ratified; three of them — Discard, Sacrifice, Exploration —
+were ratified *into deletion*, which is why 49 became 46.)
+English strings in `shared/locales/en.json`; glossary generated to
 `shared/docs/keywords.md` by `engine/tools/gen_keyword_doc.py`; contract enforced by
 `engine/tests/test_keywords.py`. The glossary was removed from `rules.md`, which now holds
 procedure only.
@@ -47,12 +49,15 @@ Decisions taken:
   Sweeping Blow) are `reserved` — a trigger or flag slot exists, no engine handler until a card
   needs one. **Hide is `deferred`**: face-down creatures mean hidden information *on the field*,
   which Phase 2's per-player view (hands and decks only) does not cover. Revisit at Phase 2.
-- **14 undefined terms** got proposed definitions, marked `proposed`, awaiting sign-off.
+- **14 undefined terms** got definitions, all **ratified**. Three were ratified into deletion:
+  **Discard** is Drain applied to a card in hand, **Sacrifice** is Decay applied to your own card,
+  and **Exploration** was a cut mechanic whose mention survived in the chain rules. The importer
+  must rewrite Ricon, Royal Sovereign and Bronn Houndmaster accordingly in 1d.
 - **Keywords are separate from rules.** The registry is the source of truth; `keywords.md` is a
   build product and is never hand-edited.
 - **i18n from day one.** The registry holds `name_key`/`text_key` only.
 
-Still to sign off before 1c: the 14 `proposed` definitions, and the naming of `TODO_LONGSHOT`.
+Still to sign off before 1c: the naming of `TODO_LONGSHOT`.
 
 ### 1b. Hand-written cards
 
@@ -210,6 +215,12 @@ Move to `CLAUDE.md` → Resolved Decisions as they're settled.
       opponent's cards.
 - [ ] **"Nearby" and diagonals.** Rules say one tile in every direction — confirm this includes
       diagonals, and that it's consistent with the 8-direction pattern encoding.
+      **Sharpened by 1a:** now that *movement* is settled as orthogonal-only, the tempting
+      inference is that adjacency is orthogonal too. It probably isn't — attack patterns already
+      use all eight directions (`\ ^ /`), and Nearby is a targeting term, not a movement one. So
+      Nearby is very likely all 8 tiles while movement is 4. Worth stating outright, because two
+      different adjacency rules in one game is exactly the kind of thing that gets implemented
+      inconsistently. Affects Symbiosis, which is the most-used keyword in the set.
 - [ ] **Jump / Fly / Teleport interactions** with occupied tiles and "Moved by effect".
 
 ### Raised by Phase 1a
@@ -218,10 +229,11 @@ None block 1a; all bite in 1c or 1d.
 
 - [ ] **"Mana" vs "Root".** The spreadsheet says *Mana* on all 133 rows; `rules.md` and `CLAUDE.md`
       say *Root*. Confirm Root is canonical so the 1d importer renames rather than preserves.
-- [ ] **Drain / Decay / Discard — three words, possibly two concepts.** `rules.md` defines Drain
-      and Decay as *zones*; cards use both as verbs plus a third verb *Discard* defined nowhere.
-      Worst case: Dreadcoil Leviathan's "Drain all creatures in range" applies a hand-zone verb to
-      cards **on the field**. Proposed definitions are in the registry — ratify or replace them.
+- [x] **Drain / Decay / Discard — three words, two concepts.** ~~Three verbs, one defined nowhere.~~
+      **Resolved: Discard deleted.** Drain = into the owner's Drained Zone (soft; returns on
+      reshuffle), and it means the same thing from hand or from the field. Decay = into the Decay
+      Zone, out of the game. Discard was an exact synonym for draining from hand. Ricon and Royal
+      Sovereign must be rewritten as Drain in 1d.
 - [ ] **Tribes / subtypes.** Cards reference "your Beetles", "a non-forest creature", "green
       cards", "blue cards", "mountain-creatures", "can only be eaten by blue cards". Needs a
       `subtypes` field on the card schema in 1c. Is *forest* a synonym for *Jungle*?
@@ -232,25 +244,32 @@ None block 1a; all bite in 1c or 1d.
 - [ ] **Attack pattern glyphs beyond `CLAUDE.md`'s translation table.** The sheet uses `x`
       (Dalora, Crimson Nightstalker, Coralwhipper — appears to mean the four diagonals) and `^x2`
       (Tharo). Confirm, don't guess: a Harvester's summon range depends on it.
-- [ ] **Movement geometry is undefined.** Royal Sovereign's "Can move diagonally" only means
-      something if the default is orthogonal-only, which `rules.md` never states. Ties into the
-      existing "Nearby and diagonals" question above.
+- [x] **Movement geometry.** ~~Never stated anywhere.~~ **Resolved and written into `rules.md`
+      under the Movement Step.** Default movement is orthogonal only, like a rook; 1 movement
+      point per tile; cannot move through an occupied tile. **Move Diagonally** adds diagonal
+      steps at **1** point each — not 2 — and they may be taken **even when both adjacent
+      orthogonal tiles are occupied**. That last clause is the one the engine will get wrong:
+      the diagonal is a step in its own right, not a shortcut through those two tiles, so it
+      cannot be implemented as orthogonal pathfinding with a discount.
 - [ ] **Token is a fifth card type.** The Type column has Harvester, Starter, Creature, Fruit and
       **Token** (Shieldog, summoned by Bronn). Token appears nowhere in `CLAUDE.md` or `rules.md`.
       Does a Token decay when it leaves the field, or cease to exist?
 - [ ] **Duplicate cards with divergent data.** Thunderhoove's two copies have different attack
       patterns (`\ ^(2) /, / \` vs `\(2) ^ /(2), / \`); Feastweaver's three copies likewise
       (`<\ />` vs `<^>` twice). One of each is a typo — the importer must **not** silently pick one.
-- [ ] **Stat mismatches against `CLAUDE.md`.** The sheet has Nobb at **3/5/2** (CLAUDE.md says
-      2/5/1) and Chomper at **2/2/0** (CLAUDE.md says 2/2/1). CLAUDE.md's transformation worked
-      example depends on the smaller Nobb numbers. Resolve before 1b.
+- [x] **Stat mismatches against `CLAUDE.md`.** ~~The sheet has Nobb at 3/5/2 (CLAUDE.md says 2/5/1)
+      and Chomper at 2/2/0 (CLAUDE.md says 2/2/1).~~ **Resolved: the spreadsheet is authoritative
+      for printed stats.** CLAUDE.md corrected to Nobb 3/5/2 and Chomper 2/2/0. The transformation
+      worked example is unaffected — it turns only on max HP 5 → 6.
 - [ ] **"Nobb, Root-Induced" is not in the spreadsheet**, and no card carries a DNA symbol at all —
-      the whole transformation mechanic is currently `CLAUDE.md`-only. 1b must author it.
+      the whole transformation mechanic is currently `CLAUDE.md`-only. 1b must author it. Its
+      **4/6/2** is an inference from the +1/+1/+0 delta CLAUDE.md implied, not a printed stat line.
+      Confirm the delta (and Nobb's transform condition, HP ≤ 3) when 1b writes the card.
 - [ ] **`ENTER` has no card.** Defined in `rules.md`, used by zero First Set cards. Either the
       effect columns are incomplete or the keyword was written speculatively.
-- [ ] **Is `Exploration` a cut mechanic?** `rules.md` lists "Explorations" as something that starts
-      a chain and the Ideas sheet mentions "evolutions in an exploration", but nothing else
-      anywhere refers to it. Probably delete rather than implement.
+- [x] **`Exploration` was a cut mechanic.** **Resolved: deleted.** Removed from the registry and
+      from the chain-starters list in `rules.md`. The Ideas sheet still mentions "evolutions in an
+      exploration" under Hide; that is dead text too.
 - [ ] **300-line file limit vs. data files.** `CLAUDE.md` sets a 300-line max per file.
       `keywords.json` is already ~700 lines and the 1d card JSON will be far larger however it is
       split. Amend the rule to apply to code, not data.
