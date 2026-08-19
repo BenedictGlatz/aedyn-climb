@@ -1,0 +1,37 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [117, 118, 119, 120, 121, 122, 123].",
+  "id": "provisions_water",
+  "name_key": "card.provisions_water.name",
+  "source": "starter",
+  "type": "fruit",
+  "faction": "water",
+  "cost": null,
+  "copies": 7,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.provisions_water.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 1
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/provisions_water.png"
+}

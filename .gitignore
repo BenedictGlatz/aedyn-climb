@@ -216,3 +216,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Aedyn Climb build products
+#   card_export.xlsx is generated from shared/cards/ by engine/tools/export_cards.py. It is a
+#   REPORT, not an input -- and an xlsx does not diff, so committing it would add binary churn
+#   to every card edit. Regenerate it when you want to look at the set in a spreadsheet.
+project_management/card_export.xlsx

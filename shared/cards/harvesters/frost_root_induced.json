@@ -1,0 +1,68 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [80].",
+  "id": "frost_root_induced",
+  "name_key": "card.frost_root_induced.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "valley",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 2,
+    "hp": 6,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 0,
+    "E": 1,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 1,
+    "NW": 0
+  },
+  "summon_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.frost_root_induced.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "all",
+            "of": "card",
+            "side": "any",
+            "where": {
+              "nearby": "self",
+              "has_keyword": "SYMBIOSIS"
+            }
+          },
+          "params": {
+            "attack": 1,
+            "hp": 1,
+            "movement": 0,
+            "duration": "PERMANENT"
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": null,
+  "art": "placeholder/frost_root_induced.png"
+}

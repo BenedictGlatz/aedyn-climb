@@ -1,0 +1,74 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [116].",
+  "id": "butch_root_induced",
+  "name_key": "card.butch_root_induced.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "water",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 2,
+    "hp": 5,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 0,
+    "E": 1,
+    "SE": 0,
+    "S": 1,
+    "SW": 0,
+    "W": 1,
+    "NW": 0
+  },
+  "summon_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.butch_root_induced.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "WHIRL",
+          "target": {
+            "select": "up_to",
+            "count": 1,
+            "of": "card",
+            "side": "own",
+            "where": {
+              "is_self": true
+            }
+          }
+        },
+        {
+          "effect": "WHIRL",
+          "target": {
+            "select": "up_to",
+            "count": 1,
+            "of": "card",
+            "side": "any",
+            "where": {
+              "in_range_of": "self"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": null,
+  "art": "placeholder/butch_root_induced.png"
+}

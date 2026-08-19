@@ -1,0 +1,62 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [132, 133, 134]. Modelled by hand in 1d, and it needed nothing new. 'If the Consumer has a Lie in Wait effect' is not a condition -- it is the target selector, and Q5 already rules that an effect whose atoms have no legal target is not activatable at all. So a Consumer without Lie in Wait simply keeps this activation out of the action mask.",
+  "id": "aquagem",
+  "name_key": "card.aquagem.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "water",
+  "cost": 4,
+  "copies": 3,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.aquagem.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "TRIGGER_EFFECT",
+          "target": {
+            "select": "consumer"
+          },
+          "params": {
+            "keyword": "LIE_IN_WAIT"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.aquagem.effect.2.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": {
+        "decay": {
+          "select": "self"
+        }
+      },
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "HEAL",
+          "target": {
+            "select": "one",
+            "of": "harvester",
+            "side": "own"
+          },
+          "params": {
+            "amount": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/aquagem.png"
+}

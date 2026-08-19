@@ -1,0 +1,71 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [75]. Q52: attack dropped 1 -> 0. The Range cell is blank on the sheet and on the frame, so an attack value was data the card could never use.",
+  "id": "ricon",
+  "name_key": "card.ricon.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "valley",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 0,
+    "hp": 4,
+    "movement": 2
+  },
+  "attack_pattern": null,
+  "summon_pattern": {
+    "N": 0,
+    "NE": 0,
+    "E": 1,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 1,
+    "NW": 0
+  },
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ON_SUMMON",
+      "text_key": "card.ricon.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DRAIN",
+          "target": {
+            "select": "one",
+            "of": "card",
+            "side": "own",
+            "where": {
+              "zone": "hand"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": {
+    "into": "ricon_root_induced",
+    "condition": {
+      "compare": {
+        "left": {
+          "count_of": {
+            "select": "all",
+            "of": "card",
+            "side": "any",
+            "where": {
+              "nearby": "self",
+              "has_keyword": "SYMBIOSIS"
+            }
+          }
+        },
+        "op": "at_least",
+        "right": 3
+      }
+    }
+  },
+  "art": "placeholder/ricon.png"
+}

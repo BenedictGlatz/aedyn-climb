@@ -1,0 +1,50 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [145].",
+  "id": "abyssal_tempora",
+  "name_key": "card.abyssal_tempora.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "water",
+  "cost": 7,
+  "copies": 1,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": {
+    "faction": "water"
+  },
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.abyssal_tempora.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 3
+          }
+        },
+        {
+          "effect": "DRAIN",
+          "target": {
+            "select": "all",
+            "of": "creature",
+            "side": "any",
+            "where": {
+              "zone": "field"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/abyssal_tempora.png"
+}

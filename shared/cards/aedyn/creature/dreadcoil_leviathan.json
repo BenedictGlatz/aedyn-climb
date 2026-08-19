@@ -1,0 +1,93 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [138, 139, 140].",
+  "id": "dreadcoil_leviathan",
+  "name_key": "card.dreadcoil_leviathan.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "water",
+  "cost": 3,
+  "copies": 3,
+  "stats": {
+    "attack": 3,
+    "hp": 3,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ON_ENEMY_ENTERS_RANGE",
+      "text_key": "card.dreadcoil_leviathan.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DRAIN",
+          "target": {
+            "select": "all",
+            "of": "creature",
+            "side": "any",
+            "where": {
+              "in_range_of": "self"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.dreadcoil_leviathan.effect.2.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DRAW",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.dreadcoil_leviathan.effect.3.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": {
+        "decay": {
+          "select": "self"
+        }
+      },
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 4
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/dreadcoil_leviathan.png"
+}

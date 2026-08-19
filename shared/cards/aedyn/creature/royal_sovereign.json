@@ -1,0 +1,84 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [67, 68]. Modelled by hand in 1d. Two things had to happen. Discard was ratified into deletion in 1a -- it is Drain applied to a card in hand -- so the atom is DRAIN over `zone: hand` and the printed word is gone from the card text as well as from the data. 'Until your next turn' was missing from the duration enum, although MODIFY_STATS' own registry note had listed it as one of the four printed durations since 1a. Added as UNTIL_YOUR_NEXT_TURN rather than approximated to END_OF_TURN, which would have quietly halved the card: the buff is meant to survive the opponent's turn, and surviving the opponent's turn is what makes it a defensive play rather than an attacking one.",
+  "id": "royal_sovereign",
+  "name_key": "card.royal_sovereign.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "mountain",
+  "cost": 4,
+  "copies": 2,
+  "stats": {
+    "attack": 3,
+    "hp": 3,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [
+    "MOVE_DIAGONALLY"
+  ],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.royal_sovereign.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DRAIN",
+          "target": {
+            "select": "one",
+            "of": "card",
+            "side": "own",
+            "where": {
+              "zone": "hand"
+            }
+          }
+        },
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "attack": 1,
+            "hp": 2,
+            "movement": 0,
+            "duration": "UNTIL_YOUR_NEXT_TURN"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.royal_sovereign.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 3
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/royal_sovereign.png"
+}

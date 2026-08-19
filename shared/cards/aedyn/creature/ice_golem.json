@@ -1,0 +1,82 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [71, 72].",
+  "id": "ice_golem",
+  "name_key": "card.ice_golem.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "mountain",
+  "cost": 6,
+  "copies": 2,
+  "stats": {
+    "attack": 4,
+    "hp": 6,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "PERMANENT",
+      "text_key": "card.ice_golem.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "all",
+            "of": "creature",
+            "side": "own",
+            "where": {
+              "faction": "mountain"
+            }
+          },
+          "params": {
+            "attack": 0,
+            "hp": 0,
+            "movement": 1,
+            "duration": "PERMANENT"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.ice_golem.effect.2.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GRANT_KEYWORD",
+          "target": {
+            "select": "one",
+            "of": "creature",
+            "side": "any",
+            "where": {
+              "in_range_of": "self"
+            }
+          },
+          "params": {
+            "keyword": "CONQUEROR",
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/ice_golem.png"
+}

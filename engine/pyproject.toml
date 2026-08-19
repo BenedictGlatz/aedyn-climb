@@ -6,7 +6,9 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest>=8"]
+# openpyxl is a TOOL dependency, not an engine one: only engine/tools/ reads or
+# writes the spreadsheet, and the engine itself must never touch it.
+dev = ["pytest>=8", "jsonschema>=4", "openpyxl>=3.1"]
 
 [build-system]
 requires = ["hatchling"]

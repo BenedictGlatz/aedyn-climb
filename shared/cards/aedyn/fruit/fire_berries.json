@@ -1,0 +1,40 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [61, 62].",
+  "id": "fire_berries",
+  "name_key": "card.fire_berries.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "mountain",
+  "cost": 3,
+  "copies": 2,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.fire_berries.effect.1.text",
+      "once_per_turn": true,
+      "quick": true,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "consumer"
+          },
+          "params": {
+            "attack": 2,
+            "hp": 0,
+            "movement": 0,
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/fire_berries.png"
+}

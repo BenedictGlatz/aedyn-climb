@@ -1,0 +1,89 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [73].",
+  "id": "granite_magora",
+  "name_key": "card.granite_magora.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "mountain",
+  "cost": 7,
+  "copies": 1,
+  "stats": {
+    "attack": 5,
+    "hp": 5,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 1,
+    "SE": 1,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "summon_pattern": null,
+  "keywords": [
+    "BREAKTHROUGH"
+  ],
+  "effects": [
+    {
+      "trigger": "ON_DAMAGE_DEALT",
+      "text_key": "card.granite_magora.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": {
+        "compare": {
+          "left": {
+            "count_of": {
+              "select": "event",
+              "role": "victim",
+              "where": {
+                "type": "harvester"
+              }
+            }
+          },
+          "op": "at_least",
+          "right": 1
+        }
+      },
+      "atoms": [
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "attack": 1,
+            "hp": 1,
+            "movement": 0,
+            "duration": "PERMANENT"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.granite_magora.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "ABSORB",
+          "target": {
+            "select": "all",
+            "of": "creature",
+            "side": "own"
+          },
+          "params": {
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/granite_magora.png"
+}

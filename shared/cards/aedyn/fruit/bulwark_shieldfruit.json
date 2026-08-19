@@ -1,0 +1,38 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [99, 100, 101].",
+  "id": "bulwark_shieldfruit",
+  "name_key": "card.bulwark_shieldfruit.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "valley",
+  "cost": 3,
+  "copies": 3,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.bulwark_shieldfruit.effect.1.text",
+      "once_per_turn": true,
+      "quick": true,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "ABSORB",
+          "target": {
+            "select": "consumer"
+          },
+          "params": {
+            "times": 1,
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/bulwark_shieldfruit.png"
+}

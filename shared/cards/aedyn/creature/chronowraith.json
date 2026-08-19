@@ -1,0 +1,100 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [102, 103]. Modelled by hand in 1d, and the one card that took 1c up on its offer: the `location` vocabulary was written 'deliberately tiny... 1d extends it when a card needs more', and this is the card that needed more. `in_front_of` takes a selector, because the tile is ahead of the ENEMY creature you pick, in that creature's own orientation -- not ahead of the Chronowraith. A location without a selector could not have said which. 4 attack, 1 HP, 0 movement and a single forward arrow: it teleports into the one tile where it can kill something and dies to anything that answers. Worth watching in Phase 4.",
+  "id": "chronowraith",
+  "name_key": "card.chronowraith.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "valley",
+  "cost": 4,
+  "copies": 2,
+  "stats": {
+    "attack": 4,
+    "hp": 1,
+    "movement": 0
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.chronowraith.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": {
+        "compare": {
+          "left": {
+            "count_of": {
+              "select": "all",
+              "of": "card",
+              "side": "any",
+              "where": {
+                "nearby": "self",
+                "has_keyword": "SYMBIOSIS"
+              }
+            }
+          },
+          "op": "at_least",
+          "right": 1
+        }
+      },
+      "atoms": [
+        {
+          "effect": "TELEPORT",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "destination": {
+              "select": "in_front_of",
+              "of": {
+                "select": "one",
+                "of": "creature",
+                "side": "enemy"
+              }
+            }
+          }
+        },
+        {
+          "effect": "SCOUT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.chronowraith.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/chronowraith.png"
+}

@@ -1,0 +1,87 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [115].",
+  "id": "butch",
+  "name_key": "card.butch.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "water",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 1,
+    "hp": 5,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": {
+    "N": 0,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 1,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.butch.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "WHIRL",
+          "target": {
+            "select": "exactly",
+            "count": 1,
+            "of": "card",
+            "side": "any",
+            "where": {
+              "any_of": [
+                {
+                  "is_self": true
+                },
+                {
+                  "in_range_of": "self"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": {
+    "into": "butch_root_induced",
+    "condition": {
+      "compare": {
+        "left": {
+          "count_of": {
+            "select": "all",
+            "of": "harvester",
+            "side": "enemy",
+            "where": {
+              "transformed": true
+            }
+          }
+        },
+        "op": "at_least",
+        "right": 1
+      }
+    }
+  },
+  "art": "placeholder/butch.png"
+}

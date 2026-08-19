@@ -9,7 +9,48 @@ The digital version exists to **refine and balance the physical game**, not to s
 Two consumers of the same engine: a playable client for human playtesting, and a self-play RL
 setup for automated balance testing.
 
-See `shared/docs/ROADMAP.md` for the build order and current phase status.
+---
+
+## What goes in this file
+
+**Settled in Q53. Read this before adding anything here.**
+
+This file is loaded into every session, so every line in it is paid for on every task — including
+the ones that never touch a rule. It holds **only** the following, and nothing else:
+
+- the stack decisions and the hard architectural rules;
+- the design frame and the variance model, because they shape judgement on work of any kind;
+- the build order, conventions, branching, commit format and the i18n constraint;
+- the index below.
+
+Two rules keep it that way:
+
+1. **A decision belongs here only if an agent would get the *next unrelated task* wrong without
+   it.** Everything else goes in the document that owns the subject, and gets one line in the
+   index.
+2. **The reasoning for a ruling lives in `project_management/closed-questions.md`, exactly once.** This file may
+   state a ruling; it must never re-argue one.
+
+### Where everything lives
+
+| Document | Holds |
+|---|---|
+| [`shared/docs/rules_overview.md`](shared/docs/rules_overview.md) | The game. Zones, the turn, buying, Fruits, transformation, the chain. Enough to hand a playtester — they should never need anything else to play. |
+| [`shared/docs/rules_in_depth.md`](shared/docs/rules_in_depth.md) | Edge cases and precise rulings, for when a question comes up at the table. Damage and the End Phase, exhaustion, transformation as a state-based check, factions and tribes, the economy's intent. |
+| [`shared/docs/effect-model.md`](shared/docs/effect-model.md) | How a card is **encoded**. The schema shape, selectors and the two contexts, queries, costs, attack patterns, what the frame can say, effect-text drift. |
+| [`shared/docs/keywords.md`](shared/docs/keywords.md) | The keyword glossary. **Generated** — never hand-edited. |
+| [`shared/cards/README.md`](shared/cards/README.md) | The card set: layout, and how to change a card. |
+| [`shared/protocol/`](shared/protocol/) | The contracts: `card_schema.json`, `effect_shapes.json`, `keywords.json`. |
+
+**`shared/` is what the engine and client consume.** Project management lives outside it, so that
+`shared/`, `engine/`, `client/` and `assets/` hold only what the code needs:
+
+| Document | Holds |
+|---|---|
+| [`project_management/ROADMAP.md`](project_management/ROADMAP.md) | Build order and phase status. Work only — no design questions. |
+| [`project_management/open-questions.md`](project_management/open-questions.md) | Everything undecided, numbered Q1–Q55. |
+| [`project_management/closed-questions.md`](project_management/closed-questions.md) | Every answered question, with the reasoning. The only place a ruling is argued. |
+| `project_management/Stat Analysis.xlsx` | The original card spreadsheet. Imported once in 1d and no longer authoritative. |
 
 ---
 
@@ -42,73 +83,14 @@ These were deliberate. Please flag it rather than silently reversing one.
    Pure functions over plain data. No hidden mutable globals — a future C# port depends on this.
 5. **The protocol schema is the contract.** A change to it should break a Python test and a
    GDScript type check in the same commit.
+6. **The card JSON is the source of truth.** `shared/cards/` — not the spreadsheet, which since
+   Phase 1d is a report generated back out of the JSON by `engine/tools/export_cards.py`. The
+   importer is a one-shot migration and refuses to overwrite an existing card, which is the only
+   thing protecting hand-modelled effects.
 
----
-
-## Game rules — decisions already made
-
-These deviate from `shared/docs/rules.md` and supersede it.
-
-### Shared Aedyn deck (replaces "split the deck in half")
-
-The split existed to solve table reachability, but made the two halves functionally separate decks
-with random unequal faction distributions, and left deck-out undefined.
-
-- **One shared 80-card Aedyn deck**, placed at the middle-left of the board.
-- **Each player has their own Observation of 3 cards**, on their own side. The conveyor (new
-  card in slot 1 each turn, slot 5 decays) is REMOVED — it was tedious upkeep, forced one
-  player to operate the deck on the other's behalf, and burned ~30 cards per game to decay for
-  nothing.
-- **Refill on demand, never on a timer.** A slot only refills when a card leaves it. Board
-  state therefore only changes when something actually happened.
-- You normally buy from **your own** Observation.
-- **Cross-buy:** you may buy from the opponent's Observation for **+1 Root**. Nothing needs
-  reaching for — you point, they hand it over. Preserves the "if I don't take it, they will"
-  tension that private rows would otherwise remove.
-- **Refresh valve:** once per turn you may pay 1 Root to decay one card in your own Observation
-  and refill it. Exists because 3 slots is small and a row of three unaffordable cards would
-  otherwise freeze with no way out. Guarantees no stuck row without needing the right card in
-  hand.
-- **Scout** is now unambiguously about **your own** Observation: the chosen card goes into your
-  Observation and one of your Observation's cards decays. Scout is the premium version of the
-  refresh valve — choose from several instead of taking what comes.
-- **Opening reveal is 3 and 3**, not 3 and 2.
-- Physically, deck sits at the middle-left of the board; each player's Observation sits on
-  their own side, so both players can operate their own row without reaching across the table.
-
-**Consequence to price in:** with a shared deck, Scout remains a *denial* tool — milling burns
-cards the opponent could have bought — and the denial angle sharpens further now that Scout also
-manages a smaller, private 3-slot row. Scout(4)/Scout(5) cards probably need re-costing.
-
-**Further consequences:**
-- The deck-out open question largely closes. Refill-on-take burns far fewer cards than the
-  conveyor did. Confirm empirically in Phase 4.
-- The 3/2 opening split was a first-player-advantage lever and is now gone. If Phase 4 shows the
-  starting player winning 55%+, the opening reveal is one of the few knobs left.
-- 6 cards face up instead of 5, and private rows raise between-player variance. Measure it,
-  don't assume the refresh valve absorbs it.
-- Phase 4 must check that the refresh valve (1 Root) and the cross-buy (+1 Root) actually
-  compete for the same marginal Root rather than one dominating.
-
-The digital version implements this **identically**. A computer could shuffle a conveyor for
-free, but if the two versions diverge the playtest data stops transferring back to the physical
-game, which is the entire point of building it.
-
-### Harvester transformation (Normal → Root-Induced)
-
-Not in the rules PDF at all. A Harvester with a DNA symbol transforms when its condition is met
-(e.g. Nobb: HP ≤ 3).
-
-- **Track damage, not current HP.** Nobb is 3/5/2 → 4/6/2. At 3 HP (2 damage marked),
-  transformation gives max 6 with 2 damage = 4 HP, then `ENTER: HEAL(2)` → 6.
-  (`Stat Analysis.xlsx` is authoritative for printed stats; the Root-Induced side exists on no
-  sheet, so its 4/6/2 is the +1/+1/+0 delta this doc has always implied — confirm in Phase 1b.)
-- **State-based check, not a chained trigger.** Evaluated after a chain fully resolves; mandatory;
-  cannot be responded to. Consistent with the existing "Strike is cancelled if HP reaches 0 in the
-  same chain" rule.
-- Transformation **counts as entering the field** (Root-Induced Nobb has `ENTER: HEAL(2)`), but the
-  Harvester keeps its tile, keeps its damage, does **not** become exhausted, and the change is
-  one-way.
+**The digital version implements the physical rules identically.** A computer could shuffle a
+conveyor for free, but if the two versions diverge the playtest data stops transferring back to
+the physical game, which is the entire point of building this.
 
 ---
 
@@ -147,101 +129,23 @@ whether they dominate bag construction, not by raw strength.
 
 The Root economy is the real constraint on bag construction. Root resets to 0 each turn and
 starter cards generate it via exhaust effects, so the bag is simultaneously the army and the
-entire income engine. Combat stats trade directly against affording anything from the Aedyn.
-Phase 4 check: if a greedy bot reliably affords 6-cost Aedyn cards by turn four, that tension is
-not biting hard enough.
+entire income engine. **Provisions produces 1 Root from hand; a starter creature produces 2, but
+only once summoned and only by exhausting, forfeiting its attack and movement that turn.** A
+creature is therefore an investment with a payback period rather than a worse Provisions — which
+is the whole reason a bag holds any. Combat stats trade directly against affording anything from
+the Aedyn. Phase 4 check: if a greedy bot reliably affords 6-cost Aedyn cards by turn four, that
+tension is not biting hard enough.
 
----
-
-## Resolved decisions
-
-### Attack pattern encoding
-
-Replaces the spreadsheet's ASCII notation (closes the former "Attack pattern representation"
-open question). Patterns are an 8-direction radial map:
-
-```json
-{"N": 2, "NE": 1, "E": 2, "SE": 0, "S": 0, "SW": 0, "W": 2, "NW": 1}
-```
-
-Each value is max reach in that direction; `0` means the card cannot attack there.
-
-- **Ranges are always contiguous.** `N=2` means the card hits at distance 1 *and* 2. There is
-  no way to express "reach 2 but not 1" in a pattern — see the frame-legibility principle below,
-  which is why that gets pushed into a keyword instead.
-- **Card-local coordinates.** `N` means forward, toward the opponent. The engine applies player
-  orientation at resolution and render time. No mirrored duplicate cards.
-- **Whirl** (rotate 180°) becomes `rotated[i] = pattern[(i+4) % 8]` over the array form — the
-  main reason for this encoding.
-- **Harvester summon range** uses the identical encoding.
-- Named keys in JSON for readable diffs; array form internally, where it doubles as an RL
-  feature vector.
-
-Translation reference from the spreadsheet's ASCII (commas in the ASCII are line breaks in the
-art — top row / bottom row — and carry no meaning):
-
-| ASCII | Pattern |
-|---|---|
-| `\ ^ /` | N=1, NE=1, NW=1 |
-| `O` | all eight = 1 |
-| `^(1,2)` | N=2 |
-| `\ ^(2)v /` | NW=1, N=2, NE=1, S=1 |
-| `<(2) \ ^(2) / >(2)` | W=2, NW=1, N=2, NE=1, E=2 |
-
-### Frame-legibility principle
-
-> If the card frame cannot display it unambiguously, it is not a pattern property — it becomes
-> a keyword.
-
-The card frame draws attack arrows on the card border, readable across a crowded board. A
-border chevron encodes direction and reach, but cannot encode a *gap*: two parallel arrows on
-one edge could mean two directions or two distances, with no convention to disambiguate. So
-range gaps are keywords, not patterns.
-
-First instance: **Longshot** (working name) — cannot attack at range 1. Stated explicitly
-rather than left to be derived: because retaliation requires the creatures to be in range of
-each other, a Longshot creature struck from an adjacent tile **cannot retaliate**. That
-downside is intended.
-
-### Starter and Aedyn cards share one schema
-
-ONE card schema with a `source` field (`"starter" | "aedyn"`), not two types.
-
-Evidence: the starter card Chomper (2 attack / 2 HP / 0 movement, CONQUEROR + TAUNT, exhaust
-effect producing 1 Root) is structurally identical to an Aedyn creature apart from having no
-cost. Starter cards use the same factions and the same keyword vocabulary. Two types would
-duplicate everything for one absent field.
-
-Cost is therefore **nullable**. Decide explicitly in Phase 1 whether a starter's missing cost is
-`null` or `0` — the two behave very differently the first time an effect reads "cards costing 2
-or less." Chomper is added to the Phase 1b hand-written example cards as a seventh case,
-specifically to exercise the null-cost path.
-
----
-
-## Open questions
-
-- **Deck-out (largely closed).** With refill-on-demand Observations, far fewer cards burn than
-  the old conveyor consumed — the shared 80-card Aedyn should last far longer. Still confirm
-  empirically in Phase 4 rather than assume it away. If it does still matter: reshuffle the
-  Aedyn decay pile once then hard stop, or never reshuffle and treat it as a clock. Mill-to-stall
-  is a strategy an RL agent will find — treat that as a signal, not a bug.
-- **Chain priority windows.** The hardest engine piece. Every window where a player could respond
-  is one decision point, with "pass" as an action. Design this before writing effects.
-- **Effect text vs. effect data drift.** If rules text is hand-translated prose while the engine
-  executes structured atoms, the two can disagree and players will trust the text. Decide in
-  Phase 1c whether effect text is authored per-locale or *generated* from the effect atoms via
-  templates — generation is more upfront work but makes drift impossible.
-- **Cross-buy surcharge scaling.** The +1 Root cross-buy tax is fixed on a variable income. At
-  turn-three income of 3-4 Root it is a third of the turn; late game it is rounding. Decide
-  whether it should scale, or whether "early-game threat, late-game freebie" is the intended
-  shape. Either is defensible; it should be deliberate.
+**Physical playability is a rules constraint.** A rule that is defensible on paper but needs
+bookkeeping no table would actually do is the wrong rule, however clean it looks in an engine.
+Most of `rules_in_depth.md` exists because of this; its card-facing twin, the frame-legibility
+principle, is in `effect-model.md`.
 
 ---
 
 ## Build order
 
-1. **Card schema** — JSON shape, generated from `shared/docs/Stat Analysis.xlsx`
+1. **Card schema** — JSON shape, imported from `project_management/Stat Analysis.xlsx`
 2. **Protocol spec** — state snapshot + action envelope in `shared/protocol/`
 3. **Engine core** — seeded determinism, full action log, pytest coverage
 4. **Text renderer + random bot** — 10k games to crash-test the rules. Most rules holes surface here.
@@ -277,7 +181,11 @@ leaking into the UI layer.
 - Card art in `assets/art/placeholder/` is AI-generated and temporary; referenced by filename from
   card JSON so final art is a folder swap. The **card frame design is the owner's own work.**
 - Repo is private during rules churn.
-- **300-line max per file.** Split before it grows past that, in both GDScript and Python.
+- **300-line max per file — code only** (Python, GDScript). Split before it grows past that.
+  **Data files are exempt** (Q28): `keywords.json` and the card JSON are read by looking one thing
+  up, not by reading them through, and splitting a registry to hit a line count makes it harder to
+  find things, not easier. The limit exists to keep a unit of *behaviour* small enough to hold in
+  your head; a table has no such unit.
 - **Comment regularly.** Explain *why*, not just what, especially around rule/effect logic and any
   non-obvious Godot node wiring.
 - **Readable over optimized.** Prefer the obvious, maintainable version of code over a clever/terse
@@ -345,7 +253,7 @@ wait until Phase 5.
 Rule: no user-facing string is ever hardcoded in GDScript or Python. Card names, effect
 text, keyword names and UI labels all resolve from a key.
 
-This affects the Phase 1 card schema directly. Cards store keys, not display strings:
+Cards store keys, not display strings:
 
 ```json
 {"name_key": "card.coral_koi_dragon.name"}
@@ -359,3 +267,9 @@ not:
 
 Strings live in separate locale files. Target locales: `en`, `de` (the source rules
 document is partly German, so German is a real target, not hypothetical).
+
+**One rule reads a card's name, so translation can break it.** Tribe membership is "the name
+contains the word". The engine matches the stable card id, so the *engine* is safe in any
+locale — but a translator who renders "Beetle Matriarch" without a word for Beetle leaves a card
+that is a Beetle by the rules and does not look like one on the table. A localised name must keep
+the tribe word visible. `en.json` carries `tribe.*.name` keys for exactly this.

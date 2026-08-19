@@ -1,0 +1,61 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [39].",
+  "id": "tharo_root_induced",
+  "name_key": "card.tharo_root_induced.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "mountain",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 2,
+    "hp": 6,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 2,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "summon_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "keywords": [
+    "CONQUEROR"
+  ],
+  "effects": [
+    {
+      "trigger": "ON_KILL",
+      "text_key": "card.tharo_root_induced.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "HEAL",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "amount": 1
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": null,
+  "art": "placeholder/tharo_root_induced.png"
+}

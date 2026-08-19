@@ -1,0 +1,47 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [97, 98].",
+  "id": "elemental_nectapple",
+  "name_key": "card.elemental_nectapple.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "valley",
+  "cost": 3,
+  "copies": 2,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.elemental_nectapple.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        },
+        {
+          "effect": "GRANT_KEYWORD",
+          "target": {
+            "select": "consumer"
+          },
+          "params": {
+            "keyword": "SYMBIOSIS",
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/elemental_nectapple.png"
+}
