@@ -1,0 +1,57 @@
+{
+  "$comment": "Hand-written Phase 1b example. A static keyword plus an effect that fires ANOTHER card's effect -- the constraint that forces triggers to be addressable objects. Fly was REMOVED by the 2026-08 stat pass of Stat Analysis.xlsx -- the sheet now reads `Shoot High` alone. Shoot High (attack over units) is kept, so the card still reaches past blockers; it just no longer moves over them. Recorded as a balance change, not a transcription fix. RESOLVED in 1c, and it shaped the model: an effect is a `{trigger, condition, cost, atoms}` record hanging off its owning card, never a branch inside the movement code, so `TRIGGER_EFFECT` can name one by (target card, keyword) and resolve it in place. The two-context rule below is the other half -- see shared/docs/effect-model.md. Confirmed (Q3): `side: any` is intended. Either player's Lie in Wait can be fired, and firing the opponent's is a real option rather than a trap -- their Craxolobster's -1/0/0 is worth aiming at their own board. Answered (Q3): nested targeting separates OWNERSHIP from CONTROL. The triggering player chooses the target, but the legal targets are those in range of the card that OWNS the effect -- fire an enemy Craxolobster and you pick which card in ITS range takes the -1/0/0. The engine must therefore evaluate a target selector against the owning card while the choice belongs to the active player; a single implicit \"current card / current player\" context will not express this.",
+  "id": "coral_koi_dragon",
+  "name_key": "card.coral_koi_dragon.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "water",
+  "cost": 8,
+  "copies": 1,
+  "stats": {
+    "attack": 3,
+    "hp": 8,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 2,
+    "NE": 1,
+    "E": 2,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 2,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [
+    "SHOOT_HIGH"
+  ],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.coral_koi_dragon.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "TRIGGER_EFFECT",
+          "target": {
+            "select": "one",
+            "of": "card",
+            "side": "any",
+            "where": {
+              "in_range_of": "self",
+              "has_keyword": "LIE_IN_WAIT"
+            }
+          },
+          "params": {
+            "keyword": "LIE_IN_WAIT"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/coral_koi_dragon.png"
+}

@@ -1,0 +1,81 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [37].",
+  "id": "beetle_matriarch",
+  "name_key": "card.beetle_matriarch.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "forest",
+  "cost": 8,
+  "copies": 1,
+  "stats": {
+    "attack": 5,
+    "hp": 5,
+    "movement": 3
+  },
+  "attack_pattern": {
+    "N": 2,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 1,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "PERMANENT",
+      "text_key": "card.beetle_matriarch.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GRANT_KEYWORD",
+          "target": {
+            "select": "all",
+            "of": "creature",
+            "side": "own"
+          },
+          "params": {
+            "keyword": "SWIFT",
+            "duration": "PERMANENT"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.beetle_matriarch.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DRAW",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": {
+              "count_of": {
+                "select": "all",
+                "of": "card",
+                "side": "own",
+                "where": {
+                  "zone": "drained",
+                  "tribe": "beetle"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/beetle_matriarch.png"
+}

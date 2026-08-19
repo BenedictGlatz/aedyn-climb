@@ -1,0 +1,71 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [34, 35].",
+  "id": "enigma_berries",
+  "name_key": "card.enigma_berries.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "forest",
+  "cost": 6,
+  "copies": 2,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.enigma_berries.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        },
+        {
+          "effect": "MOVE",
+          "target": {
+            "select": "consumer"
+          },
+          "params": {
+            "destination": {
+              "select": "chosen_tile"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.enigma_berries.effect.2.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": {
+        "decay": {
+          "select": "self"
+        }
+      },
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 6
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/enigma_berries.png"
+}

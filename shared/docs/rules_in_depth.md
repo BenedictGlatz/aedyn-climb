@@ -1,0 +1,257 @@
+# Rules — in depth
+
+The edge cases. [`rules_overview.md`](rules_overview.md) is enough to play a game; this file is
+what you open when a question comes up at the table and the overview does not settle it.
+
+Everything here is a **ruling**, not a proposal. Where a ruling came out of a numbered question,
+the number is cited and the full argument is in [`closed-questions.md`](../../project_management/closed-questions.md) —
+this file says what the rule *is*, that one says why. Modelling questions (how an effect is
+encoded, what a selector is) live in [`effect-model.md`](effect-model.md) instead.
+
+---
+
+## The principle behind most of these
+
+> **Physical playability is a rules constraint.** A rule that is defensible on paper but needs
+> bookkeeping no table would actually do is the wrong rule, however clean it looks in an engine.
+
+The digital version exists to refine a **board game**, so wherever a ruling below looks like it
+gave up some precision, this is usually why. It is the rules-side twin of the frame-legibility
+principle in [`effect-model.md`](effect-model.md): that one governs what a card can *show*, this
+one governs what a turn can *ask of the players*.
+
+---
+
+## Damage, HP and the End Phase
+
+### Damage is tracked, never subtracted (Q10)
+
+A card has a maximum HP and a number of damage marks. Nothing ever writes down a "current HP".
+This matters because HP maximums change — buffs, auras, transformation — and a marked-damage
+model gives the right answer every time without anyone recomputing anything.
+
+### Creatures clear all damage at end of turn; Harvesters never do (Q10)
+
+Chosen because tracking chip damage across turns on a dozen creatures is not something a physical
+table will do.
+
+**Consequence for balance:** damage that does not kill a creature *within the turn* is undone. So
+removal that dodges damage entirely — Conqueror's decay, Drain, Paralyze, Exhaust — and anything
+granting a second attack are worth more than their raw numbers suggest, and durable walls are
+worth more than their stat lines.
+
+### Losing a temporary +HP never kills (Q9)
+
+The End Phase resolves **simultaneously**: a buff expiring and creature damage clearing are one
+instant, not a sequence with a lethal gap in it. A card that survived the turn survives the turn
+ending.
+
+If losing a bonus *would* leave damage at or above the new maximum, **reduce the marked damage to
+leave the card at 1 HP**.
+
+This holds for **any** loss of a bonus, not only expiry in the End Phase — including moving out
+of an aura mid-turn. On creatures the second clause barely matters, since their damage clears
+anyway; it exists for Harvesters, which keep theirs.
+
+---
+
+## Exhaustion
+
+The basics are in the overview. Four rulings keep exhaustion from being oppressive, and all four
+matter to the engine.
+
+### A staple fires only when its controller exhausts the card (Q31)
+
+The frame's turn-arrow glyph marks *a move you make*. An opponent exhausting your card triggers
+nothing — otherwise every enemy-exhaust effect would pay its own victim.
+
+### Retaliation survives its own exchange
+
+A creature exhausted, pushed or moved **by the very attack it is defending against** still strikes
+back. Resolve the exchange first, then apply the effect.
+
+Worded about retaliation rather than about Strike ordering on purpose: `Strike: +1/0/0` must still
+resolve *before* damage. Without this rule, "Strike: Exhaust the attacked creature" would mean
+attacking with total impunity, forever.
+
+### An exhausted card projects no range (Q32)
+
+So it cannot be the reference point for another card's effect either — "in range of your Beetles"
+ignores an exhausted Beetle, and Jump's "unexhausted" wording is an instance of the general rule
+rather than a special case.
+
+### Decaying replaces exhausting (Q39)
+
+A `(Decay)` price is paid **instead of** tapping, not on top of it. Five cards print it —
+Venomplum, Aquagem, Dreadcoil Leviathan, Turtle Lion, Enigma Berries — and the card goes to the
+Decay Zone, so there is nothing left on the table to turn sideways.
+
+The general form, which matters once a card exists that could do both: **a card that decays does
+not also exhaust.** Nothing in the set has a decay effect *and* an exhaust effect, and none should
+— the two are alternative ways of spending the same card, and a frame that drew both glyphs on one
+row would be asking a player to pay twice for one activation.
+
+They therefore share the frame's **third row**, the one that means *spend this card*, and are told
+apart by the glyph: the turn arrow for exhausting, its own symbol for decaying. Worth the second
+symbol because the difference is permanence — an exhausted card comes back at your End Phase, a
+decayed one is out of the game — and that is not something a player should have to read the text
+to discover.
+
+### Why tapping is safe as a physical marker
+
+Rotating a card changes which way its printed border arrows point. Since a tapped card neither
+acts nor projects range, its orientation never has to be read by anyone — so the rotation is pure
+signal and carries no risk of misreading the pattern.
+
+---
+
+## Summoning by effect (Q51)
+
+The **Summon Step** is bounded by summon arrows: you place a creature on a free tile shown by one
+of your cards, and the number of summons you get is the number of free summon tiles you control.
+
+**An effect that says where a card goes is not bound by that.** If a card's text names a
+destination, that destination is legal, whether or not any summon arrow reaches it. The only
+thing that stops it is the tile being **occupied**.
+
+Bronn is the worked example, and shows why the two never conflicted: his printed summon arrow
+points **west**, while his effect summons a Shieldog **in front**. Both are true at once — the
+arrow governs his ordinary Summon Step, and the effect carries its own destination. A future card
+reading *"may be played in front of your Harvester"* works the same way and needs no arrow there.
+
+Three consequences worth stating, because an implementation guesses each of them wrong by
+default:
+
+- **An effect-summon does not consume your Summon Step.** The Step is an action you take in your
+  own turn; an effect that summons is not that action. Bronn's fires in the *opponent's* turn,
+  where you have no Step at all.
+- **A mandatory effect is not an offer.** Bronn's Shieldog sits on the permanent row, so it
+  happens; a once-per-turn row would be an activation the player may decline. That is the
+  difference between the two glyphs, and it is the whole reason the row matters.
+- **A summon may be temporary.** "Sacrifice it at the end of this turn" is the summon's
+  *lifetime*, not a second effect waiting to fire — so no end-of-turn trigger is involved.
+  Whether the Shieldog then reaches the Decay Zone or simply ceases to exist is **Q20**, and
+  Bronn makes that question recurring rather than occasional: one token every opponent turn, for
+  the whole game.
+
+---
+
+## Harvester transformation
+
+The overview covers what happens. These are the parts that only matter once effects are flying.
+
+### It is a state-based check, not a chained trigger
+
+Evaluated **after a chain fully resolves**. Mandatory, and it cannot be responded to. This is
+consistent with the existing "a Strike is cancelled if HP reaches 0 in the same chain" rule.
+
+### The check re-runs until the board is stable
+
+One of the four conditions is *"the enemy Harvester transforms"*, which makes transformation
+self-referential: one Harvester flipping can flip the other. A single pass would leave a Harvester
+that should have transformed sitting untransformed until something unrelated happened, so the
+check repeats until nothing changes.
+
+The condition is written to read **board state** ("is the enemy Harvester transformed?") rather
+than to catch an event, which is exactly what makes re-running it safe.
+
+### Entering the field, without being summoned (Q18)
+
+Transformation counts as entering the field, so an `Enter:` effect on the Root-Induced form fires
+— but the Harvester keeps its tile, keeps its damage, is **not** exhausted, and the change is
+one-way.
+
+This is not a special case invented for one card: the only card in the whole set that uses the
+`ENTER` trigger at all *is* a Root-Induced form, so transformation is the only way that trigger
+ever fires.
+
+### Transformation can cost you something
+
+Nobb is 2/5/1 `\^/` → 3/6/1 `\ /`. The Root-Induced form gains +1/+1 **and loses the ability to
+attack straight ahead**, keeping only the two forward diagonals. Recorded loudly because it reads
+like a transcription error and is not one (Q16) — an upgrade with a real downside on it.
+
+---
+
+## Factions and tribes
+
+### A faction is a landscape (Q6, revised by Q17)
+
+**Forest, Water, Mountain, Valley.** The colour is how the frame prints one — Forest green, Water
+blue, Mountain red, Valley yellow — so *"your mountain creatures"* and *"your red cards"* are the
+same set. The landscape is the name; the colour is the rendering.
+
+**A colour word never appears in rules text**, and neither does *Jungle*. The green faction is
+**Forest**: that is what Dan Root-Induced prints, and the frame outranks the spreadsheet (Q16),
+which called it Jungle. Both older words survive only in the importer, which maps them on the way
+in so re-reading an old copy of the sheet still lands on the right one.
+
+**Tenagu, Owiya, Balson Peaks and Lowica are places**, not factions — the Forest place, the Water
+place, the Mountain place, the Valley place. They name locations in the world and never appear in
+rules text.
+
+**There is no faction advantage wheel.** The `Forest > Water > Mountain > Valley > Forest` cycle
+on the spreadsheet's Overview tab is not a mechanic; nothing reads it and combat maths ignores it.
+
+### A tribe is a word in the card's name (Q6)
+
+*"Your Beetles"* means any card whose name contains "Beetle". No keyword, no field — readable
+straight off the printed card at a physical table.
+
+For the engine and for translators this has one consequence, which is in the i18n section of
+`CLAUDE.md`: membership is matched on the stable card **id**, never on the display string, and a
+localised name must therefore keep the tribe word visible.
+
+---
+
+## Fruits
+
+The overview has the rules. Two of them are easy to implement backwards, so they are restated
+here with the reason (Q11):
+
+- **A Fruit is always set on a Consumer**, including Provisions, whose effect never refers to
+  one. This is a property of *being a Fruit*, never a per-card exception — one rule instead of a
+  rule plus a list.
+- **"Once per turn" is scoped to the card instance, not the player.** A per-player counter would
+  cap a seven-Provisions bag at 1 Root a turn and delete the starting economy outright.
+
+### A Fruit may restrict who eats it (Q41)
+
+Abyssal Tempora prints *"can only be eaten by blue cards"* — its Consumer must be a Water card.
+It is the only Fruit in the set that restricts, and the restriction is an **eligibility rule**:
+it narrows which cards are legal Consumers, and does nothing at all once the Fruit is eaten.
+
+Two things it does not change. The Consumer may still be **your opponent's** card — a restriction
+names a kind of card, never a side — and every other Fruit is unaffected, since needing *a*
+Consumer remains a property of being a Fruit rather than something a card declares.
+
+That it is a 7-cost board wipe eatable only by a Water card is the point: if you control no Water
+card it is dead in hand, which is most of its price. Worth watching in Phase 4, because on a
+non-Water Harvester it may be dead too often to be worth its slot.
+
+---
+
+## The economy, and why it is shaped this way
+
+The overview states the numbers. These are the intentions behind them, which matter when
+balancing rather than when playing.
+
+- **The cross-buy surcharge is flat forever** and deliberately does not scale with income. Early,
+  when 1 Root is a third of a turn, it makes your own row the safe buy and reaching across a real
+  decision. Late, when it is rounding, nothing on your side of the table is safe any more — the
+  opponent's row is effectively a second row they can take from. Rising threat as the game goes on
+  is the intended shape, not a side effect.
+- **The refresh valve exists to guarantee no stuck row.** Three slots is small, and a row of three
+  unaffordable cards would otherwise freeze with no way out.
+- **Mill is a tempo attack, never a clock.** Because the Aedyn reshuffles from the two Observation
+  Decay piles, it cannot deck out, so burning cards costs the opponent options rather than the
+  game (Q24).
+- **A starter card can never enter the Aedyn**, by construction rather than by a rule saying so: a
+  starter can only ever decay out of a hand, deck or field, and that route ends in a Decay Zone
+  the Aedyn never draws from.
+
+### Open at the table
+
+`Scout(4)` and `Scout(5)` are probably mispriced under the shared deck — milling now denies the
+opponent too, and Scout also manages a smaller, private 3-slot row. Flagged for Phase 4 rather
+than changed on paper.

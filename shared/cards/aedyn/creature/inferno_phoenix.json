@@ -1,0 +1,113 @@
+{
+  "$comment": "Hand-written Phase 1b example. First card whose effect parameter is a QUERY rather than a number: it attacks once per nearby Symbiosis card, counted at resolution. Also the card that proved a cost may spend the OPPONENT's creatures. Answered (Q4): a dynamic value is a general param type. Any `int` param holds either a literal or exactly ONE query from a closed vocabulary, so `count` here needs no special casing -- and the vocabulary stays closed precisely so the Phase 6 feature encoding stays fixed-width. Answered (Q5): the three creatures ARE a cost, not an effect. Legality is checked before payment, so with fewer than three nearby Symbiosis creatures the activation is not in the action mask at all -- there is no 'exhaust as many as possible' and no refund. Q5 also overturned the 1b assumption that a cost is paid out of what you control: `side: any` is correct, and the Phoenix may spend a nearby ENEMY Symbiosis creature. Costs resolve first, so a creature spent that way is already gone when the wipe hits what remains. Nearby is 8 tiles (resolved 1a), so the Phoenix reads all eight neighbours here while its own movement is 4-directional. The two must not share a neighbours() helper. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
+  "id": "inferno_phoenix",
+  "name_key": "card.inferno_phoenix.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "valley",
+  "cost": 6,
+  "copies": 2,
+  "stats": {
+    "attack": 2,
+    "hp": 5,
+    "movement": 4
+  },
+  "attack_pattern": {
+    "N": 2,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "summon_pattern": null,
+  "keywords": [
+    "FLY"
+  ],
+  "effects": [
+    {
+      "trigger": "PERMANENT",
+      "text_key": "card.inferno_phoenix.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "EXTRA_ATTACKS",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "count": {
+              "count_of": {
+                "select": "all",
+                "of": "card",
+                "side": "any",
+                "where": {
+                  "nearby": "self",
+                  "has_keyword": "SYMBIOSIS"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.inferno_phoenix.effect.2.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 3
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.inferno_phoenix.effect.3.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": {
+        "drain": {
+          "select": "exactly",
+          "count": 3,
+          "of": "creature",
+          "side": "any",
+          "where": {
+            "nearby": "self",
+            "has_keyword": "SYMBIOSIS"
+          }
+        }
+      },
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DRAIN",
+          "target": {
+            "select": "all",
+            "of": "card",
+            "side": "enemy",
+            "where": {
+              "zone": "field",
+              "type_not": "harvester"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/inferno_phoenix.png"
+}

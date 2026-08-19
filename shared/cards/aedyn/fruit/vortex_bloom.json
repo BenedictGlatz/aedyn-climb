@@ -1,0 +1,43 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [127, 128, 129].",
+  "id": "vortex_bloom",
+  "name_key": "card.vortex_bloom.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "water",
+  "cost": 1,
+  "copies": 3,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.vortex_bloom.effect.1.text",
+      "once_per_turn": true,
+      "quick": true,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 1
+          }
+        },
+        {
+          "effect": "WHIRL",
+          "target": {
+            "select": "consumer"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/vortex_bloom.png"
+}

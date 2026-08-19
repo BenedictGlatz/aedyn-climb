@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aedyn-climb/protocol/card_schema.json",
+  "title": "Aedyn Climb card",
+  "$comment": "Phase 1c. The contract for one card. The question 1c existed to answer was how an effect atom represents a TARGET, so `selector` is the centre of this file and everything else hangs off it. Rationale and worked examples: shared/docs/effect-model.md. Every enum here is duplicated from shared/protocol/keywords.json `vocabularies` and a test asserts the two agree -- keywords.json is the source of truth for the words, this file is the source of truth for the shape.",
+
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name_key", "source", "type", "faction", "cost", "copies",
+               "stats", "attack_pattern", "summon_pattern", "keywords", "effects", "art"],
+  "properties": {
+    "$comment": { "type": "string" },
+    "$todo": { "type": "array", "items": { "type": "string" } },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "name_key": { "type": "string", "pattern": "^card\\.[a-z0-9_]+\\.name$" },
+    "text_key": {
+      "$comment": "TRANSITIONAL, and optional for that reason. A finished card carries its printed English on its effects, one key each, because the frame prints one row per effect. This holds text no modelled effect carries yet -- a column the importer refused -- so it may only appear on a card that also carries `$todo`, and it goes away when the card is finished.",
+      "type": "string",
+      "pattern": "^card\\.[a-z0-9_]+\\.text$"
+    },
+    "source": { "enum": ["starter", "aedyn"] },
+    "type": { "enum": ["harvester", "creature", "fruit", "token"] },
+    "faction": { "enum": ["forest", "water", "mountain", "valley"] },
+    "cost": { "type": ["integer", "null"], "minimum": 0 },
+    "copies": { "type": "integer", "minimum": 1 },
+    "stats": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["attack", "hp", "movement"],
+      "properties": {
+        "attack": { "type": "integer", "minimum": 0 },
+        "hp": { "type": "integer", "minimum": 1 },
+        "movement": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "attack_pattern": { "$ref": "#/$defs/pattern" },
+    "summon_pattern": { "$ref": "#/$defs/pattern" },
+    "keywords": { "type": "array", "items": { "$ref": "#/$defs/keyword_id" } },
+    "effects": { "type": "array", "items": { "$ref": "#/$defs/effect" } },
+    "transformation": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["into", "condition"],
+      "properties": {
+        "into": { "type": "string" },
+        "condition": { "$ref": "#/$defs/condition" }
+      }
+    },
+    "eaten_by": {
+      "$comment": "Q41: which cards may be this Fruit's CONSUMER. `null` on the sixteen Fruits anyone may eat; Abyssal Tempora is the one that restricts, to Water cards. It is a `where` and not a bespoke faction-or-type field, because `where` is already the language for what kind of card something is -- so `{\"type\": \"harvester\"}`, `{\"tribe\": \"beetle\"}` or `{\"has_keyword\": \"SYMBIOSIS\"}` all work without another word being invented. Deliberately says nothing about SIDE: a Consumer may be the opponent's card (rules_overview.md), and that stays true of a restricted Fruit.",
+      "oneOf": [{ "$ref": "#/$defs/where" }, { "type": "null" }]
+    },
+    "art": { "type": "string" }
+  },
+
+  "allOf": [
+    {
+      "$comment": "A starter's cost is null, an Aedyn card's is an integer (decided 1b).",
+      "if": { "properties": { "source": { "const": "starter" } } },
+      "then": { "properties": { "cost": { "type": "null" } } },
+      "else": { "properties": { "cost": { "type": "integer" } } }
+    },
+    {
+      "$comment": "type decides whether combat stats exist; source decides whether a cost does.",
+      "if": { "properties": { "type": { "const": "fruit" } } },
+      "then": { "properties": { "stats": { "type": "null" }, "attack_pattern": { "type": "null" } } },
+      "else": { "properties": { "stats": { "type": "object" } } }
+    },
+    {
+      "$comment": "Only a Fruit is eaten, so only a Fruit states who may eat it -- and it states it either way, `null` for the sixteen anyone may eat. Same shape as `transformation` on a Harvester, and for the same reason: a field that means something by its absence is how a schema rots.",
+      "if": { "properties": { "type": { "const": "fruit" } }, "required": ["type"] },
+      "then": { "required": ["eaten_by"] },
+      "else": { "not": { "required": ["eaten_by"] } }
+    },
+    {
+      "$comment": "The card-level `text_key` is only for text no effect carries yet, so a card that claims one must also be visibly unfinished. Without this a finished card could keep the old blob alongside its per-effect keys, which is the same words in two places.",
+      "if": { "required": ["text_key"] },
+      "then": { "required": ["$todo"] }
+    },
+    {
+      "$comment": "Only a Harvester carries a DNA symbol, so only a Harvester states a transformation -- and it states one either way, `null` for the forms that do not transform.",
+      "if": { "properties": { "type": { "const": "harvester" } }, "required": ["type"] },
+      "then": { "required": ["transformation"] },
+      "else": { "not": { "required": ["transformation"] } }
+    }
+  ],
+
+  "$defs": {
+    "keyword_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+
+    "pattern": {
+      "$comment": "8-direction radial map, card-local. Each value is max contiguous reach; 0 means cannot reach there. null means the card has no such pattern at all, which is not the same as all zeros -- Nobb's all-zero summon pattern says he has a summon step that reaches nowhere.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+      "patternProperties": { "^(N|NE|E|SE|S|SW|W|NW)$": { "type": "integer", "minimum": 0 } }
+    },
+
+    "int_value": {
+      "$comment": "Q4: any int on a card is either a literal or exactly ONE query object, resolved when the effect resolves. Four of the five queries read the BOARD; `choose` (Q49) asks the PLAYER, which is the only way to write Apex Ibex's X -- nothing on the board says what it counts because the player picks it. Q29: the value binds once per resolution, so both atoms of `Draw (X), then X cards decay` see the same X. That rule was a convenience while every X was a board read and is load-bearing now that one is a choice: two bindings would be two different numbers and the card would not work.",
+      "oneOf": [{ "type": "integer" }, { "$ref": "#/$defs/query" }]
+    },
+
+    "query": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "count_of": { "$ref": "#/$defs/selector" },
+        "count_of_events": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["event", "scope"],
+          "properties": {
+            "event": { "enum": ["buy_card", "swap", "keyword_triggered"] },
+            "scope": { "enum": ["turn", "game"] },
+            "keyword": {
+              "$comment": "Q43: WHICH keyword, for `keyword_triggered`. Crowngourd counts Conqueror and nothing else, and `where: {has_keyword: ...}` says something different -- a card that HAS Conqueror may have triggered anything.",
+              "$ref": "#/$defs/keyword_id"
+            },
+            "by": {
+              "$comment": "Q43: the card that DID it, where `where` filters the card the event was ABOUT. For `buy_card` those differ -- Doralu's transformation filters the card bought, not the buyer. Crowngourd needs the other half: Conqueror triggered BY THE CONSUMER, not by anything of yours.",
+              "$ref": "#/$defs/selector"
+            },
+            "where": { "$ref": "#/$defs/where" }
+          }
+        },
+        "stat_of": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stat", "of"],
+          "properties": {
+            "stat": { "enum": ["attack", "hp", "movement"] },
+            "of": { "$ref": "#/$defs/selector" }
+          }
+        },
+        "value_of": {
+          "$comment": "A number the triggering event carries rather than one on the board.",
+          "enum": ["excess_damage"]
+        },
+        "choose": {
+          "$comment": "Q49: the resolving player names the number. Apex Ibex draws as many as they like and decays that many, so X is a decision, not a reading. `min` is stated because being allowed to choose ZERO is a real option -- declining the churn. `max` is omitted where the card prints no cap: what can actually be drawn is a legality question, the same division of labour as `eaten_by`.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min"],
+          "properties": {
+            "min": { "$ref": "#/$defs/int_value" },
+            "max": { "$ref": "#/$defs/int_value" }
+          }
+        }
+      }
+    },
+
+    "selector": {
+      "$comment": "THE 1c ANSWER. A selector is evaluated against TWO contexts that can differ (Q3): the card that OWNS the effect, which anchors all geometry and decides which side is `own`, and the player RESOLVING it, who makes the choice. Predicates inside `where` are ANDed; there is no OR yet because no card needs one. `next_acquired` (Q42) is the one selector that names a card which does not exist yet -- the next card the resolving player takes from the Observation, whether bought or taken free. It resolves when the acquisition happens, which is what lets 'put the next card you acquire on top of your deck' be an ordinary GRANT_KEYWORD instead of a new kind of pending effect.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["select"],
+      "properties": {
+        "select": { "enum": ["none", "self", "consumer", "event", "one", "all", "exactly", "up_to", "next_acquired", "previous_target"] },
+        "role": { "enum": ["intruder", "defender", "victim", "attacker", "source"] },
+        "of": { "enum": ["card", "creature", "harvester", "fruit", "token"] },
+        "side": { "enum": ["own", "enemy", "any"] },
+        "chooser": {
+          "$comment": "Q44: WHO picks, where `side` says whose cards are eligible. Omitted means the player resolving the effect, which is every card but one -- Timid Megalodon makes the opponent drain one of their own creatures, so the two come apart. Only on the selectors where somebody actually picks.",
+          "enum": ["resolver", "opponent"]
+        },
+        "count": { "$ref": "#/$defs/int_value" },
+        "where": { "$ref": "#/$defs/where" }
+      },
+      "allOf": [
+        {
+          "$comment": "`event` names one participant of the trigger that fired: Strike's defender, Frenzy's victim, Lie in Wait's intruder. `source` is the card whose keyword fired, which is what a watching card needs -- Doralu gives the extra attack to the creature that triggered Conqueror, not to itself (Q40).",
+          "if": { "properties": { "select": { "const": "event" } }, "required": ["select"] },
+          "then": { "required": ["role"] },
+          "else": { "not": { "required": ["role"] } }
+        },
+        {
+          "$comment": "A filtered selector must say what it looks at and whose. Omitting either would leave the widest possible reading as the silent default. `where` is NOT part of that rule (relaxed by Q43): `of` and `side` are how candidates are FOUND, while `where` narrows whatever was already picked out -- so `{select: previous_target, where: {faction: mountain}}` asks whether the card the last atom resolved on was a Mountain card, which is Thunderhoove's whole second clause.",
+          "if": { "properties": { "select": { "enum": ["one", "all", "exactly", "up_to"] } }, "required": ["select"] },
+          "then": { "required": ["of", "side"] },
+          "else": { "not": { "anyOf": [{ "required": ["of"] }, { "required": ["side"] }] } }
+        },
+        {
+          "$comment": "Nothing was selected, so there is nothing to narrow.",
+          "if": { "properties": { "select": { "const": "none" } }, "required": ["select"] },
+          "then": { "not": { "required": ["where"] } }
+        },
+        {
+          "$comment": "Somebody only chooses where the selector names a choice. `all` takes every match and needs no chooser.",
+          "if": { "properties": { "select": { "enum": ["one", "exactly", "up_to"] } }, "required": ["select"] },
+          "then": true,
+          "else": { "not": { "required": ["chooser"] } }
+        },
+        {
+          "$comment": "A count belongs to the two selectors that name one, and nowhere else.",
+          "if": { "properties": { "select": { "enum": ["exactly", "up_to"] } }, "required": ["select"] },
+          "then": { "required": ["count"] },
+          "else": { "not": { "required": ["count"] } }
+        }
+      ]
+    },
+
+    "where": {
+      "$comment": "Closed predicate vocabulary, ANDed. `nearby` and `in_range_of` take an ANCHOR, never a tile: geometry is read off a card, and an exhausted card projects no range (Q32). `nearby` is the 8 neighbouring tiles and never includes the anchor itself. `tribe` is a word in the card's name, matched on the stable id (Q6).",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "nearby": { "$ref": "#/$defs/anchor" },
+        "in_range_of": {
+          "$comment": "Q47: an anchor, or a SELECTOR whose cards' ranges are unioned. Temporal Shifter moves to a tile in range of your Forest cards and Rayguard Beetle attacks in range of your Beetles -- neither has an anchor, because the geometry is read off a set of other cards. Q32 still applies to each of them: an exhausted card projects no range, so it contributes nothing to the union.",
+          "oneOf": [{ "$ref": "#/$defs/anchor" }, { "$ref": "#/$defs/selector" }]
+        },
+        "has_keyword": { "$ref": "#/$defs/keyword_id" },
+        "lacks_keyword": { "$ref": "#/$defs/keyword_id" },
+        "type": { "enum": ["harvester", "creature", "fruit", "token"] },
+        "type_not": { "enum": ["harvester", "creature", "fruit", "token"] },
+        "faction": { "enum": ["forest", "water", "mountain", "valley"] },
+        "tribe": { "type": "string" },
+        "zone": { "enum": ["field", "hand", "deck", "drained", "decay", "observation", "observation_decay"] },
+        "cost_at_most": { "type": "integer", "minimum": 0 },
+        "cost_at_least": { "type": "integer", "minimum": 0 },
+        "exhausted": { "type": "boolean" },
+        "transformed": { "type": "boolean" },
+        "is_self": {
+          "$comment": "Q48: the card that owns the effect, as a PREDICATE rather than a selection mode. `select: self` names the same card but is always exactly it -- it cannot be declined or combined -- so Butch Root-Induced's optional 'whirl Butch' needs this instead: `up_to 1` over a set narrowed to the owner. The two are not the same tool and neither replaces the other.",
+          "type": "boolean"
+        },
+        "any_of": {
+          "$comment": "Q48: the OR 1c deferred, and deliberately spelled like the condition grammar's `any_of` so it is one idea in two places. Base Butch whirls EITHER himself or a card in range -- one candidate set out of two disjoint ones, which no amount of ANDing can express. Predicates outside it still AND with the result.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/where" }
+        }
+      }
+    },
+
+    "anchor": { "enum": ["self", "consumer", "event"] },
+
+    "tile_where": {
+      "$comment": "Predicates that mean something about a TILE. Same geometry as the card `where`: a card is in range when the tile it stands on is.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "nearby": { "$ref": "#/$defs/anchor" },
+        "in_range_of": {
+          "oneOf": [{ "$ref": "#/$defs/anchor" }, { "$ref": "#/$defs/selector" }]
+        }
+      }
+    },
+
+    "location": {
+      "$comment": "Where a MOVE, TELEPORT or SUMMON puts a card. Deliberately tiny: `vacated_tile` is Conqueror's, `chosen_tile` is any legal free tile the resolving player picks. 1d added the third, as 1c said it would when a card needed one -- `in_front_of` is the tile directly ahead of the card its `of` selector picks, in THAT card's local orientation, which is what makes Chronowraith's teleport land in front of an enemy rather than in front of itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["select"],
+      "properties": {
+        "select": { "enum": ["vacated_tile", "chosen_tile", "in_front_of"] },
+        "of": { "$ref": "#/$defs/selector" },
+        "where": {
+          "$comment": "Q47: which tiles are eligible, for `chosen_tile`. A separate, tiny vocabulary rather than the card `where`, because a tile has no faction, keyword or cost -- reusing that one would let a card ask a tile whether it is exhausted. The two predicates it does share are exactly the geometric ones, and they mean the same thing about a tile as about a card standing on it.",
+          "$ref": "#/$defs/tile_where"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "select": { "const": "in_front_of" } }, "required": ["select"] },
+          "then": { "required": ["of"] },
+          "else": { "not": { "required": ["of"] } }
+        },
+        {
+          "$comment": "`vacated_tile` and `in_front_of` each name ONE tile, so there is nothing to narrow. Only a chosen tile has a set to choose from.",
+          "if": { "properties": { "select": { "const": "chosen_tile" } }, "required": ["select"] },
+          "then": true,
+          "else": { "not": { "required": ["where"] } }
+        }
+      ]
+    },
+
+    "condition": {
+      "$comment": "ONE grammar, shared by transformation conditions and effect conditions -- all four printed transformation conditions and Symbiosis's `while another Symbiosis card is nearby` are the same `compare` shape over the query vocabulary. That is why there is no bespoke `stat_at_most`: it would have been a second way to say one of them.",
+      "type": ["object", "null"],
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "compare": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["left", "op", "right"],
+          "properties": {
+            "left": { "$ref": "#/$defs/int_value" },
+            "op": { "enum": ["at_least", "at_most", "equals"] },
+            "right": { "$ref": "#/$defs/int_value" }
+          }
+        },
+        "is_active_player": { "type": "boolean" },
+        "all_of": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/condition" } },
+        "any_of": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/condition" } }
+      }
+    },
+
+    "cost": {
+      "$comment": "Q5: the cost is part of the activation, so an effect with no legal target is not activatable and a cost is never paid into a fizzle. A selector cost may name EITHER side's cards -- Inferno Phoenix drains a nearby enemy Symbiosis creature to pay -- and costs resolve before the atoms, so what a cost consumed is already gone when they run. `decay` joined the three kinds Q5 listed when 1d met the five cards that print `(Decay):` in front of an effect; it is the same shape as the other two, a selector whose cards are spent.",
+      "type": ["object", "null"],
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "root": { "type": "integer", "minimum": 1 },
+        "exhaust": { "$ref": "#/$defs/selector" },
+        "drain": { "$ref": "#/$defs/selector" },
+        "decay": { "$ref": "#/$defs/selector" }
+      }
+    },
+
+    "effect": {
+      "$comment": "One record per printed effect row; the frame's glyph column gives the trigger (Q30). A printed row must say what it says, so `text_key` is required here and only here -- `effect_shape` is the same record without it, for the effect GRANTED by Q45's GRANT_EFFECT, which is not a row of its own but part of the granting card's.",
+      "allOf": [
+        { "$ref": "#/$defs/effect_shape" },
+        { "required": ["text_key"] }
+      ]
+    },
+
+    "effect_shape": {
+      "$comment": "`cost`, `condition` and `quick` are explicit even when empty -- a field that means something by its absence is how a schema rots.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trigger", "once_per_turn", "quick", "cost", "condition", "atoms"],
+      "properties": {
+        "text_key": {
+          "$comment": "The printed English of THIS row. The frame prints one row per effect, so the text divides the same way; a single string per card could not say which sentence belonged to which glyph. `<n>` is the effect's 1-based position in `effects`, and a test pins it there. Declared keywords are NOT repeated here -- they render from the registry's own `keyword.*.name`.",
+          "type": "string",
+          "pattern": "^card\\.[a-z0-9_]+\\.effect\\.[1-9][0-9]*\\.text$"
+        },
+        "trigger": {
+          "enum": ["PERMANENT", "ACTIVATED", "ON_EXHAUST", "ENTER", "ON_STRIKE", "ON_KILL",
+                   "ON_DAMAGED", "ON_ENEMY_ENTERS_RANGE", "ON_DRAIN", "ON_DAMAGE_DEALT",
+                   "ON_SUMMON", "ON_KEYWORD_TRIGGERED"]
+        },
+        "trigger_params": {
+          "$comment": "Q40: the only trigger that needs a parameter. Every other one is a bare word naming a board event; `ON_KEYWORD_TRIGGERED` watches ANOTHER EFFECT firing, so it has to say which keyword -- Doralu watches Conqueror, Turtle Lion watches Lie in Wait. `side` is required for the same reason a filtered selector must state one: whose Conqueror is not a detail a card may leave to the widest reading.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["keyword", "side"],
+          "properties": {
+            "keyword": { "$ref": "#/$defs/keyword_id" },
+            "side": { "enum": ["own", "enemy", "any"] }
+          }
+        },
+        "once_per_turn": { "type": "boolean" },
+        "quick": {
+          "$comment": "Added in 1d, printed as `(Quick)` on three Fruits. rules_overview.md already defines it -- activatable in either player's turn, at any time as a response -- so it is a property of WHEN an effect may be used, alongside `once_per_turn`, rather than a keyword. Modelling it as a keyword would have made it a thing a card grants, which nothing does.",
+          "type": "boolean"
+        },
+        "cost": { "$ref": "#/$defs/cost" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "atoms": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/atom" } }
+      },
+      "allOf": [
+        {
+          "$comment": "A price needs a window in which someone decides to pay it. Nobody is asked during PERMANENT or an event trigger.",
+          "if": { "properties": { "trigger": { "enum": ["ACTIVATED", "ON_EXHAUST"] } }, "required": ["trigger"] },
+          "then": true,
+          "else": { "properties": { "cost": { "type": "null" } } }
+        },
+        {
+          "$comment": "The parameter belongs to the one trigger that takes one, and nowhere else -- the same rule the selector applies to `role` and `count`.",
+          "if": { "properties": { "trigger": { "const": "ON_KEYWORD_TRIGGERED" } }, "required": ["trigger"] },
+          "then": { "required": ["trigger_params"] },
+          "else": { "not": { "required": ["trigger_params"] } }
+        }
+      ]
+    },
+
+    "atom": {
+      "$comment": "`effect` names a keyword; `target` is that keyword's `target` param hoisted to a fixed place so the resolver never has to go looking for it, and is `{select: none}` for the keywords that declare none. Everything else stays in `params`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["effect", "target"],
+      "properties": {
+        "effect": { "$ref": "#/$defs/keyword_id" },
+        "target": { "$ref": "#/$defs/selector" },
+        "condition": {
+          "$comment": "Q43: optional, and rare -- three cards. The effect's `condition` is checked before ANY of it resolves, so it cannot see what an earlier atom chose; Thunderhoove's `let any drained card decay, if it was a Mountain card: Draw (1)` needs the test after the first atom has picked. Same grammar as the effect's, so nothing new had to be invented for it. Optional rather than explicit-null because an atom's other optional field, `params`, already works that way and 110 atoms would otherwise carry a null.",
+          "$ref": "#/$defs/condition"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "$ref": "#/$defs/int_value" },
+              { "type": "string" },
+              { "type": "boolean" },
+              { "$ref": "#/$defs/location" },
+              { "$ref": "#/$defs/effect_shape" },
+              { "$ref": "#/$defs/selector" }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

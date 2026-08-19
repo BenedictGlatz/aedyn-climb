@@ -1,0 +1,53 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [18, 19, 20].",
+  "id": "feastweaver",
+  "name_key": "card.feastweaver.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "forest",
+  "cost": 1,
+  "copies": 3,
+  "stats": {
+    "attack": 1,
+    "hp": 1,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 1,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 1,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [
+    "MOBILIZE",
+    "SWIFT",
+    "JUMP"
+  ],
+  "effects": [
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.feastweaver.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/feastweaver.png"
+}

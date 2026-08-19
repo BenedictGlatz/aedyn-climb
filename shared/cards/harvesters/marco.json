@@ -1,0 +1,75 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [113].",
+  "id": "marco",
+  "name_key": "card.marco.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "water",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 2,
+    "hp": 6,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 1,
+    "E": 0,
+    "SE": 1,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ON_STRIKE",
+      "text_key": "card.marco.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "EXHAUST",
+          "target": {
+            "select": "event",
+            "role": "defender"
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": {
+    "into": "marco_root_induced",
+    "condition": {
+      "compare": {
+        "left": {
+          "count_of": {
+            "select": "all",
+            "of": "harvester",
+            "side": "enemy",
+            "where": {
+              "transformed": true
+            }
+          }
+        },
+        "op": "at_least",
+        "right": 1
+      }
+    }
+  },
+  "art": "placeholder/marco.png"
+}

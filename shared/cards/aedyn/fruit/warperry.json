@@ -1,0 +1,43 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [21, 22, 23].",
+  "id": "warperry",
+  "name_key": "card.warperry.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "forest",
+  "cost": 2,
+  "copies": 3,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.warperry.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "SCOUT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": 3
+          }
+        },
+        {
+          "effect": "TELEPORT",
+          "target": {
+            "select": "consumer"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/warperry.png"
+}

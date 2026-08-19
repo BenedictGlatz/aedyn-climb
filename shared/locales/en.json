@@ -8,13 +8,13 @@
   "keyword.enter.text": "When this card enters the field, the given effect is triggered.",
 
   "keyword.exhaust.name": "Exhaust",
-  "keyword.exhaust.text": "An exhausted card cannot move, declare attacks, retaliate, or activate effects until the end of its active turn.",
+  "keyword.exhaust.text": "An exhausted card cannot move, declare attacks, retaliate, or activate effects until the end of its active turn, and projects no range for any other card's effect. Becoming exhausted during a strike does not remove the retaliation from that exchange. Only its controller exhausting it triggers its own exhaust effect.",
 
   "keyword.frenzy.name": "Frenzy",
   "keyword.frenzy.text": "The given effect triggers if this card kills an opponent's creature.",
 
   "keyword.in_range.name": "In Range",
-  "keyword.in_range.text": "Within this card's attack range; for a Harvester, within its summoning range.",
+  "keyword.in_range.text": "Within this card's attack range; for a Harvester, within its summoning range. An exhausted card has no range: it is out of range of everything, and projects none for other cards' effects.",
 
   "keyword.nearby.name": "Nearby",
   "keyword.nearby.text": "One tile away from this card in any of the eight directions, diagonals included.",
@@ -73,14 +73,11 @@
   "keyword.whirl.name": "Whirl",
   "keyword.whirl.text": "Turn the target card's attack pattern upside down, as though the card were rotated 180 degrees, until end of turn.",
 
-  "keyword.todo_longshot.name": "Longshot",
-  "keyword.todo_longshot.text": "This card cannot attack at range 1. Because retaliation requires both creatures to be in range of each other, a card with Longshot struck from an adjacent tile cannot retaliate.",
+  "keyword.blind_spot.name": "Blind Spot",
+  "keyword.blind_spot.text": "This card cannot attack at range 1. Because retaliation requires both creatures to be in range of each other, a card with Blind Spot struck from an adjacent tile cannot retaliate.",
 
   "keyword.heal.name": "Heal",
   "keyword.heal.text": "Remove X damage from the target card. Damage is removed, never added above the card's maximum HP.",
-
-  "keyword.paralyze.name": "Paralyze",
-  "keyword.paralyze.text": "The target card cannot move, declare attacks, retaliate, or activate effects for X of its turns.",
 
   "keyword.drain.name": "Drain",
   "keyword.drain.text": "Put the target card into its owner's Drained Zone. A card drained from the field leaves play but returns to the deck on the next reshuffle.",
@@ -102,6 +99,9 @@
 
   "keyword.move_diagonally.name": "Move Diagonally",
   "keyword.move_diagonally.text": "This card may also move diagonally. A diagonal step costs 1 movement point, and may be taken even if the two tiles beside it are occupied.",
+
+  "keyword.move.name": "Move",
+  "keyword.move.text": "Move the target card to the given tile. Counts as Moved by Effect.",
 
   "keyword.moved_by_effect.name": "Moved by Effect",
   "keyword.moved_by_effect.text": "Movement caused by an effect rather than by the Movement Step. It does not consume the Movement Step, and it is what Lie in Wait means by a creature being moved into range.",
@@ -151,32 +151,284 @@
   "keyword.extra_attacks.name": "Extra Attacks",
   "keyword.extra_attacks.text": "This card may attack X additional times this turn. The count may be read from the board rather than printed.",
 
+  "$comment.factions": "Faction display names. Q6 made the colour canonical; Q17 OVERTURNED that -- the landscape word is the name, and the colour is how the frame shows it. Forest (green), Water (blue), Mountain (red), Valley (yellow). The sheet's Steppe is Valley, and its Jungle is Forest: the owner settled the green faction's name as FOREST, which is what Dan Root-Induced prints.",
+
+  "faction.forest.name": "Forest",
+
+  "faction.water.name": "Water",
+
+  "faction.mountain.name": "Mountain",
+
+  "faction.valley.name": "Valley",
+
+  "$comment.tribes": "Tribe display names. Membership is by NAME (Q6): a card is a Beetle if its name contains the word. The engine matches on the stable card id, never on these localised strings -- so a translated name MUST keep the tribe word visible or the rule stops being readable off the card.",
+
+  "tribe.beetle.name": "Beetle",
+
+  "tribe.shieldog.name": "Shieldog",
+
   "$comment.cards": "Card strings. Effect text is hand-authored for now; whether it should instead be GENERATED from the effect atoms is the open Phase 1c question about text-vs-data drift.",
 
-  "card.provisions.name": "Provisions",
-  "card.provisions.text": "Gain 1 Root.",
+  "card.provisions_forest.name": "Provisions",
+  "card.provisions_forest.effect.1.text": "Gain 1 Root.",
 
   "card.chomper.name": "Chomper",
-  "card.chomper.text": "Conqueror, Taunt. Exhaust: gain 2 Root.",
+  "card.chomper.effect.1.text": "Gain 2 Root.",
 
   "card.nobb_apprentice.name": "Nobb, the Forest's Apprentice",
-  "card.nobb_apprentice.text": "Jump. 1 Root: Teleport. Deal 1 damage to Nobb. Enter Root-Induced State when your HP is 3 or less.",
+  "card.nobb_apprentice.effect.1.text": "Teleport. Deal 1 damage to Nobb.",
 
   "card.nobb_root_induced.name": "Nobb, Root-Induced",
-  "card.nobb_root_induced.text": "Enter: Heal 2. Jump. 1 Root: Teleport.",
+  "card.nobb_root_induced.effect.1.text": "Enter: Heal 2.",
+  "card.nobb_root_induced.effect.2.text": "Teleport.",
 
   "card.adamant_pear.name": "Adamant Pear",
-  "card.adamant_pear.text": "Gain 2 Root. The Consumer gains 0/+3/0 until end of turn.",
+  "card.adamant_pear.effect.1.text": "Gain 2 Root. The Consumer gains 0/+3/0 until end of turn.",
 
   "card.inferno_phoenix.name": "Inferno Phoenix",
-  "card.inferno_phoenix.text": "Fly. May attack once for each nearby card with Symbiosis. Gain 3 Root. Exhaust: exhaust 3 nearby Symbiosis cards, then exhaust all enemy creatures.",
+  "card.inferno_phoenix.effect.1.text": "May attack once for each nearby card with Symbiosis.",
+  "card.inferno_phoenix.effect.2.text": "Gain 3 Root.",
+  "card.inferno_phoenix.effect.3.text": "Exhaust, and drain 3 nearby Symbiosis creatures: drain all enemy cards.",
 
   "card.thunderstorm_behemoth.name": "Thunderstorm Behemoth",
-  "card.thunderstorm_behemoth.text": "Double all Symbiosis effects. Draw 2.",
+  "card.thunderstorm_behemoth.effect.1.text": "Double your Symbiosis effects.",
+  "card.thunderstorm_behemoth.effect.2.text": "Draw (2).",
 
   "card.coral_koi_dragon.name": "Coral Koi-Dragon",
-  "card.coral_koi_dragon.text": "Fly, Shoot High. Trigger a Lie in Wait effect in range.",
+  "card.coral_koi_dragon.effect.1.text": "Trigger a Lie in Wait effect in range, yours or your opponent's. You choose its targets, from the range of the card it belongs to.",
 
   "keyword.damage.name": "Damage",
-  "keyword.damage.text": "Mark X damage on the target. Damage is marked, never subtracted from a current-HP counter."
+  "keyword.damage.text": "Mark X damage on the target. Damage is marked, never subtracted from a current-HP counter.",
+
+  "keyword.grant_keyword.name": "Keyword Grant",
+  "keyword.grant_keyword.text": "The target card gains the named keyword for the given duration.",
+
+  "card.dalora.name": "Dalora the Tactician",
+  "card.dalora.effect.1.text": "Swap tiles with a creature in range.",
+
+  "card.dalora_root_induced.name": "Dalora Root-Induced",
+  "card.dalora_root_induced.effect.1.text": "Swap tiles with a creature in range.",
+
+  "card.dan.name": "Dan, Chief of the North Tribe",
+  "card.dan.effect.1.text": "Teleport. Can't summon until end of turn after using this effect.",
+
+  "card.dan_root_induced.name": "Dan Root-Induced",
+  "card.dan_root_induced.effect.1.text": "Your Forest creatures gain: Strike: +1/0/0.",
+
+  "card.supersonic_beetle.name": "Supersonic Beetle",
+  "card.supersonic_beetle.effect.1.text": "Swap tiles with a creature in range.",
+  "card.supersonic_beetle.effect.2.text": "Gain 2 Root.",
+
+  "card.feastweaver.name": "Feastweaver",
+  "card.feastweaver.effect.1.text": "Gain 2 Root.",
+
+  "card.warperry.name": "Warperry",
+  "card.warperry.effect.1.text": "Scout (3). Teleport the Consumer.",
+
+  "card.venomplum.name": "Venomplum",
+  "card.venomplum.effect.1.text": "Gain 1 Root. The Consumer gains Venomous until end of turn.",
+  "card.venomplum.effect.2.text": "(Decay) Gain 3 Root.",
+
+  "card.temporal_shifter.name": "Temporal Shifter",
+  "card.temporal_shifter.effect.1.text": "Move to a tile in range of your Forest cards.",
+  "card.temporal_shifter.effect.2.text": "Teleport a card on the field.",
+
+  "card.crimson_nightstalker.name": "Crimson Nightstalker",
+  "card.crimson_nightstalker.effect.1.text": "Swap tiles with a creature in range.",
+  "card.crimson_nightstalker.effect.2.text": "Lie in Wait doesn't trigger this turn.",
+
+  "card.zenzon.name": "Zenzon",
+  "card.zenzon.effect.1.text": "Gain 1 Root. Untap the Consumer.",
+
+  "card.enigma_berries.name": "Enigma Berries",
+  "card.enigma_berries.effect.1.text": "Gain 2 Root. The Consumer moves to any unoccupied tile.",
+  "card.enigma_berries.effect.2.text": "(Decay) Gain 6 Root.",
+
+  "card.rayguard_beetle.name": "Rayguard Beetle",
+  "card.rayguard_beetle.effect.1.text": "This creature may attack in range of your Beetles.",
+  "card.rayguard_beetle.effect.2.text": "Observe one card for free and put it on top of your deck.",
+
+  "card.beetle_matriarch.name": "Beetle Matriarch",
+  "card.beetle_matriarch.effect.1.text": "Your creatures gain Swift.",
+  "card.beetle_matriarch.effect.2.text": "Draw (1) for each drained Beetle.",
+
+  "card.tharo.name": "Tharo, Mauler of Iron",
+  "card.tharo.effect.1.text": "Frenzy: Heal (1).",
+
+  "card.tharo_root_induced.name": "Tharo Root-Induced",
+  "card.tharo_root_induced.effect.1.text": "Frenzy: Heal (1).",
+
+  "card.doralu.name": "Doralu Twinhorn",
+  "card.doralu.effect.1.text": "After a creature triggers Conqueror, it may attack again.",
+
+  "card.doralu_root_induced.name": "Doralu Root-Induced",
+  "card.doralu_root_induced.effect.1.text": "After a creature triggers Conqueror, it may attack again.",
+
+  "card.bronn.name": "Bronn Houndmaster",
+  "card.bronn.effect.1.text": "In your opponent's turn: Summon a Shieldog in front of this card; it decays at the end of that turn.",
+
+  "card.bronn_root_induced.name": "Bronn Root-Induced",
+  "card.bronn_root_induced.effect.1.text": "Your Shieldogs gain 0/+1/+1.",
+  "card.bronn_root_induced.effect.2.text": "In your opponent's turn: Summon a Shieldog in front of this card; it decays at the end of that turn.",
+
+  "card.provisions_mountain.name": "Provisions",
+  "card.provisions_mountain.effect.1.text": "Gain 1 Root.",
+
+  "card.shieldog.name": "Shieldog",
+
+  "card.mountain_imp.name": "Mountain Imp",
+  "card.mountain_imp.effect.1.text": "Gain 1 Root. Let one of your drained cards decay.",
+
+  "card.buffo.name": "Buffo",
+  "card.buffo.effect.1.text": "A mountain-creature gains 0/0/+1 until end of turn.",
+  "card.buffo.effect.2.text": "Let one of your drained cards decay.",
+
+  "card.fire_berries.name": "Fire Berries",
+  "card.fire_berries.effect.1.text": "(Quick) The Consumer gains +2/0/0 until end of turn.",
+
+  "card.razorback_boar.name": "Razorback Boar",
+  "card.razorback_boar.effect.1.text": "Frenzy: Let one of your drained cards decay. Draw (1).",
+  "card.razorback_boar.effect.2.text": "Gain 2 Root.",
+
+  "card.crowngourd.name": "Crowngourd",
+  "card.crowngourd.effect.1.text": "Gain 2 Root. If the Consumer activated Conqueror this turn: Draw (2).",
+
+  "card.royal_sovereign.name": "Royal Sovereign",
+  "card.royal_sovereign.effect.1.text": "Drain a card from your hand. Gain +1/+2/0 until your next turn.",
+  "card.royal_sovereign.effect.2.text": "Gain 3 Root.",
+
+  "card.thunderhoove.name": "Thunderhoove",
+  "card.thunderhoove.effect.1.text": "Push (1) a nearby creature.",
+  "card.thunderhoove.effect.2.text": "Let any drained card decay. If it was a Mountain card: Draw (1).",
+
+  "card.ice_golem.name": "Ice Golem",
+  "card.ice_golem.effect.1.text": "Your mountain-creatures gain 0/0/+1.",
+  "card.ice_golem.effect.2.text": "A creature in range gains Conqueror until end of turn.",
+
+  "card.granite_magora.name": "Granite Magora",
+  "card.granite_magora.effect.1.text": "If this card damages Harvesters, it permanently gains +1/+1/0.",
+  "card.granite_magora.effect.2.text": "Absorb all damage to your creatures this turn.",
+
+  "card.apex_ibex.name": "Apex Ibex",
+  "card.apex_ibex.effect.1.text": "Your mountain-creatures gain Breakthrough.",
+  "card.apex_ibex.effect.2.text": "Frenzy: The killed creature decays.",
+  "card.apex_ibex.effect.3.text": "Draw (X), then X cards in your hand decay.",
+
+  "card.ricon.name": "Ricon, Genius Unbound",
+  "card.ricon.effect.1.text": "Each time you play a creature, drain a card from your hand.",
+
+  "card.ricon_root_induced.name": "Ricon Root-Induced",
+
+  "card.ember.name": "Ember, the bold Hare of Lowica",
+  "card.ember.effect.1.text": "Symbiosis. Gain 0/0/+1 for each nearby card with Symbiosis until end of turn.",
+
+  "card.ember_root_induced.name": "Ember Root-Induced",
+  "card.ember_root_induced.effect.1.text": "Symbiosis. Gain 0/0/+1 for each nearby card until end of turn.",
+
+  "card.frost.name": "Frost, Royal Guardian",
+  "card.frost.effect.1.text": "Nearby cards with Symbiosis gain +1/+1/0.",
+
+  "card.frost_root_induced.name": "Frost Root-Induced",
+  "card.frost_root_induced.effect.1.text": "Nearby cards with Symbiosis gain +1/+1/0.",
+
+  "card.provisions_valley.name": "Provisions",
+  "card.provisions_valley.effect.1.text": "Gain 1 Root.",
+
+  "card.emberfox.name": "Emberfox",
+  "card.emberfox.effect.1.text": "Symbiosis: Scout (2).",
+  "card.emberfox.effect.2.text": "Gain 2 Root.",
+
+  "card.root_bat.name": "Root Bat",
+  "card.root_bat.effect.1.text": "Symbiosis: Scout (3).",
+  "card.root_bat.effect.2.text": "Gain X Root, where X is the amount of nearby cards with Symbiosis.",
+
+  "card.verdant_scalehunter.name": "Verdant Scalehunter",
+  "card.verdant_scalehunter.effect.1.text": "All nearby cards with Symbiosis gain 0/+1/0 until end of turn.",
+  "card.verdant_scalehunter.effect.2.text": "Gain 2 Root.",
+
+  "card.elemental_nectapple.name": "Elemental Nectapple",
+  "card.elemental_nectapple.effect.1.text": "Gain 2 Root. The Consumer gains Symbiosis until end of turn.",
+
+  "card.bulwark_shieldfruit.name": "Bulwark Shieldfruit",
+  "card.bulwark_shieldfruit.effect.1.text": "(Quick) Absorb the next damage taken by the Consumer this turn.",
+
+  "card.chronowraith.name": "Chronowraith",
+  "card.chronowraith.effect.1.text": "Symbiosis: Teleport in front of an opponent's creature. Scout (4).",
+  "card.chronowraith.effect.2.text": "Gain 2 Root.",
+
+  "card.trunkswinging_prowler.name": "Trunkswinging Prowler",
+  "card.trunkswinging_prowler.effect.1.text": "Symbiosis: Scout (5).",
+  "card.trunkswinging_prowler.effect.2.text": "Gain 3 Root. Put the next card you acquire on top of your deck.",
+
+  "card.valorheart_berries.name": "Valorheart Berries",
+  "card.valorheart_berries.effect.1.text": "Gain 3 Root. Put the next card you acquire this turn on top of your deck.",
+
+  "card.eery.name": "Eery, Heir to the Throne",
+  "card.eery.effect.1.text": "Lie in Wait effects trigger twice.",
+
+  "card.eery_root_induced.name": "Eery Root-Induced",
+  "card.eery_root_induced.effect.1.text": "Lie in Wait effects trigger twice.",
+
+  "card.marco.name": "Marco, Outer Ring Hunter",
+  "card.marco.effect.1.text": "Strike: Exhaust the attacked card.",
+
+  "card.marco_root_induced.name": "Marco Root-Induced",
+  "card.marco_root_induced.effect.1.text": "Dive (1).",
+  "card.marco_root_induced.effect.2.text": "Strike: Exhaust the attacked card.",
+
+  "card.butch.name": "Butch, Executive of the Sunken",
+  "card.butch.effect.1.text": "Whirl either Butch or a card in range.",
+
+  "card.butch_root_induced.name": "Butch Root-Induced",
+  "card.butch_root_induced.effect.1.text": "Whirl Butch and/or a card in range.",
+
+  "card.provisions_water.name": "Provisions",
+  "card.provisions_water.effect.1.text": "Gain 1 Root.",
+
+  "card.craxolobster.name": "Craxolobster",
+  "card.craxolobster.effect.1.text": "Lie in Wait: A card in range gains -1/0/0 permanently.",
+  "card.craxolobster.effect.2.text": "Gain 2 Root.",
+
+  "card.vortex_bloom.name": "Vortex Bloom",
+  "card.vortex_bloom.effect.1.text": "(Quick) Gain 1 Root. Whirl the Consumer.",
+
+  "card.coralwhipper.name": "Coralwhipper",
+  "card.coralwhipper.effect.1.text": "Strike: Exhaust the attacked creature.",
+  "card.coralwhipper.effect.2.text": "Let one of your drained cards decay.",
+  "card.coralwhipper.effect.3.text": "Gain 1 Root, Draw (1).",
+
+  "card.aquagem.name": "Aquagem",
+  "card.aquagem.effect.1.text": "If the Consumer has a Lie in Wait effect, trigger it.",
+  "card.aquagem.effect.2.text": "(Decay) Heal (2) your Harvester.",
+
+  "card.blinding_lumoth.name": "Blinding Lumoth",
+  "card.blinding_lumoth.effect.1.text": "Lie in Wait: Deal 1 damage to any card.",
+  "card.blinding_lumoth.effect.2.text": "Let one of your drained cards decay.",
+  "card.blinding_lumoth.effect.3.text": "Scout (3).",
+
+  "card.dreadcoil_leviathan.name": "Dreadcoil Leviathan",
+  "card.dreadcoil_leviathan.effect.1.text": "Lie in Wait: Drain all creatures in range.",
+  "card.dreadcoil_leviathan.effect.2.text": "Draw (1).",
+  "card.dreadcoil_leviathan.effect.3.text": "(Decay) Gain 4 Root.",
+
+  "card.timid_megalodon.name": "Timid Megalodon",
+  "card.timid_megalodon.effect.1.text": "Lie in Wait: Dive (0).",
+  "card.timid_megalodon.effect.2.text": "Let one of your drained cards decay.",
+  "card.timid_megalodon.effect.3.text": "Your opponent has to drain one of his creatures on the field.",
+
+  "card.turtle_lion.name": "Turtle Lion",
+  "card.turtle_lion.effect.1.text": "If a Lie in Wait effect triggers, deal 1 damage to any card.",
+  "card.turtle_lion.effect.2.text": "(Decay) Let a creature of your opponent decay.",
+
+  "card.abyssal_tempora.name": "Abyssal Tempora",
+  "card.abyssal_tempora.effect.1.text": "Gain 3 Root. Drain all creatures on the field.",
+
+  "keyword.prevent_summon.name": "Prevent Summon",
+  "keyword.prevent_summon.text": "The targeted Harvester cannot use its summon step for the stated duration.",
+
+  "keyword.grant_effect.name": "Grant Effect",
+  "keyword.grant_effect.text": "The targeted cards gain the given effect for the stated duration, trigger and all.",
+
+  "keyword.extend_range.name": "Extend Range",
+  "keyword.extend_range.text": "The targeted card may also attack anything inside the range projected by the named cards, in addition to its own pattern."
 }

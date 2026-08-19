@@ -1,0 +1,85 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [26, 27, 28].",
+  "id": "temporal_shifter",
+  "name_key": "card.temporal_shifter.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "forest",
+  "cost": 3,
+  "copies": 3,
+  "stats": {
+    "attack": 2,
+    "hp": 2,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [
+    "MOBILIZE",
+    "JUMP"
+  ],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.temporal_shifter.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "MOVE",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "destination": {
+              "select": "chosen_tile",
+              "where": {
+                "in_range_of": {
+                  "select": "all",
+                  "of": "card",
+                  "side": "own",
+                  "where": {
+                    "faction": "forest"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.temporal_shifter.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "TELEPORT",
+          "target": {
+            "select": "one",
+            "of": "card",
+            "side": "any",
+            "where": {
+              "zone": "field"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/temporal_shifter.png"
+}

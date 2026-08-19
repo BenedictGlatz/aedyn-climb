@@ -1,0 +1,75 @@
+{
+  "$comment": "Hand-written Phase 1b example. The real test: an effect whose operand is OTHER EFFECTS. If the model survives this card it survives the set. Answered: doubling is IDEMPOTENT. Two Behemoths on the field still make Symbiosis effects trigger twice, because `repeat` states what the effect ends up doing rather than multiplying what another card already said. Only one copy exists in the Aedyn anyway, so the rule matters for the shape and not for this card. `side: own` confirmed, and the printed row changed to match it: 'your' rather than 'all'. The distinction from Verdant Scalehunter's `any` (Q50) is geometry -- that card's buff is limited to nearby tiles, so hitting an enemy is a positional trade-off the player chooses; this one is board-wide, so `any` would tax the card unconditionally rather than pose a decision. Answered (Q2): doubling is a REPEAT COUNT, never arithmetic on the numbers inside the effect. A doubled `Symbiosis: Scout (2)` is two separate Scout (2) resolutions, not one Scout (4). The param is therefore named `repeat` and not `multiplier`, so an implementation that multiplies looks wrong on sight. The carve-out 1b feared -- what doubling MEANS for an effect that grants a static condition -- disappears with it: the grant simply resolves twice and is still the grant. Answered (Q29): each resolution re-reads the board, so the second resolution of a doubled effect sees what the first one did. A query bound once per RESOLUTION rather than once per effect is what makes this and Apex Ibex's `Draw (X), then X cards decay` both come out right from one rule. Movement 0 with an all-directions range 1 pattern: this card cannot chase anything. It is a zone that has to be walked into. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
+  "id": "thunderstorm_behemoth",
+  "name_key": "card.thunderstorm_behemoth.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "valley",
+  "cost": 8,
+  "copies": 1,
+  "stats": {
+    "attack": 7,
+    "hp": 7,
+    "movement": 0
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 1,
+    "E": 1,
+    "SE": 1,
+    "S": 1,
+    "SW": 1,
+    "W": 1,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "PERMANENT",
+      "text_key": "card.thunderstorm_behemoth.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "MODIFY_EFFECT",
+          "target": {
+            "select": "all",
+            "of": "card",
+            "side": "own",
+            "where": {
+              "has_keyword": "SYMBIOSIS"
+            }
+          },
+          "params": {
+            "keyword": "SYMBIOSIS",
+            "repeat": 2,
+            "duration": "PERMANENT"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.thunderstorm_behemoth.effect.2.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DRAW",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/thunderstorm_behemoth.png"
+}

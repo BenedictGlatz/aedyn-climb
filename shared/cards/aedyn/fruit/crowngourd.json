@@ -1,0 +1,62 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [66].",
+  "id": "crowngourd",
+  "name_key": "card.crowngourd.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "mountain",
+  "cost": 4,
+  "copies": 1,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.crowngourd.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        },
+        {
+          "effect": "DRAW",
+          "target": {
+            "select": "none"
+          },
+          "condition": {
+            "compare": {
+              "left": {
+                "count_of_events": {
+                  "event": "keyword_triggered",
+                  "scope": "turn",
+                  "keyword": "CONQUEROR",
+                  "by": {
+                    "select": "consumer"
+                  }
+                }
+              },
+              "op": "at_least",
+              "right": 1
+            }
+          },
+          "params": {
+            "count": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/crowngourd.png"
+}

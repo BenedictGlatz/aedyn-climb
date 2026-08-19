@@ -1,0 +1,22 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [54].",
+  "id": "shieldog",
+  "name_key": "card.shieldog.name",
+  "source": "starter",
+  "type": "token",
+  "faction": "mountain",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 0,
+    "hp": 1,
+    "movement": 0
+  },
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "keywords": [
+    "TAUNT"
+  ],
+  "effects": [],
+  "art": "placeholder/shieldog.png"
+}

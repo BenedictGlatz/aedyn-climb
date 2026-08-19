@@ -1,0 +1,77 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [143, 144].",
+  "id": "turtle_lion",
+  "name_key": "card.turtle_lion.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "water",
+  "cost": 6,
+  "copies": 2,
+  "stats": {
+    "attack": 3,
+    "hp": 5,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 0,
+    "E": 1,
+    "SE": 1,
+    "S": 1,
+    "SW": 1,
+    "W": 1,
+    "NW": 0
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ON_KEYWORD_TRIGGERED",
+      "text_key": "card.turtle_lion.effect.1.text",
+      "trigger_params": {
+        "keyword": "LIE_IN_WAIT",
+        "side": "any"
+      },
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DAMAGE",
+          "target": {
+            "select": "one",
+            "of": "card",
+            "side": "any"
+          },
+          "params": {
+            "amount": 1
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.turtle_lion.effect.2.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": {
+        "decay": {
+          "select": "self"
+        }
+      },
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "DECAY",
+          "target": {
+            "select": "one",
+            "of": "creature",
+            "side": "enemy"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/turtle_lion.png"
+}

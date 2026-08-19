@@ -1,0 +1,81 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [40].",
+  "id": "doralu",
+  "name_key": "card.doralu.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "mountain",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 2,
+    "hp": 7,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": {
+    "N": 1,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ON_KEYWORD_TRIGGERED",
+      "text_key": "card.doralu.effect.1.text",
+      "trigger_params": {
+        "keyword": "CONQUEROR",
+        "side": "own"
+      },
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "EXTRA_ATTACKS",
+          "target": {
+            "select": "event",
+            "role": "source"
+          },
+          "params": {
+            "count": 1
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": {
+    "into": "doralu_root_induced",
+    "condition": {
+      "compare": {
+        "left": {
+          "count_of_events": {
+            "event": "buy_card",
+            "scope": "game",
+            "where": {
+              "cost_at_least": 7
+            }
+          }
+        },
+        "op": "at_least",
+        "right": 1
+      }
+    }
+  },
+  "art": "placeholder/doralu.png"
+}
