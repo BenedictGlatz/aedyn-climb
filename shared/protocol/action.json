@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aedyn-climb/protocol/action.json",
+  "title": "Aedyn Climb action envelope",
+  "$comment": "Phase 2. One thing a player does, on its way into `apply(state, action) -> state`. Three properties this file is built for. It is CLOSED: eleven action types and no free text, so a client cannot invent a move and the engine never parses anything. It is COMPLETE: every action a player takes at a physical table is one of these, including the ones that only end something. And it is FLAT: instances by id, tiles by coordinate, no nesting deeper than a list -- so Phase 6 can index the space without reshaping it, though the index itself is Phase 6's and deliberately not here. Legality is never expressed in this file; an action being well-formed says nothing about it being legal, which is `legal_actions`' job (CLAUDE.md hard rule 1).",
+
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol_version", "player", "action"],
+  "properties": {
+    "$comment": {
+      "$comment": "A note on the document itself, allowed here for the same reason card_schema.json allows one: the example files in examples/ explain what they are showing, and a fixture that cannot say so is a fixture somebody has to guess at.",
+      "type": "string"
+    },
+    "protocol_version": { "const": "2.0" },
+    "player": {
+      "$comment": "Who is acting. Stated on the envelope rather than inferred from `active_player`, because the chain gives the INACTIVE player decisions too -- a Quick effect, and every PASS.",
+      "enum": [0, 1]
+    },
+    "action": { "$ref": "#/$defs/action" }
+  },
+
+  "$defs": {
+    "instance_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+
+    "tile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 4 }
+      }
+    },
+
+    "action": {
+      "$comment": "A closed union, discriminated by `type`. Written as eleven separate records rather than one record with optional fields, so that a SUMMON carrying a `path` fails here instead of being quietly ignored three layers down.",
+      "oneOf": [
+        { "$ref": "#/$defs/move" },
+        { "$ref": "#/$defs/summon" },
+        { "$ref": "#/$defs/strike" },
+        { "$ref": "#/$defs/eat_fruit" },
+        { "$ref": "#/$defs/activate" },
+        { "$ref": "#/$defs/buy" },
+        { "$ref": "#/$defs/refresh" },
+        { "$ref": "#/$defs/end_step" },
+        { "$ref": "#/$defs/end_turn" },
+        { "$ref": "#/$defs/pass" },
+        { "$ref": "#/$defs/choose" }
+      ]
+    },
+
+    "move": {
+      "$comment": "The PATH, not the destination. A card cannot move through an occupied tile, and Move Diagonally is a step of its own at 1 point rather than a shortcut through two tiles -- so two routes to the same tile can cost different amounts and one of them can be illegal. A destination alone would leave the engine to pick a route on the player's behalf.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "iid", "path"],
+      "properties": {
+        "type": { "const": "MOVE" },
+        "iid": { "$ref": "#/$defs/instance_id" },
+        "path": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/tile" }
+        }
+      }
+    },
+
+    "summon": {
+      "$comment": "The ordinary Summon Step: a card from hand onto a free tile a summon arrow reaches. A summon that an EFFECT performs is not this action -- it happens inside a resolution, carries its own destination, and does not consume the Step (Q51).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "iid", "tile"],
+      "properties": {
+        "type": { "const": "SUMMON" },
+        "iid": { "$ref": "#/$defs/instance_id" },
+        "tile": { "$ref": "#/$defs/tile" }
+      }
+    },
+
+    "strike": {
+      "$comment": "Retaliation is not an action: it is part of the exchange this one starts, decided by the rules rather than by a player.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "attacker", "target"],
+      "properties": {
+        "type": { "const": "STRIKE" },
+        "attacker": { "$ref": "#/$defs/instance_id" },
+        "target": { "$ref": "#/$defs/instance_id" }
+      }
+    },
+
+    "eat_fruit": {
+      "$comment": "The Consumer is ALWAYS named, including for Provisions, whose text never refers to one (Q11). Making it optional would turn one rule into a rule plus a list of cards it does not apply to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "fruit", "consumer"],
+      "properties": {
+        "type": { "const": "EAT_FRUIT" },
+        "fruit": { "$ref": "#/$defs/instance_id" },
+        "consumer": { "$ref": "#/$defs/instance_id" }
+      }
+    },
+
+    "activate": {
+      "$comment": "One action for every priced effect, because exhausting and decaying are both ways of spending a card rather than different kinds of move (Q39). `cost_choices` is here and not in a CHOOSE that follows, because Q5 made the cost part of the activation: an effect with no legal target is not activatable at all, so what is being spent is known when the activation is declared and a refund can never arise.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "iid", "effect_index"],
+      "properties": {
+        "type": { "const": "ACTIVATE" },
+        "iid": { "$ref": "#/$defs/instance_id" },
+        "effect_index": { "type": "integer", "minimum": 0 },
+        "cost_choices": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "exhaust": { "type": "array", "items": { "$ref": "#/$defs/instance_id" } },
+            "drain": { "type": "array", "items": { "$ref": "#/$defs/instance_id" } },
+            "decay": { "type": "array", "items": { "$ref": "#/$defs/instance_id" } }
+          }
+        }
+      }
+    },
+
+    "buy": {
+      "$comment": "One action for both buys. `row` is whose Observation is being bought from, and a row that is not the buyer's is the cross-buy -- the flat +1 Root surcharge is the engine's arithmetic, not a second action type. Two types would let a client be wrong about which one it was making.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "row", "slot"],
+      "properties": {
+        "type": { "const": "BUY" },
+        "row": { "enum": [0, 1] },
+        "slot": { "type": "integer", "minimum": 0, "maximum": 2 }
+      }
+    },
+
+    "refresh": {
+      "$comment": "The refresh valve: 1 Root, once per turn, decay one card in YOUR OWN Observation and refill. No `row` -- it is never anyone else's row.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "slot"],
+      "properties": {
+        "type": { "const": "REFRESH" },
+        "slot": { "type": "integer", "minimum": 0, "maximum": 2 }
+      }
+    },
+
+    "end_step": {
+      "$comment": "Needed because nothing else says a step is finished. The three steps are taken in any order, each once, and a player may move two cards and then a third -- so the engine cannot tell the Movement Step is over until the player says so.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "step"],
+      "properties": {
+        "type": { "const": "END_STEP" },
+        "step": { "enum": ["movement", "summon", "strike"] }
+      }
+    },
+
+    "end_turn": {
+      "$comment": "Declares the End Phase, which then resolves as one simultaneous instant -- untap, regenerate, expire -- with no decisions inside it. That is why ending the turn is one action and not a phase of its own with windows in it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "END_TURN" } }
+    },
+
+    "pass": {
+      "$comment": "Declining a priority window. Q23 decides where those windows are; that it is an ACTION rather than a timeout is already settled by hard rule 3 -- a game replays from (seed, action_log), so a decision not to act has to be in the log like any other.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": { "type": { "const": "PASS" } }
+    },
+
+    "choose": {
+      "$comment": "Answers the open `pending.decision`. One action for all five kinds of question rather than five, because the state already says which was asked -- an answer whose shape does not fit the question is an illegality, and illegality is not this file's business. `number` is Q49's `choose`, where the player names X instead of the board doing it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "CHOOSE" },
+        "targets": { "type": "array", "items": { "$ref": "#/$defs/instance_id" } },
+        "tile": { "$ref": "#/$defs/tile" },
+        "number": { "type": "integer" },
+        "consumer": { "$ref": "#/$defs/instance_id" }
+      }
+    }
+  }
+}

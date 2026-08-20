@@ -1,0 +1,791 @@
+{
+  "$comment": "Turn 1, player 0 part-way through their Action Phase. The whole Aedyn is here, expanded from `copies` and shuffled -- 80 cards, six of them face up in the two Observations. Player 1 has not had a turn yet, so their hand is empty and their bag is untouched, which is what an opening actually looks like rather than a symmetric board.",
+  "protocol_version": "2.0",
+  "perspective": "god",
+  "turn": 1,
+  "active_player": 0,
+  "phase": "ACTION",
+  "rng": {
+    "seed": 20260820,
+    "draws": 3
+  },
+  "winner": null,
+  "instances": {
+    "aedyn_01": {
+      "card_id": "dreadcoil_leviathan",
+      "owner": 0,
+      "controller": 0,
+      "zone": "observation"
+    },
+    "aedyn_02": {
+      "card_id": "bulwark_shieldfruit",
+      "owner": 0,
+      "controller": 0,
+      "zone": "observation"
+    },
+    "aedyn_03": {
+      "card_id": "warperry",
+      "owner": 0,
+      "controller": 0,
+      "zone": "observation"
+    },
+    "aedyn_04": {
+      "card_id": "root_bat",
+      "owner": 1,
+      "controller": 1,
+      "zone": "observation"
+    },
+    "aedyn_05": {
+      "card_id": "rayguard_beetle",
+      "owner": 1,
+      "controller": 1,
+      "zone": "observation"
+    },
+    "aedyn_06": {
+      "card_id": "ice_golem",
+      "owner": 1,
+      "controller": 1,
+      "zone": "observation"
+    },
+    "aedyn_07": {
+      "card_id": "buffo",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_08": {
+      "card_id": "razorback_boar",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_09": {
+      "card_id": "crimson_nightstalker",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_10": {
+      "card_id": "zenzon",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_11": {
+      "card_id": "granite_magora",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_12": {
+      "card_id": "buffo",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_13": {
+      "card_id": "elemental_nectapple",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_14": {
+      "card_id": "crimson_nightstalker",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_15": {
+      "card_id": "thunderstorm_behemoth",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_16": {
+      "card_id": "vortex_bloom",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_17": {
+      "card_id": "beetle_matriarch",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_18": {
+      "card_id": "verdant_scalehunter",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_19": {
+      "card_id": "mountain_imp",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_20": {
+      "card_id": "coral_koi_dragon",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_21": {
+      "card_id": "coralwhipper",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_22": {
+      "card_id": "crowngourd",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_23": {
+      "card_id": "timid_megalodon",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_24": {
+      "card_id": "buffo",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_25": {
+      "card_id": "warperry",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_26": {
+      "card_id": "aquagem",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_27": {
+      "card_id": "fire_berries",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_28": {
+      "card_id": "venomplum",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_29": {
+      "card_id": "apex_ibex",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_30": {
+      "card_id": "mountain_imp",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_31": {
+      "card_id": "trunkswinging_prowler",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_32": {
+      "card_id": "temporal_shifter",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_33": {
+      "card_id": "abyssal_tempora",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_34": {
+      "card_id": "crimson_nightstalker",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_35": {
+      "card_id": "coralwhipper",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_36": {
+      "card_id": "timid_megalodon",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_37": {
+      "card_id": "dreadcoil_leviathan",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_38": {
+      "card_id": "feastweaver",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_39": {
+      "card_id": "enigma_berries",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_40": {
+      "card_id": "temporal_shifter",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_41": {
+      "card_id": "trunkswinging_prowler",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_42": {
+      "card_id": "blinding_lumoth",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_43": {
+      "card_id": "blinding_lumoth",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_44": {
+      "card_id": "dreadcoil_leviathan",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_45": {
+      "card_id": "venomplum",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_46": {
+      "card_id": "valorheart_berries",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_47": {
+      "card_id": "aquagem",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_48": {
+      "card_id": "temporal_shifter",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_49": {
+      "card_id": "thunderhoove",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_50": {
+      "card_id": "feastweaver",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_51": {
+      "card_id": "bulwark_shieldfruit",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_52": {
+      "card_id": "blinding_lumoth",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_53": {
+      "card_id": "inferno_phoenix",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_54": {
+      "card_id": "mountain_imp",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_55": {
+      "card_id": "root_bat",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_56": {
+      "card_id": "inferno_phoenix",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_57": {
+      "card_id": "root_bat",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_58": {
+      "card_id": "enigma_berries",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_59": {
+      "card_id": "turtle_lion",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_60": {
+      "card_id": "feastweaver",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_61": {
+      "card_id": "royal_sovereign",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_62": {
+      "card_id": "razorback_boar",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_63": {
+      "card_id": "royal_sovereign",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_64": {
+      "card_id": "chronowraith",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_65": {
+      "card_id": "verdant_scalehunter",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_66": {
+      "card_id": "bulwark_shieldfruit",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_67": {
+      "card_id": "thunderhoove",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_68": {
+      "card_id": "zenzon",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_69": {
+      "card_id": "ice_golem",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_70": {
+      "card_id": "verdant_scalehunter",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_71": {
+      "card_id": "chronowraith",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_72": {
+      "card_id": "fire_berries",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_73": {
+      "card_id": "vortex_bloom",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_74": {
+      "card_id": "turtle_lion",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_75": {
+      "card_id": "aquagem",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_76": {
+      "card_id": "warperry",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_77": {
+      "card_id": "adamant_pear",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_78": {
+      "card_id": "razorback_boar",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_79": {
+      "card_id": "vortex_bloom",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "aedyn_80": {
+      "card_id": "elemental_nectapple",
+      "owner": 0,
+      "controller": 0,
+      "zone": "aedyn"
+    },
+    "p0_bag_01": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_02": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_03": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_04": {
+      "card_id": "supersonic_beetle",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_05": {
+      "card_id": "supersonic_beetle",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_06": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "deck"
+    },
+    "p0_bag_07": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "deck"
+    },
+    "p0_bag_08": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "deck"
+    },
+    "p0_bag_09": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "deck"
+    },
+    "p0_bag_10": {
+      "card_id": "supersonic_beetle",
+      "owner": 0,
+      "controller": 0,
+      "zone": "deck"
+    },
+    "p1_bag_01": {
+      "card_id": "chomper",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_02": {
+      "card_id": "provisions_mountain",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_03": {
+      "card_id": "provisions_mountain",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_04": {
+      "card_id": "provisions_mountain",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_05": {
+      "card_id": "provisions_mountain",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_06": {
+      "card_id": "chomper",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_07": {
+      "card_id": "provisions_mountain",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_08": {
+      "card_id": "provisions_mountain",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_09": {
+      "card_id": "chomper",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p1_bag_10": {
+      "card_id": "provisions_mountain",
+      "owner": 1,
+      "controller": 1,
+      "zone": "deck"
+    },
+    "p0_harvester": {
+      "card_id": "nobb_apprentice",
+      "owner": 0,
+      "controller": 0,
+      "zone": "field",
+      "tile": {
+        "x": 2,
+        "y": 0
+      },
+      "facing": "N",
+      "exhausted": false,
+      "damage": 0,
+      "transformed": false
+    },
+    "p1_harvester": {
+      "card_id": "bronn",
+      "owner": 1,
+      "controller": 1,
+      "zone": "field",
+      "tile": {
+        "x": 3,
+        "y": 4
+      },
+      "facing": "S",
+      "exhausted": false,
+      "damage": 0,
+      "transformed": false
+    }
+  },
+  "players": [
+    {
+      "root": 2,
+      "hand": [
+        "p0_bag_01",
+        "p0_bag_02",
+        "p0_bag_03",
+        "p0_bag_04",
+        "p0_bag_05"
+      ],
+      "deck": [
+        "p0_bag_06",
+        "p0_bag_07",
+        "p0_bag_08",
+        "p0_bag_09",
+        "p0_bag_10"
+      ],
+      "drained": [],
+      "decay": [],
+      "observation": [
+        "aedyn_01",
+        "aedyn_02",
+        "aedyn_03"
+      ],
+      "observation_decay": [],
+      "harvester": "p0_harvester",
+      "refresh_used": false,
+      "steps_used": {
+        "movement": false,
+        "summon": false,
+        "strike": false
+      }
+    },
+    {
+      "root": 0,
+      "hand": [],
+      "deck": [
+        "p1_bag_01",
+        "p1_bag_02",
+        "p1_bag_03",
+        "p1_bag_04",
+        "p1_bag_05",
+        "p1_bag_06",
+        "p1_bag_07",
+        "p1_bag_08",
+        "p1_bag_09",
+        "p1_bag_10"
+      ],
+      "drained": [],
+      "decay": [],
+      "observation": [
+        "aedyn_04",
+        "aedyn_05",
+        "aedyn_06"
+      ],
+      "observation_decay": [],
+      "harvester": "p1_harvester",
+      "refresh_used": false,
+      "steps_used": {
+        "movement": false,
+        "summon": false,
+        "strike": false
+      }
+    }
+  ],
+  "aedyn": [
+    "aedyn_07",
+    "aedyn_08",
+    "aedyn_09",
+    "aedyn_10",
+    "aedyn_11",
+    "aedyn_12",
+    "aedyn_13",
+    "aedyn_14",
+    "aedyn_15",
+    "aedyn_16",
+    "aedyn_17",
+    "aedyn_18",
+    "aedyn_19",
+    "aedyn_20",
+    "aedyn_21",
+    "aedyn_22",
+    "aedyn_23",
+    "aedyn_24",
+    "aedyn_25",
+    "aedyn_26",
+    "aedyn_27",
+    "aedyn_28",
+    "aedyn_29",
+    "aedyn_30",
+    "aedyn_31",
+    "aedyn_32",
+    "aedyn_33",
+    "aedyn_34",
+    "aedyn_35",
+    "aedyn_36",
+    "aedyn_37",
+    "aedyn_38",
+    "aedyn_39",
+    "aedyn_40",
+    "aedyn_41",
+    "aedyn_42",
+    "aedyn_43",
+    "aedyn_44",
+    "aedyn_45",
+    "aedyn_46",
+    "aedyn_47",
+    "aedyn_48",
+    "aedyn_49",
+    "aedyn_50",
+    "aedyn_51",
+    "aedyn_52",
+    "aedyn_53",
+    "aedyn_54",
+    "aedyn_55",
+    "aedyn_56",
+    "aedyn_57",
+    "aedyn_58",
+    "aedyn_59",
+    "aedyn_60",
+    "aedyn_61",
+    "aedyn_62",
+    "aedyn_63",
+    "aedyn_64",
+    "aedyn_65",
+    "aedyn_66",
+    "aedyn_67",
+    "aedyn_68",
+    "aedyn_69",
+    "aedyn_70",
+    "aedyn_71",
+    "aedyn_72",
+    "aedyn_73",
+    "aedyn_74",
+    "aedyn_75",
+    "aedyn_76",
+    "aedyn_77",
+    "aedyn_78",
+    "aedyn_79",
+    "aedyn_80"
+  ],
+  "pending": {
+    "chain": [],
+    "decision": null,
+    "priority": null
+  },
+  "pending_grants": [],
+  "event_log": []
+}

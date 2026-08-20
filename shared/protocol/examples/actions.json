@@ -1,0 +1,164 @@
+{
+  "$comment": "One envelope per action type, plus the variants worth pinning: a cross-buy is the same BUY with the other row, an ACTIVATE with a price carries `cost_choices`, and CHOOSE answers four different questions with one shape. The instance ids are illustrative -- these envelopes are checked for SHAPE, and whether any of them is legal is `legal_actions`' business, never this file's.",
+  "envelopes": [
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "MOVE",
+        "iid": "p0_beetle",
+        "path": [
+          {
+            "x": 2,
+            "y": 1
+          },
+          {
+            "x": 2,
+            "y": 2
+          }
+        ]
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "SUMMON",
+        "iid": "p0_bag_03",
+        "tile": {
+          "x": 1,
+          "y": 0
+        }
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "STRIKE",
+        "attacker": "p0_beetle",
+        "target": "p1_chomper"
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_01",
+        "consumer": "p0_harvester"
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "ACTIVATE",
+        "iid": "p0_ibex",
+        "effect_index": 2
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "ACTIVATE",
+        "iid": "p0_phoenix",
+        "effect_index": 2,
+        "cost_choices": {
+          "drain": [
+            "p0_beetle",
+            "p1_koi",
+            "p0_buffo"
+          ]
+        }
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "BUY",
+        "row": 0,
+        "slot": 1
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "BUY",
+        "row": 1,
+        "slot": 2
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "REFRESH",
+        "slot": 0
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "END_STEP",
+        "step": "movement"
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "END_TURN"
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 1,
+      "action": {
+        "type": "PASS"
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "CHOOSE",
+        "number": 2
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "CHOOSE",
+        "targets": [
+          "p1_chomper",
+          "p1_koi"
+        ]
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "CHOOSE",
+        "tile": {
+          "x": 4,
+          "y": 2
+        }
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 1,
+      "action": {
+        "type": "CHOOSE",
+        "consumer": "p0_harvester"
+      }
+    }
+  ]
+}

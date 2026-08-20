@@ -1,0 +1,177 @@
+{
+  "$comment": "Player 0's view of state_opening.json. Both deck orders and the Aedyn are counts, the other player's hand is a count, and the instances behind those counts are not in the map at all -- listing the ids would let a card be followed through a reshuffle. Everything face up at a physical table is here, including the opponent's Observation and both Harvesters.",
+  "protocol_version": "2.0",
+  "perspective": 0,
+  "turn": 1,
+  "active_player": 0,
+  "phase": "ACTION",
+  "rng": {
+    "seed": 20260820,
+    "draws": 3
+  },
+  "winner": null,
+  "instances": {
+    "aedyn_01": {
+      "card_id": "dreadcoil_leviathan",
+      "owner": 0,
+      "controller": 0,
+      "zone": "observation"
+    },
+    "aedyn_02": {
+      "card_id": "bulwark_shieldfruit",
+      "owner": 0,
+      "controller": 0,
+      "zone": "observation"
+    },
+    "aedyn_03": {
+      "card_id": "warperry",
+      "owner": 0,
+      "controller": 0,
+      "zone": "observation"
+    },
+    "aedyn_04": {
+      "card_id": "root_bat",
+      "owner": 1,
+      "controller": 1,
+      "zone": "observation"
+    },
+    "aedyn_05": {
+      "card_id": "rayguard_beetle",
+      "owner": 1,
+      "controller": 1,
+      "zone": "observation"
+    },
+    "aedyn_06": {
+      "card_id": "ice_golem",
+      "owner": 1,
+      "controller": 1,
+      "zone": "observation"
+    },
+    "p0_bag_01": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_02": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_03": {
+      "card_id": "provisions_forest",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_04": {
+      "card_id": "supersonic_beetle",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_bag_05": {
+      "card_id": "supersonic_beetle",
+      "owner": 0,
+      "controller": 0,
+      "zone": "hand"
+    },
+    "p0_harvester": {
+      "card_id": "nobb_apprentice",
+      "owner": 0,
+      "controller": 0,
+      "zone": "field",
+      "tile": {
+        "x": 2,
+        "y": 0
+      },
+      "facing": "N",
+      "exhausted": false,
+      "damage": 0,
+      "transformed": false
+    },
+    "p1_harvester": {
+      "card_id": "bronn",
+      "owner": 1,
+      "controller": 1,
+      "zone": "field",
+      "tile": {
+        "x": 3,
+        "y": 4
+      },
+      "facing": "S",
+      "exhausted": false,
+      "damage": 0,
+      "transformed": false
+    }
+  },
+  "players": [
+    {
+      "root": 2,
+      "hand": [
+        "p0_bag_01",
+        "p0_bag_02",
+        "p0_bag_03",
+        "p0_bag_04",
+        "p0_bag_05"
+      ],
+      "deck": {
+        "hidden": true,
+        "count": 5
+      },
+      "drained": [],
+      "decay": [],
+      "observation": [
+        "aedyn_01",
+        "aedyn_02",
+        "aedyn_03"
+      ],
+      "observation_decay": [],
+      "harvester": "p0_harvester",
+      "refresh_used": false,
+      "steps_used": {
+        "movement": false,
+        "summon": false,
+        "strike": false
+      }
+    },
+    {
+      "root": 0,
+      "hand": {
+        "hidden": true,
+        "count": 0
+      },
+      "deck": {
+        "hidden": true,
+        "count": 10
+      },
+      "drained": [],
+      "decay": [],
+      "observation": [
+        "aedyn_04",
+        "aedyn_05",
+        "aedyn_06"
+      ],
+      "observation_decay": [],
+      "harvester": "p1_harvester",
+      "refresh_used": false,
+      "steps_used": {
+        "movement": false,
+        "summon": false,
+        "strike": false
+      }
+    }
+  ],
+  "aedyn": {
+    "hidden": true,
+    "count": 74
+  },
+  "pending": {
+    "chain": [],
+    "decision": null,
+    "priority": null
+  },
+  "pending_grants": [],
+  "event_log": []
+}
