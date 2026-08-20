@@ -40,7 +40,7 @@ Two rules keep it that way:
 | [`shared/docs/effect-model.md`](shared/docs/effect-model.md) | How a card is **encoded**. The schema shape, selectors and the two contexts, queries, costs, attack patterns, what the frame can say, effect-text drift. |
 | [`shared/docs/keywords.md`](shared/docs/keywords.md) | The keyword glossary. **Generated** — never hand-edited. |
 | [`shared/cards/README.md`](shared/cards/README.md) | The card set: layout, and how to change a card. |
-| [`shared/protocol/`](shared/protocol/) | The contracts: `card_schema.json`, `effect_shapes.json`, `keywords.json`. |
+| [`shared/protocol/`](shared/protocol/) | The contracts: `card_schema.json`, `effect_shapes.json`, `keywords.json`, and since Phase 2 `state.json` + `action.json` — the engine/client contract, with `examples/` and a generated `client/protocol/protocol.gd`. |
 
 **`shared/` is what the engine and client consume.** Project management lives outside it, so that
 `shared/`, `engine/`, `client/` and `assets/` hold only what the code needs:

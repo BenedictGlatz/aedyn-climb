@@ -7,7 +7,7 @@ This is the glossary. [`rules_overview.md`](rules_overview.md) holds the game pr
 zones, turn structure, the chain, Fruits — and [`rules_in_depth.md`](rules_in_depth.md) the
 edge cases. Neither duplicates a keyword definition.
 
-Registry version 1 · 55 entries.
+Registry version 3 · 55 entries.
 
 | Status | Count | Meaning |
 |---|---|---|
@@ -582,4 +582,4 @@ This creature stays face down until a creature moves into its range or nearby.
 
 **Used by:** no card in the First Set
 
-> DEFERRED, deliberately, and not merely unbuilt. Face-down creatures put hidden information ON THE FIELD. Phase 2's per-player view hides hands and decks only; Hide would extend that to board state, and would add a hidden-info plane to the Phase 6 RL observation. Revisit at Phase 2 as an explicit decision, not as an afterthought.
+> DEFERRED, deliberately, and not merely unbuilt. Face-down creatures put hidden information ON THE FIELD. REVISITED AT PHASE 2, as 1a asked: the protocol is no longer the obstacle. state.json redacts per ENTRY rather than per zone, so a face-down card on the field is expressible today -- an instance with a null card_id and a tile. What remains is a rules and RL cost, not a schema one: Hide would add a hidden-information plane to the Phase 6 observation and a second kind of unknown for a player to track at the table. No card in the First Set uses it, so it stays deferred on those merits.

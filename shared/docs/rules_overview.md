@@ -193,14 +193,29 @@ activate effects, and **projects no range**.
 
 ## The chain
 
-**A chain is resolved from the back.**
+**A chain is resolved from the back.** The last thing added is the first thing to happen.
 
-Started by: Fruits · non-permanent effects · summons · striking · moving · creature and Harvester
-effects.
+**Started by:** eating a Fruit · activating a non-permanent effect · summoning · moving ·
+striking · a triggered effect firing. **Buying never starts a chain** — it is not an effect.
 
-Chainable in response: Quick effects · non-permanent effects.
+**Chainable in response: Quick effects, and nothing else.** A normal effect may *start* a chain
+and may never join one. That is the whole difference the word `(Quick)` buys.
+
+Each time something is added, both players get a chance to respond — **the player whose turn it
+is first**, then the other. Responding adds to the chain and asks again. When neither adds
+anything, the chain resolves from the back. You may respond to your own cards.
+
+**What a card does is decided when you play it, not when it resolves.** You pay its price and
+name its targets as you add it to the chain. If a target is gone by the time it resolves, that
+part simply does not happen and you get nothing back — which is exactly what makes a 1-Root
+Vortex Bloom worth holding: whirl the defender and the attack it was answering hits nothing.
 
 A Strike is cancelled if the striker's HP reaches 0 in the same chain.
+
+**Effects that trigger while a chain is resolving wait for it to finish**, and then go on a new
+chain together — so a Lie in Wait that fires mid-resolution is answerable like anything else. If
+several of yours trigger at once, you choose the order they go on in; the active player's go on
+first. Keep going until nothing new happens.
 
 ---
 

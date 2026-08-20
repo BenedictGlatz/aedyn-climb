@@ -334,10 +334,19 @@ def test_schema_object_keys_match_the_registry_vocabulary(
 
 def test_every_declared_vocabulary_is_accounted_for(registry: dict[str, Any]) -> None:
     """The reason the two maps above are data: a vocabulary nobody checks is a vocabulary that
-    drifts. Anything the schema legitimately does not use is listed here explicitly."""
+    drifts. Anything the CARD schema legitimately does not use is listed here explicitly."""
     unused = {
         "kind", "status", "defined_in", "param_type", "tribe", "duration",
     }
+    # Phase 2's words. A card never names the shared Aedyn, a phase, a turn step, a facing, an
+    # action or a decision -- the STATE and the ACTION ENVELOPE do, and test_protocol.py checks
+    # each of them against the registry the same way this file checks the card schema. Listed
+    # here rather than dropped from the check, so a vocabulary that stops being used anywhere
+    # still has to be accounted for by somebody.
+    checked_by_test_protocol = {
+        "state_zone", "phase", "turn_step", "facing", "action_type", "decision_kind",
+    }
+    unused |= checked_by_test_protocol
     checked = set(ENUM_LOCATIONS) | set(KEY_SET_LOCATIONS) | unused
     missing = sorted(set(registry["vocabularies"]) - checked)
     assert not missing, f"vocabularies neither checked against the schema nor listed unused: {missing}"

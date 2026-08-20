@@ -1,0 +1,475 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aedyn-climb/protocol/state.json",
+  "title": "Aedyn Climb game state",
+  "$comment": "Phase 2. One game, at one moment, as the engine hands it out. The question Phase 1c answered was how a card names a TARGET; the question this file answers is where that target is found -- every selector, predicate and query in card_schema.json has to be answerable from a document of this shape, and a test in engine/tests/test_protocol.py checks exactly that, field by field. The same document is both the full state and a player's view of it, told apart by `perspective`: two schemas would let the view drift from the thing it redacts. Enums here are duplicated from shared/protocol/keywords.json `vocabularies` on purpose and a test asserts the copy is honest, the same arrangement card_schema.json uses (CLAUDE.md hard rule 5).",
+
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol_version", "perspective", "turn", "active_player", "phase", "rng",
+               "winner", "instances", "players", "aedyn", "pending", "pending_grants",
+               "event_log"],
+  "properties": {
+    "$comment": {
+      "$comment": "A note on the document itself, allowed here for the same reason card_schema.json allows one: the example files in examples/ explain what they are showing, and a fixture that cannot say so is a fixture somebody has to guess at.",
+      "type": "string"
+    },
+    "protocol_version": {
+      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode.",
+      "const": "2.0"
+    },
+
+    "perspective": {
+      "$comment": "`god` is the engine's own view and the only one that sees everything. `0` or `1` is what that player may be shown, and the conditionals at the bottom of this file make the redaction structural -- a leaking view fails validation rather than failing review. The standard is what a player can see AT A PHYSICAL TABLE: both Drained and both Decay Zones are face up, both Observations are face up, the field is public, and root totals and deck counts are countable. Hidden are the two deck ORDERS, the Aedyn, and the opponent's hand. That a player may deduce something from public piles is their business, exactly as it is across the table.",
+      "oneOf": [{ "const": "god" }, { "enum": [0, 1] }]
+    },
+
+    "turn": {
+      "$comment": "Turn number, counting both players' turns. `scope: turn` on a count_of_events query means this number.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "active_player": { "$ref": "#/$defs/player_id" },
+    "phase": { "enum": ["PREPARATION", "ACTION", "END"] },
+
+    "rng": {
+      "$comment": "Hard rule 3: deterministic given a seed. `draws` is how many random numbers have been consumed, so a snapshot resumes exactly rather than only replaying from turn one -- which is what the golden-file tests and any bug report attached to a mid-game state need.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seed", "draws"],
+      "properties": {
+        "seed": { "type": "integer", "minimum": 0 },
+        "draws": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "winner": {
+      "$comment": "Null while the game is running. The win condition is the opponent's Harvester at 0 HP, which is a fact about an instance -- this field records that the engine has read it, so a client never has to.",
+      "oneOf": [{ "$ref": "#/$defs/player_id" }, { "type": "null" }]
+    },
+
+    "instances": {
+      "$comment": "THE CENTRE OF THIS FILE. Every card in the game is an instance with an id, and every zone is a list of those ids -- so a card is described in exactly one place and moving it between zones is one field. The board is DERIVED from the instances standing on tiles; there is no second 6x5 grid that could disagree with them. In a view this map holds only the instances that player may see.",
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": { "$ref": "#/$defs/instance_id" },
+      "patternProperties": { "^[a-z][a-z0-9_]*$": { "$ref": "#/$defs/instance" } }
+    },
+
+    "players": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/player" }
+    },
+
+    "aedyn": {
+      "$comment": "The shared 80-card deck, face down. Ordered in the god view; a count in either player's view. It reshuffles from both Observation Decay piles when it runs out (Q24), which is a mid-game seeded random event -- hence `rng.draws`.",
+      "$ref": "#/$defs/zone_contents"
+    },
+
+    "pending": { "$ref": "#/$defs/pending" },
+
+    "pending_grants": {
+      "$comment": "Q42's `{select: next_acquired}` names a card that does not exist yet, so 'the next card you acquire has Mobilize' has to wait somewhere between the action that granted it and the acquisition that consumes it. Three cards need this and nothing else does.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["player", "source", "keyword", "duration"],
+        "properties": {
+          "player": { "$ref": "#/$defs/player_id" },
+          "source": { "$ref": "#/$defs/instance_id" },
+          "keyword": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+          "duration": { "enum": ["END_OF_TURN", "UNTIL_YOUR_NEXT_TURN", "PERMANENT"] }
+        }
+      }
+    },
+
+    "event_log": {
+      "$comment": "Exists to answer `count_of_events`, and nothing else -- it is not the replay log, which is the action log Phase 3 keeps alongside the seed. The card grammar filters these by `event`, by `scope` (turn or game), by `by` (who did it) and by `where` (the card it was about), so a bare counter cannot serve: each record carries all four handles. Its event vocabulary is exactly the registry's, and a test pins that -- a query that could name an event nobody logs would silently answer zero forever.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    }
+  },
+
+  "allOf": [
+    {
+      "$comment": "PLAYER 0's VIEW. Their own hand is theirs to see; the opponent's is not, and neither deck order is. Written as a structural constraint rather than left to the redaction function, because a view that leaks is the one bug in this file that cannot be caught by reading it.",
+      "if": { "properties": { "perspective": { "const": 0 } }, "required": ["perspective"] },
+      "then": {
+        "properties": {
+          "aedyn": { "$ref": "#/$defs/hidden_zone" },
+          "players": {
+            "prefixItems": [
+              { "properties": { "deck": { "$ref": "#/$defs/hidden_zone" } } },
+              {
+                "properties": {
+                  "deck": { "$ref": "#/$defs/hidden_zone" },
+                  "hand": { "$ref": "#/$defs/hidden_zone" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "$comment": "PLAYER 1's VIEW. The mirror of the above. Two conditionals rather than one parameterised rule, because JSON Schema cannot index `players` by the value of another field -- and two literal rules are easier to check by eye than one clever one.",
+      "if": { "properties": { "perspective": { "const": 1 } }, "required": ["perspective"] },
+      "then": {
+        "properties": {
+          "aedyn": { "$ref": "#/$defs/hidden_zone" },
+          "players": {
+            "prefixItems": [
+              {
+                "properties": {
+                  "deck": { "$ref": "#/$defs/hidden_zone" },
+                  "hand": { "$ref": "#/$defs/hidden_zone" }
+                }
+              },
+              { "properties": { "deck": { "$ref": "#/$defs/hidden_zone" } } }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "$comment": "The god view hides nothing. Stated explicitly so that a redaction accidentally left in place on the engine's own state is an error rather than a curiosity.",
+      "if": { "properties": { "perspective": { "const": "god" } }, "required": ["perspective"] },
+      "then": {
+        "properties": {
+          "aedyn": { "type": "array" },
+          "players": {
+            "items": {
+              "properties": {
+                "deck": { "type": "array" },
+                "hand": { "type": "array" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+
+  "$defs": {
+    "player_id": { "enum": [0, 1] },
+
+    "instance_id": {
+      "$comment": "A card in a game, not a card in the set. `card_id` says which card it is; two Provisions in one bag are two instances of one card.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+
+    "tile": {
+      "$comment": "The field is 6 wide and 5 deep, per rules_overview.md. The bounds are written here rather than carried in the state: the board size is a rule, and a state that could declare its own would let a replay disagree with the game it came from. x runs across, y runs from player 0's first row to player 1's.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 4 }
+      }
+    },
+
+    "hidden_zone": {
+      "$comment": "A zone whose contents this perspective may not see: a count and nothing else. Deliberately NO ids -- listing them would let a card be tracked from hand through drain and reshuffle back into a deck by watching one instance id move, which is information no physical table gives away.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hidden", "count"],
+      "properties": {
+        "hidden": { "const": true },
+        "count": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "zone_contents": {
+      "$comment": "Ordered ids, or the hidden form. Order matters for a deck and is meaningless for a Drained Zone; the schema does not distinguish, because a list is ordered either way and inventing a second shape for the unordered ones would buy nothing.",
+      "oneOf": [
+        { "type": "array", "items": { "$ref": "#/$defs/instance_id" } },
+        { "$ref": "#/$defs/hidden_zone" }
+      ]
+    },
+
+    "instance": {
+      "$comment": "One card in one game. `owner` never changes -- it decides which Drained and Decay Zone the card returns to. `controller` is who acts with it, and the two come apart on a Fruit set on the opponent's card. The field-only properties below are required exactly when the card is on the field, so a card in hand cannot claim to be exhausted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["card_id", "owner", "controller", "zone"],
+      "properties": {
+        "card_id": {
+          "$comment": "Null only for a face-down card on the field in a view that may not see it. That case does not arise in v1 -- Hide is `deferred` -- but the redaction is per ENTRY rather than per zone precisely so hiding a card on the board is expressible without reopening this schema, which is the Phase 2 revisit Phase 1a asked for.",
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "hidden": { "const": true },
+        "owner": { "$ref": "#/$defs/player_id" },
+        "controller": { "$ref": "#/$defs/player_id" },
+        "zone": {
+          "$comment": "The card `where.zone` vocabulary plus `aedyn`: a card predicate never names the shared deck, but a state has to. A test asserts the card vocabulary is a subset of this one. There is no zone for a token that has left the field -- it enters none (Q20) and its instance is removed outright.",
+          "enum": ["field", "hand", "deck", "drained", "decay", "observation",
+                   "observation_decay", "aedyn"]
+        },
+        "tile": { "$ref": "#/$defs/tile" },
+        "facing": {
+          "$comment": "Which way the card's printed border patterns point. Usually a function of the owner's side of the table, but stored rather than derived because `in_front_of` reads the orientation of the card it names -- Chronowraith's teleport lands in front of the ENEMY creature you pick, in that creature's facing.",
+          "enum": ["N", "S"]
+        },
+        "exhausted": { "type": "boolean" },
+        "damage": {
+          "$comment": "Q10: damage is MARKED, never subtracted. A current-HP field would have to be recomputed every time a maximum changed -- by a buff, an aura, or transformation -- and gives the wrong answer the first time somebody forgets.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "summoned_this_turn": { "type": "boolean" },
+        "moved_by_effect_this_turn": {
+          "$comment": "Q21: set by Jump, Swap and Teleport, NOT by Fly. Lie in Wait reads it. The test is who decided the card would be there, not how far it went or what it crossed -- flying is still the card's own Movement Step.",
+          "type": "boolean"
+        },
+        "transformed": {
+          "$comment": "Harvesters only. Transformation is one-way and replaces the card_id with the Root-Induced form's, so this flag is what the `transformed` predicate and the fourth transformation condition -- 'the enemy Harvester transforms' -- actually read.",
+          "type": "boolean"
+        },
+        "attached_to": {
+          "$comment": "A Fruit's Consumer. Every Fruit has one, including Provisions, whose text never mentions it (Q11). When the Consumer leaves the field the Fruit goes with it (Q35): there is nothing left for it to sit on.",
+          "oneOf": [{ "$ref": "#/$defs/instance_id" }, { "type": "null" }]
+        },
+        "modifiers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/modifier" }
+        },
+        "effect_uses": {
+          "$comment": "Q11: `once_per_turn` is scoped to the card INSTANCE, not the player. Keyed by the effect's index in the card's `effects`, so a hand of seven Provisions pays out seven times -- a per-player counter would delete the starting economy.",
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 },
+          "propertyNames": { "pattern": "^[0-9]+$" }
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "On the field a card has a place, an orientation and a condition; off it, none of those mean anything. Without this rule a card in a Decay Zone could carry a tile, and something downstream would eventually believe it.",
+          "if": { "properties": { "zone": { "const": "field" } }, "required": ["zone"] },
+          "then": { "required": ["tile", "facing", "exhausted", "damage"] },
+          "else": {
+            "not": {
+              "anyOf": [
+                { "required": ["tile"] },
+                { "required": ["facing"] },
+                { "required": ["exhausted"] },
+                { "required": ["damage"] }
+              ]
+            }
+          }
+        },
+        {
+          "$comment": "A hidden instance says nothing about itself but where it stands. Anything else would be the leak the perspective rules exist to prevent.",
+          "if": { "required": ["hidden"] },
+          "then": { "properties": { "card_id": { "type": "null" } } },
+          "else": { "properties": { "card_id": { "type": "string" } } }
+        }
+      ]
+    },
+
+    "modifier": {
+      "$comment": "One temporary change riding on an instance: stats from MODIFY_STATS, a keyword from GRANT_KEYWORD, an effect from GRANT_EFFECT (Q45). `source` is kept so a modifier can be withdrawn when the card that granted it stops qualifying -- an aura the card walked out of, or a Symbiosis condition that stopped holding (Q36). Losing a +HP never kills: marked damage is capped to leave 1 HP (Q9), which is the engine's job, not this file's.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "duration"],
+      "properties": {
+        "source": { "$ref": "#/$defs/instance_id" },
+        "duration": { "enum": ["END_OF_TURN", "UNTIL_YOUR_NEXT_TURN", "PERMANENT"] },
+        "stats": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attack": { "type": "integer" },
+            "hp": { "type": "integer" },
+            "movement": { "type": "integer" }
+          }
+        },
+        "keyword": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "effect": {
+          "$comment": "A granted effect is an `effect_shape` from card_schema.json -- the record without a text_key, because it is not a printed row of its own. Not `$ref`d across files: JSON Schema needs a resolver for that, and the two files are kept honest by tests rather than by references, which is the arrangement already in use.",
+          "type": "object"
+        },
+        "extend_range": {
+          "$comment": "EXTEND_RANGE adds to a pattern rather than replacing it (Q47) -- Rayguard Beetle's range is borrowed from your Beetles and its own printed pattern is empty. Stored as a resolved 8-direction map so nothing has to re-run the borrowing every time the board is read.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+          "patternProperties": { "^(N|NE|E|SE|S|SW|W|NW)$": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root", "hand", "deck", "drained", "decay", "observation",
+                   "observation_decay", "harvester", "refresh_used", "steps_used"],
+      "properties": {
+        "root": {
+          "$comment": "Resets to 0 in the Preparation Phase and never carries over. That reset is what makes the bag the whole income engine.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "hand": { "$ref": "#/$defs/zone_contents" },
+        "deck": { "$ref": "#/$defs/zone_contents" },
+        "drained": { "$ref": "#/$defs/zone_contents" },
+        "decay": { "$ref": "#/$defs/zone_contents" },
+        "observation": {
+          "$comment": "Three face-up cards from the Aedyn, on this player's side. A slot is null only between a card leaving it and the refill (refill on demand, never on a timer), which is a real moment: an Observation Decay from the refresh valve happens before the replacement is turned over.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "oneOf": [{ "$ref": "#/$defs/instance_id" }, { "type": "null" }]
+          }
+        },
+        "observation_decay": {
+          "$comment": "One of the four decay piles that never mix (Q24). This one and its twin are the only piles the Aedyn ever reshuffles from, which is why a Decay Zone can never feed a starter card back into the shared deck.",
+          "$ref": "#/$defs/zone_contents"
+        },
+        "harvester": { "$ref": "#/$defs/instance_id" },
+        "refresh_used": {
+          "$comment": "The refresh valve is once per turn, at 1 Root. It exists so a row of three unaffordable cards cannot freeze.",
+          "type": "boolean"
+        },
+        "steps_used": {
+          "$comment": "The Action Phase's three steps happen in any order, each once. A flag each rather than an ordered list, because the order is the player's and nothing reads it afterwards.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["movement", "summon", "strike"],
+          "properties": {
+            "movement": { "type": "boolean" },
+            "summon": { "type": "boolean" },
+            "strike": { "type": "boolean" }
+          }
+        }
+      }
+    },
+
+    "pending": {
+      "$comment": "Q23 SETTLED. A chain resolves from the back, so `chain` is a stack: the last frame resolves first. Adding a link opens a WINDOW -- the active player is asked, then the other -- and the chain resolves when a window completes with nobody adding. That whole rule needs no field of its own: `priority` plus `active_player` says which half of the window we are in, and a link arriving is what opens the next one. The one thing Q23 did add is `triggers`, because ordering simultaneous triggers is a player decision and the pool has to be somewhere while they decide.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chain", "triggers", "decision", "priority"],
+      "properties": {
+        "chain": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/frame" }
+        },
+        "triggers": {
+          "$comment": "Effects that fired while the chain was resolving. They do NOT interrupt it: they wait here until the chain empties and then go on together as a new chain, which is what lets a Lie in Wait that fires mid-resolution be responded to like anything else. The pool is state rather than a local variable because emptying it is a DECISION -- the active player's go on first and each player orders their own (Q23), so a player with two triggers is asked, and an ORDER_TRIGGERS decision answered by CHOOSE `order` indexes into this array.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/frame" }
+        },
+        "decision": {
+          "$comment": "The open question, never its legal answers. Which answers are legal comes from `legal_actions`, per hard rule 1 -- a client that could read the options off the state would be one step from computing them.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["player", "kind"],
+              "properties": {
+                "player": { "$ref": "#/$defs/player_id" },
+                "kind": {
+                  "enum": ["RESPOND", "ORDER_TRIGGERS", "CHOOSE_TARGETS", "CHOOSE_TILE",
+                           "CHOOSE_NUMBER", "CHOOSE_CONSUMER"]
+                },
+                "frame": {
+                  "$comment": "Which chain frame is waiting on the answer. Absent for a RESPOND window, which belongs to the chain as a whole rather than to one frame in it.",
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "min": { "type": "integer" },
+                "max": { "type": "integer" }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "priority": {
+          "$comment": "Whose answer the engine is waiting for. Together with `active_player` this is the whole window rule: the active player is asked first, so priority sitting with the OTHER player means the window is on its second half and their pass closes it. A link arriving opens a fresh window and priority returns to the active player -- which is why passing declines the current board rather than the rest of the chain.",
+          "oneOf": [{ "$ref": "#/$defs/player_id" }, { "type": "null" }]
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "You respond TO something. A RESPOND window over an empty chain would be the engine asking a player to answer nothing, which is a bug that otherwise only shows up as a client rendering a prompt with no card in it.",
+          "if": {
+            "properties": { "decision": { "type": "object",
+                                          "properties": { "kind": { "const": "RESPOND" } },
+                                          "required": ["kind"] } },
+            "required": ["decision"]
+          },
+          "then": { "properties": { "chain": { "minItems": 1 } } }
+        },
+        {
+          "$comment": "The same rule for the other pool: nothing to order means nobody should have been asked. Two triggers are what makes the decision real -- one has no order.",
+          "if": {
+            "properties": { "decision": { "type": "object",
+                                          "properties": { "kind": { "const": "ORDER_TRIGGERS" } },
+                                          "required": ["kind"] } },
+            "required": ["decision"]
+          },
+          "then": { "properties": { "triggers": { "minItems": 2 } } }
+        }
+      ]
+    },
+
+    "frame": {
+      "$comment": "One effect part-way through resolving. `bindings` is Q29's rule made concrete: a query binds ONCE per resolution and both atoms of `Draw (X), then X cards decay` see the same X -- so the bound values live on the frame rather than being re-read. That was a convenience while every X was a board reading and is load-bearing now one of them is a player's choice (Q49).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "effect_index"],
+      "properties": {
+        "source": { "$ref": "#/$defs/instance_id" },
+        "effect_index": { "type": "integer", "minimum": 0 },
+        "resolver": {
+          "$comment": "Q3: the card that OWNS the effect anchors the geometry, and the player RESOLVING it makes the choices. Coral Koi-Dragon fires another card's Lie in Wait, so the two can differ and the frame has to say which is which -- `source` is the first, this is the second.",
+          "$ref": "#/$defs/player_id"
+        },
+        "bindings": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        },
+        "previous_target": {
+          "$comment": "Q43: what the last atom resolved on, for the one card that asks about it. Thunderhoove's second clause tests whether the card the first atom decayed was a Mountain card.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/instance_id" }
+        },
+        "chosen_targets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/instance_id" }
+        }
+      }
+    },
+
+    "event": {
+      "$comment": "One record the `count_of_events` query can count. `by` is who did it and `card_id` is what it was about -- Doralu's transformation filters the card BOUGHT, Crowngourd counts Conqueror triggered BY the Consumer, and the two halves are different fields for exactly that reason (Q43).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "turn", "player"],
+      "properties": {
+        "type": { "enum": ["buy_card", "swap", "keyword_triggered"] },
+        "turn": { "type": "integer", "minimum": 1 },
+        "player": { "$ref": "#/$defs/player_id" },
+        "by": {
+          "oneOf": [{ "$ref": "#/$defs/instance_id" }, { "type": "null" }]
+        },
+        "card_id": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$" },
+        "keyword": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" }
+      },
+      "allOf": [
+        {
+          "$comment": "The one event type that names a keyword must name one; the others must not, the same rule card_schema.json applies to `trigger_params`.",
+          "if": { "properties": { "type": { "const": "keyword_triggered" } }, "required": ["type"] },
+          "then": { "required": ["keyword"] },
+          "else": { "not": { "required": ["keyword"] } }
+        }
+      ]
+    }
+  }
+}

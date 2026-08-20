@@ -188,7 +188,7 @@
   "card.inferno_phoenix.name": "Inferno Phoenix",
   "card.inferno_phoenix.effect.1.text": "May attack once for each nearby card with Symbiosis.",
   "card.inferno_phoenix.effect.2.text": "Gain 3 Root.",
-  "card.inferno_phoenix.effect.3.text": "Exhaust, and drain 3 nearby Symbiosis creatures: drain all enemy cards.",
+  "card.inferno_phoenix.effect.3.text": "Exhaust, and drain 3 nearby Symbiosis creatures: drain all enemy creatures.",
 
   "card.thunderstorm_behemoth.name": "Thunderstorm Behemoth",
   "card.thunderstorm_behemoth.effect.1.text": "Double your Symbiosis effects.",

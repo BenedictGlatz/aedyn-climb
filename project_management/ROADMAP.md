@@ -325,16 +325,103 @@ lives*.
 
 ---
 
-## Phase 2 — Protocol spec `[ ]`
+## Phase 2 — Protocol spec `[x]`
 
-The contract between engine and client. A change here should break a Python test and a GDScript
-type check in the same commit.
+The contract between engine and client. A change here breaks a Python test and a GDScript type
+check in the same commit — demonstrated rather than asserted: adding a word to a vocabulary fails
+both the schema-agreement test and the generated-GDScript test.
 
-- [ ] `shared/protocol/state.json` — full game state snapshot
-- [ ] `shared/protocol/action.json` — action envelope
-- [ ] Per-player **view** of state (hidden hands, face-down cards) — the client must never
-      receive information the player shouldn't have
-- [ ] Version field, so mismatches fail loudly rather than silently
+- [x] `shared/protocol/state.json` — full game state snapshot
+- [x] `shared/protocol/action.json` — action envelope, eleven types, closed
+- [x] Per-player **view** of state — structural, not conventional: a leaking view fails validation
+- [x] Version field, `protocol_version`, in both schemas and the generated GDScript
+
+**Artefacts:** the two schemas, five worked examples in `shared/protocol/examples/`,
+`engine/tools/gen_protocol_gd.py` → `client/protocol/protocol.gd`, and 59 tests across
+`test_protocol_state.py`, `test_protocol_action.py` and `test_protocol_vocabulary.py` — one of
+them skips unless Godot is on PATH. 199 across the project.
+
+**The question this phase existed to answer.** 1c settled how a card names a **target**; 2 had to
+be the document that can answer it. So the exit criterion is not "the schema validates" but a
+by-hand map from every predicate, every query and every selector context in the card grammar to
+the field in the state that answers it — `test_protocol_vocabulary.py` holds it, and a predicate
+nobody mapped fails the suite. Three fields exist *only* because that map demanded them, and none
+of them would have been guessed from the rules alone:
+
+- **`event_log`.** `count_of_events` filters by event, by scope, by *who did it* and by *what it
+  was about*. Counters cannot answer that. It is not the replay log — that is the action log,
+  Phase 3's — it exists to answer four cards.
+- **`pending_grants`.** Q42's `next_acquired` names a card that does not exist yet, so the grant
+  has to survive between the action that made it and the acquisition that consumes it.
+- **`frame.bindings`.** Q29 said a query binds once per resolution. That needs somewhere to put
+  the bound value, and the frame is it.
+
+**Decided here:**
+
+- **One document is the state and the view**, told apart by `perspective`. Two schemas would let
+  the view drift from the thing it redacts.
+- **What a view hides is what a physical table hides.** Both deck orders, the Aedyn, the
+  opponent's hand — and nothing else. Both Observations, both Drained and Decay Zones, the field
+  and both root totals are public because they are face up on the table. That a player can deduce
+  something from a public pile is their business, exactly as it is across the table.
+- **A hidden zone names no instances**, only a count. Listing the ids would let a card be followed
+  from a hand through a reshuffle back into a deck by watching one id move, which is information
+  no table gives away. This is why the redaction drops instances from the map rather than blanking
+  their `card_id`.
+- **Redaction is per entry, which reopens Hide.** A face-down card *on the field* is expressible —
+  an instance with `card_id: null` — so the per-player view is no longer the reason Hide cannot
+  exist. 1a deferred Hide because "Phase 2's per-player view covers hands and decks only"; it no
+  longer does. The keyword stays `deferred` on its own merits, not on the protocol's.
+- **The board is derived, not stored.** An instance carries its tile; there is no second 6×5 grid
+  that could disagree with it.
+- **`MOVE` carries the path, not the destination.** Two routes to the same tile can cost different
+  amounts and one of them can be illegal, since a card cannot move through an occupied tile and a
+  diagonal is a step of its own. A destination alone would have the engine choosing a route on the
+  player's behalf.
+- **`BUY` is one action for both buys.** The cross-buy is the same action with the other row; the
+  flat +1 is arithmetic, not a second action type.
+- **`END_STEP` had to exist.** Nothing else says the Movement Step is over — a player may move two
+  cards, then a third.
+- **The chain shape is reserved, not settled.** `pending.chain`, `pending.decision`, `PASS` and
+  `CHOOSE` fix where the answer lives so that Q23 can be answered in Phase 3 without a protocol
+  change. The *rules* remain entirely open.
+- **The registry owns the words wherever they are spelled.** Six vocabularies were added to
+  `keywords.json` — `state_zone`, `phase`, `turn_step`, `facing`, `action_type`, `decision_kind` —
+  rather than letting the two new schemas declare their own. The card `zone` vocabulary is a
+  strict subset of `state_zone`: a card predicate never names the shared Aedyn, and a test pins
+  that the difference is exactly `aedyn`.
+- **The GDScript half is generated.** Hand-written classes would duplicate the schema in a second
+  language with nothing keeping the two honest. `protocol.gd` is a build product like
+  `keywords.md`, and a Python test regenerates and diffs — which is what actually enforces hard
+  rule 5, since a real Godot parse needs the binary and skips cleanly without it.
+
+**Four rulings closed here**, each because the schema had to hold the answer: **Q19** a spent
+Fruit drains, **Q20** a token enters no zone (and `type: token` is field-only, checked against the
+card set), **Q21** Jump, Swap and Teleport are Moved by Effect and Fly is not, and **Q22 in part**
+— a Fruit may be eaten in response to its Consumer dying, which the chain's resolve-from-the-back
+rule already gives without a rule of its own. **Q35** closed alongside them: Inferno Phoenix
+drains creatures, not cards.
+
+**The chain was designed here, not deferred to Phase 3.** Q22 and Q23 closed at the end of the
+phase: Yu-Gi-Oh's structure — LIFO links, costs and targets locked at activation, triggers forming
+a new chain after resolution — with only Quick effects able to join a chain, one window per link,
+the active player asked first, either player able to chain to any link including their own, and
+stale targets skipped rather than refunded. The model is in
+[`rules_in_depth.md`](../shared/docs/rules_in_depth.md).
+
+It is worth recording what that cost the protocol, because it is the measurement of whether
+reserving the shape was the right call: **the window rule needed nothing new.** `priority` beside
+`active_player` already says which half of a window is open, and a link arriving opens the next
+one. The one thing not foreseen was that *ordering* simultaneous triggers is a player decision, so
+the pool must exist in the state while they decide — hence `pending.triggers`, the
+`ORDER_TRIGGERS` decision kind, and `CHOOSE.order`. Two fixtures cover the two windows that
+matter: `state_strike_response.json`, because all three Quick effects in the set answer a Strike,
+and `state_order_triggers.json`.
+
+**One thing the schema could not enforce** and a test does instead: Q20's field-only rule for
+tokens. An instance carries a `card_id`, not a card type, and copying the type onto the instance
+would be a second record that could disagree with the card — so the check reads `shared/cards/`,
+the same division of labour the keyword arity tests use.
 
 ---
 
@@ -348,8 +435,11 @@ Python, pure functions over plain data, no hidden mutable globals. A future C# p
 - [ ] Board geometry: 6×5, card-local → world orientation, `Whirl` as `(i+4) % 8`
 - [ ] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
       → End
-- [ ] **The chain.** Hardest piece. Every priority window is one decision point, with `pass`
-      as an action. Design before writing any effect.
+- [ ] **The chain.** Still the hardest piece, but no longer a design question: Q23 settled the
+      model at the end of Phase 2 and `rules_in_depth.md` has it. What is left is implementation —
+      one window per link, active player asked first, stale targets skipped, triggers pooled until
+      the chain empties. **Skip any window whose only legal action is `PASS`**, or the action
+      space acquires a decision point after every move.
 - [ ] Damage tracked as damage, not current HP (transformation depends on this)
 - [ ] End Phase clears all creature damage and no Harvester damage (Q10)
 - [ ] `once_per_turn` scoped to the card INSTANCE, not the player (Q11) -- test that a hand of

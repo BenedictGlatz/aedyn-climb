@@ -1,6 +1,6 @@
 {
-  "$comment": "Keyword registry for Aedyn Climb. Source of truth for every keyword and rules term. Cards reference keywords by `id`. Holds METADATA and the PARAMETER CONTRACT only -- never behaviour. Behaviour lives in engine effect atoms (CLAUDE.md hard rule 2). Display strings live in shared/locales/*.json, referenced by name_key/text_key (CLAUDE.md i18n rule). Generated glossary: shared/docs/keywords.md -- run engine/tools/gen_keyword_doc.py, never hand-edit it. `printed` says whether PLAYERS READ THIS WORD ON A CARD. It is false only for atoms whose card-facing form is notation or a phrase rather than the name -- MODIFY_STATS prints as `0/+3/0`, MODIFY_EFFECT as `double`, EXTRA_ATTACKS as `may attack once for each...` -- plus MOVED_BY_EFFECT, which is a rules term. Q7 keeps card text hand-authored, so a test asserts every PRINTED keyword a card uses actually appears in that card's text; the unprinted ones would make that test unpassable and meaningless.",
-  "version": 1,
+  "$comment": "Keyword registry for Aedyn Climb. Source of truth for every keyword and rules term. Cards reference keywords by `id`. Holds METADATA and the PARAMETER CONTRACT only -- never behaviour. Behaviour lives in engine effect atoms (CLAUDE.md hard rule 2). Display strings live in shared/locales/*.json, referenced by name_key/text_key (CLAUDE.md i18n rule). Generated glossary: shared/docs/keywords.md -- run engine/tools/gen_keyword_doc.py, never hand-edit it. `printed` says whether PLAYERS READ THIS WORD ON A CARD. It is false only for atoms whose card-facing form is notation or a phrase rather than the name -- MODIFY_STATS prints as `0/+3/0`, MODIFY_EFFECT as `double`, EXTRA_ATTACKS as `may attack once for each...` -- plus MOVED_BY_EFFECT, which is a rules term. Q7 keeps card text hand-authored, so a test asserts every PRINTED keyword a card uses actually appears in that card's text; the unprinted ones would make that test unpassable and meaningless. Phase 2 added six vocabularies the CARDS never use -- `state_zone`, `phase`, `turn_step`, `facing`, `action_type`, `decision_kind` -- because the registry owns the project's words wherever they are spelled, and state.json and action.json are checked against them exactly as card_schema.json is.",
+  "version": 3,
   "vocabularies": {
     "kind": [
       "static",
@@ -132,6 +132,51 @@
       "decay",
       "observation",
       "observation_decay"
+    ],
+    "state_zone": [
+      "field",
+      "hand",
+      "deck",
+      "drained",
+      "decay",
+      "observation",
+      "observation_decay",
+      "aedyn"
+    ],
+    "phase": [
+      "PREPARATION",
+      "ACTION",
+      "END"
+    ],
+    "turn_step": [
+      "movement",
+      "summon",
+      "strike"
+    ],
+    "facing": [
+      "N",
+      "S"
+    ],
+    "action_type": [
+      "MOVE",
+      "SUMMON",
+      "STRIKE",
+      "EAT_FRUIT",
+      "ACTIVATE",
+      "BUY",
+      "REFRESH",
+      "END_STEP",
+      "END_TURN",
+      "PASS",
+      "CHOOSE"
+    ],
+    "decision_kind": [
+      "RESPOND",
+      "ORDER_TRIGGERS",
+      "CHOOSE_TARGETS",
+      "CHOOSE_TILE",
+      "CHOOSE_NUMBER",
+      "CHOOSE_CONSUMER"
     ],
     "predicate": [
       "nearby",
@@ -1116,7 +1161,7 @@
       "defined_in": "ideas-sheet",
       "printed": true,
       "used_by": [],
-      "notes": "DEFERRED, deliberately, and not merely unbuilt. Face-down creatures put hidden information ON THE FIELD. Phase 2's per-player view hides hands and decks only; Hide would extend that to board state, and would add a hidden-info plane to the Phase 6 RL observation. Revisit at Phase 2 as an explicit decision, not as an afterthought."
+      "notes": "DEFERRED, deliberately, and not merely unbuilt. Face-down creatures put hidden information ON THE FIELD. REVISITED AT PHASE 2, as 1a asked: the protocol is no longer the obstacle. state.json redacts per ENTRY rather than per zone, so a face-down card on the field is expressible today -- an instance with a null card_id and a tile. What remains is a rules and RL cost, not a schema one: Hide would add a hidden-information plane to the Phase 6 observation and a second kind of unknown for a player to track at the table. No card in the First Set uses it, so it stays deferred on those merits."
     },
     {
       "id": "BOND",

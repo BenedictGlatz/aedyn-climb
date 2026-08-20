@@ -17,7 +17,7 @@ numbers ascend within a group but not across the file.
 |---|---|---|
 | A. Effect model | *(none — all answered in 1b)* | Nothing. 1c models the answers. |
 | B. Import | *(none — all answered)* | Nothing. Every 1d stub is modelled. |
-| C. Engine rules | Q19 – Q23, Q35 – Q38 | Phase 3. |
+| C. Engine rules | Q36 – Q38 | Phase 3. Q19 – Q23 and Q35 all closed in Phase 2 — the first four because the state schema had to hold the answer, the chain because Phase 3 cannot start without it. |
 | D. Balance | Q26 – Q27, Q33 | Phase 4, and most want data rather than a decision. |
 | E. Housekeeping | Q54 | Nothing yet. Q54 is tooling, and wants a schema change before Phase 5. |
 
@@ -44,70 +44,13 @@ the same missing primitive as each other (Q47), which one change then served.
 
 ## C. Engine rules — answer before Phase 3
 
-- [ ] **Q19 — Where does a Fruit go once eaten?**
-
-      `rules_overview.md` says Fruits are active until end of turn, but never says where a spent Fruit
-      ends up. Drained Zone (returns on reshuffle) or Decay Zone (gone for good)? The difference
-      is whether an expensive Fruit is a reusable engine piece or a one-shot.
-
-      Note that several Fruits have a separate `(Decay): …` clause — Venomplum, Enigma Berries,
-      Aquagem — which implies decaying is an *optional extra*, and therefore that the default is
-      draining.
-
-      > **Recommendation:** Drained Zone by default; the `(Decay)` clause is an opt-in for a
-      > bigger payoff. Otherwise those clauses are meaningless.
-
-- [ ] **Q20 — Token lifecycle**
-
-      Shieldog (summoned by Bronn) is `type: token`. When it leaves the field, does it decay into
-      the Decay Zone, or cease to exist? It has no owner's deck to return to.
-
-      > **Recommendation:** ceases to exist and never enters any zone. Otherwise tokens pollute
-      > the decay pile and any effect that counts it.
-
-      **Q51 made this recurring rather than occasional.** Bronn's Shieldog is not a one-off: it
-      is summoned every single opponent turn, for the whole game, and expires at the end of each
-      one. If a token reaches the Decay Zone, a long game leaves twenty Shieldogs in it, and
-      every "let a drained card decay" and every count over the decay pile has to step around
-      them. Bronn Root-Induced also buffs Shieldogs, so the pile would fill with cards that were
-      never bought and never drawn.
-
-- [ ] **Q21 — Jump, Fly and Teleport against occupied tiles**
-
-      How each interacts with occupied tiles, and which count as *Moved by Effect* (which is what
-      Lie in Wait keys off). Fly is recorded as **not** Moved by Effect; Jump and Swap are.
-      Teleport is unstated.
-
-- [ ] **Q22 — Fruit timing edge cases**
-
-      Chaining several Fruits onto one Consumer; Fruits placed on the opponent's cards; whether a
-      Fruit can be eaten in response to the Consumer dying.
-
-- [ ] **Q23 — Chain priority windows**
-
-      The hardest engine piece, and this file is now its only home — it used to be listed in
-      `CLAUDE.md` too, which is the wrong place for a question.
-
-      Every window where a player could respond is a decision point with "pass" as an action, so
-      the design decides both the rules (who may respond to what, and when a chain closes) and
-      the size of Phase 6's action space. Needs designing before effects are written, not after.
+The chain is no longer here. **Q22 and Q23 closed together** at the end of Phase 2, and the
+model is in [`rules_in_depth.md`](../shared/docs/rules_in_depth.md); the reasoning — including
+what was taken from Yu-Gi-Oh's chain and what was refused — is in
+[`closed-questions.md`](closed-questions.md). What is left below are three rulings that shape
+effects rather than the order they happen in.
 
 ---
-
-- [ ] **Q35 — Does "all enemy cards" take tokens and attached Fruits with it?**
-
-      Inferno Phoenix drains every enemy card on the field that is not a Harvester. The selector
-      says `of: card`, which is deliberately wider than `creature` — but it is not obvious that
-      the owner meant it to sweep up a Shieldog token and a Fruit sitting on a creature along
-      with the creatures themselves.
-
-      1c does not block on this: the grammar expresses either answer, and the only edit is one
-      `where` clause. It is next to Q20, which asks what a token becomes when it leaves the
-      field.
-
-      > **Recommendation:** yes, everything non-Harvester goes, and a Fruit set on a drained
-      > creature goes with its Consumer regardless. A board wipe that leaves fruit hanging in
-      > mid-air is harder to explain at a table than one that clears the board.
 
 - [ ] **Q36 — When is a Symbiosis condition re-evaluated?**
 

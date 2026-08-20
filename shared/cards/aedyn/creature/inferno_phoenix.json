@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand-written Phase 1b example. First card whose effect parameter is a QUERY rather than a number: it attacks once per nearby Symbiosis card, counted at resolution. Also the card that proved a cost may spend the OPPONENT's creatures. Answered (Q4): a dynamic value is a general param type. Any `int` param holds either a literal or exactly ONE query from a closed vocabulary, so `count` here needs no special casing -- and the vocabulary stays closed precisely so the Phase 6 feature encoding stays fixed-width. Answered (Q5): the three creatures ARE a cost, not an effect. Legality is checked before payment, so with fewer than three nearby Symbiosis creatures the activation is not in the action mask at all -- there is no 'exhaust as many as possible' and no refund. Q5 also overturned the 1b assumption that a cost is paid out of what you control: `side: any` is correct, and the Phoenix may spend a nearby ENEMY Symbiosis creature. Costs resolve first, so a creature spent that way is already gone when the wipe hits what remains. Nearby is 8 tiles (resolved 1a), so the Phoenix reads all eight neighbours here while its own movement is 4-directional. The two must not share a neighbours() helper. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
+  "$comment": "Hand-written Phase 1b example. First card whose effect parameter is a QUERY rather than a number: it attacks once per nearby Symbiosis card, counted at resolution. Also the card that proved a cost may spend the OPPONENT's creatures. Answered (Q4): a dynamic value is a general param type. Any `int` param holds either a literal or exactly ONE query from a closed vocabulary, so `count` here needs no special casing -- and the vocabulary stays closed precisely so the Phase 6 feature encoding stays fixed-width. Answered (Q5): the three creatures ARE a cost, not an effect. Legality is checked before payment, so with fewer than three nearby Symbiosis creatures the activation is not in the action mask at all -- there is no 'exhaust as many as possible' and no refund. Q5 also overturned the 1b assumption that a cost is paid out of what you control: `side: any` is correct, and the Phoenix may spend a nearby ENEMY Symbiosis creature. Costs resolve first, so a creature spent that way is already gone when the wipe hits what remains. Nearby is 8 tiles (resolved 1a), so the Phoenix reads all eight neighbours here while its own movement is 4-directional. The two must not share a neighbours() helper. Answered (Q35): the wipe takes CREATURES, not cards. `of: card` had swept tokens and attached Fruits along with them, and `type_not: harvester` was the guard holding the Harvester out; `of: creature` excludes all three, since the Harvester is not a creature (rules_overview.md), so the predicate went with it. A Fruit set on a creature the wipe drains still goes with its Consumer -- it has nothing left to sit on. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
   "id": "inferno_phoenix",
   "name_key": "card.inferno_phoenix.name",
   "source": "aedyn",
@@ -98,11 +98,10 @@
           "effect": "DRAIN",
           "target": {
             "select": "all",
-            "of": "card",
+            "of": "creature",
             "side": "enemy",
             "where": {
-              "zone": "field",
-              "type_not": "harvester"
+              "zone": "field"
             }
           }
         }
