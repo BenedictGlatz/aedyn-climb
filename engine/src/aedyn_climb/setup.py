@@ -6,11 +6,17 @@ This module does exactly those, in that order, because the order is what the see
 `rng.draws` counts the numbers consumed, so shuffling the two bags in the other order would give
 a different game from the same seed.
 
-**The Starter Bag is ten cards and is not yet a choice** (Q26, Q27): three copies of the one
-starter creature of the Harvester's faction, and seven copies of that faction's Provisions. Each
-faction's bag holds *its own* Provisions, which is not cosmetic -- it decides whether "your
-Forest cards" counts the seven Provisions sitting in a Forest bag, and a Forest bag is mostly
-Provisions.
+**The Starter Bag is ten cards, and since Q26 it is an argument rather than a derivation**:
+three copies of the one starter creature of the Harvester's faction, and seven copies of that
+faction's Provisions, unless the caller says otherwise. Each faction's bag holds *its own*
+Provisions, which is not cosmetic -- it decides whether "your Forest cards" counts the seven
+Provisions sitting in a Forest bag, and a Forest bag is mostly Provisions.
+
+The composition used to be read off each card's `copies`, which made a bag something you could
+only change by editing the card set. A bot that picks its bag and a human who packs one need it
+to be an input, so `copies` no longer decides it -- the numbers below do, and they happen to
+agree with what `copies` says today. `test_engine_setup.py` pins that agreement, so a `copies`
+edit that means to move the bag fails loudly instead of moving it silently.
 
 Instance ids are generated rather than random, and they are stable for a given setup: a bug
 report quoting `p0_bag_03` means the same card on every replay.
@@ -36,13 +42,23 @@ def _rotated(tile: board.Tile) -> board.Tile:
     return board.tile(board.BOARD_WIDTH - 1 - tile["x"], board.BOARD_HEIGHT - 1 - tile["y"])
 
 
-def starter_bag(faction: str) -> list[str]:
-    """The ten card ids of a faction's bag, expanded from each card's `copies`."""
+#: The default bag, as a count per card type. Ten cards, 7/3 -- the constant every Phase 4
+#: number is measured against (Q26). A sweep passes `counts` instead of editing these.
+DEFAULT_BAG: dict[str, int] = {"creature": 3, "fruit": 7}
+
+
+def starter_bag(faction: str, counts: dict[str, int] | None = None) -> list[str]:
+    """The card ids of a faction's bag, `counts` copies of each starter card of that type.
+
+    Ordered by card id rather than by type, because the order is what the seed shuffles: two
+    bags holding the same cards in a different order are different games from the same seed.
+    """
+    counts = DEFAULT_BAG if counts is None else counts
     bag: list[str] = []
     for card in sorted(cards.card_index().of_source("starter"), key=lambda c: c["id"]):
-        if card["faction"] != faction or card["type"] not in ("creature", "fruit"):
+        if card["faction"] != faction or card["type"] not in counts:
             continue
-        bag += [card["id"]] * card["copies"]
+        bag += [card["id"]] * counts[card["type"]]
     return bag
 
 
@@ -80,12 +96,17 @@ def _empty_player(harvester_iid: str) -> dict[str, Any]:
 
 
 def new_game(seed: int, harvesters: tuple[str, str] = ("nobb_apprentice", "bronn"),
-             starting_player: int = 0) -> State:
+             starting_player: int = 0,
+             bags: tuple[list[str], list[str]] | None = None) -> State:
     """A game at the moment the starting player's first Preparation Phase is about to run.
 
     `starting_player` is the rock-paper-scissors winner's decision, which is an input to the game
     rather than something the engine rolls for -- the seed decides the cards, not who goes first,
     so Phase 4 can measure first-player advantage by holding one and varying the other.
+
+    `bags` is each player's Starter Bag as a list of card ids, defaulting to `starter_bag` of the
+    Harvester's faction (Q26). It is a list rather than a ratio because the bag is eventually a
+    player's choice of *cards*, and a ratio could not express the pool Q27 will open.
     """
     state: State = {
         "protocol_version": PROTOCOL_VERSION,
@@ -120,7 +141,8 @@ def new_game(seed: int, harvesters: tuple[str, str] = ("nobb_apprentice", "bronn
 
     for player in (0, 1):
         faction = cards.card(harvesters[player])["faction"]
-        for index, card_id in enumerate(starter_bag(faction), start=1):
+        bag = starter_bag(faction) if bags is None else bags[player]
+        for index, card_id in enumerate(bag, start=1):
             iid = f"p{player}_bag_{index:02d}"
             _new_instance(state, iid, card_id, player, "deck")
             st.pile(state, player, "deck").append(iid)

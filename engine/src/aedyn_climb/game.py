@@ -3,7 +3,7 @@
 Four functions and one exception, which is the whole API a client, a bot or an RL environment
 ever needs:
 
-    new_game(seed, harvesters, starting_player) -> state
+    new_game(seed, harvesters, starting_player, bags) -> state
     legal_actions(state)                        -> list of action envelopes
     apply(state, action)                        -> state
     view(state, player)                         -> state, redacted
@@ -31,9 +31,13 @@ ChainLoop = chain.ChainLoop
 
 
 def new_game(seed: int, harvesters: tuple[str, str] = ("nobb_apprentice", "bronn"),
-             starting_player: int = 0) -> State:
-    """A fresh game, already advanced to the first decision the starting player has to make."""
-    state = setup.new_game(seed, harvesters, starting_player)
+             starting_player: int = 0,
+             bags: tuple[list[str], list[str]] | None = None) -> State:
+    """A fresh game, already advanced to the first decision the starting player has to make.
+
+    `bags` overrides the Starter Bags (Q26); `None` gives both players the 7/3 default.
+    """
+    state = setup.new_game(seed, harvesters, starting_player, bags)
     from . import turn
 
     turn.begin_turn(state, starting_player)
@@ -54,10 +58,14 @@ def view(state: State, player: int) -> State:
 
 def replay(seed: int, actions: Iterable[Action],
            harvesters: tuple[str, str] = ("nobb_apprentice", "bronn"),
-           starting_player: int = 0) -> State:
+           starting_player: int = 0,
+           bags: tuple[list[str], list[str]] | None = None) -> State:
     """Rebuild a game from its seed and its action log. The same inputs give the same state,
-    every time and on every machine -- which is what `rng.draws` in the state is counting."""
-    state = new_game(seed, harvesters, starting_player)
+    every time and on every machine -- which is what `rng.draws` in the state is counting.
+
+    `bags` is part of the reproduction rather than an extra: a game played with a chosen Starter
+    Bag (Q26) does not replay from the seed alone."""
+    state = new_game(seed, harvesters, starting_player, bags)
     for action in actions:
         state = apply(state, action)
     return state
