@@ -538,6 +538,7 @@ method, because a measurement taken with the wrong thing held constant is worse 
 
 - [x] ASCII board renderer + action log dump
 - [x] Random-legal-action bot
+- [x] Greedy heuristic bot (attack if profitable, buy highest cost affordable)
 - [ ] 10,000 self-play games; every crash and infinite loop is a rules hole
 
 ### The board was transposed, and the renderer is what showed it
@@ -567,30 +568,46 @@ one side of the board is the other turned around.
 The Harvesters now start **five rows apart rather than four**, on a narrower board. That changes
 opening tempo, how long a ranged card stays safe, and very likely first-player advantage — so
 every number measured before this point is void, including the shakeout run.
-- [ ] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24: the Aedyn reshuffles from
-      both Observation Decay piles), so the question is now how often that reshuffle fires —
-      and whether an agent can farm it. If a mill loop turns out to be worth doing, the
-      fallback is to allow the reshuffle once and then hard stop
-- [ ] Check **first-player advantage**: does the starting player win 55%+? The 3/2 opening
-      split is gone (now 3/3), so opening reveal count is one of the few knobs left if so
-- [ ] Measure variance from 6 face-up cards / private per-player rows — don't assume the
-      refresh valve absorbs it
-- [ ] Check the refresh valve (1 Root) and cross-buy (+1 Root) actually compete for the same
-      marginal Root rather than one dominating
-- [ ] Greedy heuristic bot (attack if profitable, buy highest cost affordable); check it doesn't
-      reliably afford 6-cost Aedyn cards by turn four — if it does, the Root economy isn't
-      constraining bag construction hard enough
-- [ ] First balance pass: win rate by Harvester, game length distribution, first-player advantage
-- [ ] Watch **Ricon** specifically (Q34): his Root-Induced form summons twice a turn with no
-      drawback, where every other Harvester manages one. Measure his win rate and his board
-      size after transforming — the card is kept as printed on the understanding that this
-      gets playtested rather than argued about
+- [ ] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24), so the question is how
+      often the reshuffle fires. **Whether an agent can *farm* it moves to Phase 6** — farming
+      is a strategy, and neither of these bots has one
+- [ ] Check the Root economy bites: the greedy bot must not reliably afford 6-cost Aedyn cards
+      by turn four. This is the one economic question a one-ply bot **can** answer, because it
+      is about what is *affordable* rather than about what is worth buying
+- [ ] Baseline numbers, recorded as a baseline and not as a balance conclusion: game length,
+      Harvester win rate, first-player advantage, buys per game and where they came from
 - [ ] **Then, and only then, the input loop** — a thin addition on top of the renderer, and the
       human plays **against the greedy bot**, not hotseat. It exists to answer "do these rules
       feel right" while the answer is still cheap to act on, so it is worth nothing until the
       greedy bot is good enough to be worth losing to.
 
-**Exit criteria:** 10k games with zero crashes and no unresolvable states.
+### What Phase 4 is not allowed to conclude
+
+Settled after the first run, and it is the most useful thing the phase produced. **A bot can only
+answer questions about the kind of player it is.**
+
+The random bot presses every button, which is exactly right for finding rules holes and worth
+nothing for anything else — it spent the refresh valve on four turns in five because the action
+was legal, not because it was worth 1 Root. The greedy bot wants Root and walks at the enemy, so
+it can say whether something is *affordable*; it buys the dearest card it can reach **by
+definition**, so it can never say whether something is *worth buying*.
+
+Three checks therefore moved to Phase 7 (**Q26**, **Q27**, **Q33** with them), and one to Phase 6:
+
+- **Variance from the six face-up cards** — measuring it needs a player whose plans the row can
+  disrupt. Random play has no plans and greedy play has one plan.
+- **The refresh valve against the cross-buy** — two costs only compete for a player deciding
+  between them. The greedy bot's answer would be a reading of its own scoring table.
+- **Q26's bag ratios and Q33's faction discount** — both are questions about what a player
+  *chooses* to buy. A greedy bot handed a discount just buys the discounted card, because the
+  discount made it the dearest one it could reach. That measures the heuristic, not the rule.
+- **Q34 (Ricon) and mill-farming** — both are about exploiting an option, which is Phase 6's
+  business: an agent that finds a degenerate loop is a bug report, and one that does not find it
+  is not evidence that it is absent.
+
+**Exit criteria:** 10k games with zero crashes and no unresolvable states, **on the engine as it
+stands** — a run that predates a rules fix does not carry over, which is why the Scout fix cost a
+re-run.
 
 ---
 
@@ -635,6 +652,24 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 - [ ] The cards are allowed to change massively to enhance the experience. I want to make it
       a high skilled game, where positioning is very relevant and you get to do combos like in
       Yu-Gi-Oh.
+
+### Handed up from Phase 4, because they need a player rather than a bot
+
+Phase 4 could not answer these and said so rather than answering them badly. Each needs an agent
+that *chooses* -- which is what Phase 6 produces and this phase spends. The Phase 4 numbers are
+kept as the **baseline** to measure the change against, which is the only thing they are good for.
+
+- [ ] **Q26 — the bag ratios.** 7/3 against 9/1 and 5/5, over full games. A greedy bot cannot
+      answer it: it has no view about what belongs in a bag.
+- [ ] **Q27 — widening the starter pool.** After the Aedyn is tuned, one variable at a time.
+- [ ] **Q33 — the faction discount**, in the owner's four variants, variant 1 first. Measure
+      Harvester win rate before and after switching it on, or the effect cannot be attributed.
+- [ ] **Q34 — Ricon.** Win rate and board size after transforming, against an agent that will
+      actually use a second summon per turn.
+- [ ] **Variance from the six face-up cards**, and **the refresh valve against the cross-buy** —
+      both need a player with plans for the row to disrupt and a budget to spend.
+- [ ] **Mill farming.** Phase 6 finds the loop if there is one; a degenerate strategy there is a
+      bug report, not a balance result.
 
 ---
 

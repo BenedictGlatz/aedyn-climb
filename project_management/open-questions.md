@@ -18,8 +18,8 @@ numbers ascend within a group but not across the file.
 | A. Effect model | *(none — all answered in 1b)* | Nothing. 1c models the answers. |
 | B. Import | *(none — all answered)* | Nothing. Every 1d stub is modelled. |
 | C. Engine rules | *(none — all answered)* | Nothing. Q56 – Q58 closed as the engine met them. |
-| D. Balance | Q26 – Q27, Q33 | Phase 4, and most want data rather than a decision. |
-| E. Housekeeping | Q54 | Nothing yet. Q54 is tooling, and wants a schema change before Phase 5. |
+| D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
+| E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 
 ---
 
@@ -51,7 +51,13 @@ was a protocol one — three answers the state schema had nowhere to write down.
 real thing, a keyword whose printed sentence did not say how far it reached: Jump. **Q58** came
 out of it — whether a token is a creature.
 
-## D. Balance — Phase 4, mostly wants data not a decision
+## D. Balance — Phase 7, because each one needs a player
+
+**Moved out of Phase 4 after the first runs.** A bot can only answer questions about the kind of
+player it is. The random bot has no preferences, and the greedy bot buys the dearest card it can
+reach *by definition* -- so handing it a discount and watching it buy the discounted card measures
+the heuristic and not the rule. All three of these are questions about what a player **chooses**,
+so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4 baseline.
 
 - [ ] **Q26 — Starter bag composition, now that 7/3 is not a rule**
 
@@ -150,38 +156,10 @@ exempted data files from the 300-line limit, and Q53 cut `CLAUDE.md` to architec
 split the rules into [`rules_overview.md`](../shared/docs/rules_overview.md) and
 [`rules_in_depth.md`](../shared/docs/rules_in_depth.md).
 
-- [ ] **Q54 — Where does the card renderer live: a Godot scene, or a build-time tool?**
+**Q54 is answered** and lives in [`closed-questions.md`](closed-questions.md): the card renderer
+is a **Godot scene built from the card JSON**, because the client must draw a card anyway and the
+real choice was one implementation or two. It carries two obligations into Phase 5 — the frame-row
+derivation must not be written a second time in GDScript without a test pinning it to the Python
+one, and the locale files need a generator into Godot's own translation format.
 
-      Today a balance change is two edits: the card JSON, and the card face by hand in Photoshop.
-      That is the standing cost of every `balance(cards)` commit, and it grows with the set — 71
-      cards, 145 copies, and every cost tweak in Phase 4 wants the physical deck reprinted. The
-      goal is that the owner supplies the background art and the frame is built in front of it.
-
-      **The data is ready.** Cost, faction, type, name, attack and summon patterns (the border
-      arrows), stats, keywords, art filename, the glyph beside each effect row (Q30, and the
-      three-row mapping in [`effect-model.md`](../shared/docs/effect-model.md)), and — since the
-      text split — one string per printed row. A card that still carries a card-level `text_key`
-      is not print-ready, which gives the renderer an exact filter. Nothing further is needed
-      from the schema.
-
-      **What is open is where the drawing code lives.** Three shapes, and they are not equal:
-
-      - **A Godot scene.** The client has to draw a card anyway, so one implementation serves the
-        screen and the printer. Worth stating explicitly, since it looks like a violation and is
-        not: drawing a card is *presentation*, not game logic, so hard rule 1 is untouched — the
-        scene reads a card record and lays it out, it decides nothing. Cost: it cannot run before
-        Phase 5, and exporting print-resolution PNGs from Godot is a viewport dance.
-      - **A build-time tool** (SVG or HTML filled from the JSON, rasterised). Available today and
-        scriptable into a print sheet, but the frame is the owner's own artwork and would be
-        rebuilt in a language it was not designed in — and then rebuilt again in Godot later.
-      - **Compositing the owner's exported PNG layers** with generated text and numbers. Keeps
-        the artwork exactly as drawn and is the cheapest of the three, but pins row heights to
-        whatever the exported frame assumes.
-
-      > **Owner's lean: a Godot scene**, so the client and the print sheet share one
-      > implementation rather than the frame being reimplemented twice. That defers the work to
-      > Phase 5, which is a real cost — the Photoshop editing continues until then — so the
-      > question is worth revisiting if a Phase 4 balance pass makes reprinting urgent.
-
-      Two details for whichever it is: the third row needs **two glyphs**, turn arrow and decay
-      (Q39), and `(Quick)` is still printed as a word where it probably wants a symbol.
+**Group E is now empty.**

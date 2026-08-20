@@ -1830,3 +1830,44 @@ Card changes made for balance reasons rather than to fix an error. Each also has
       **Narrowed by Q35 in Phase 2** to *all enemy creatures*, which is what "cards" had been
       standing in for: tokens and attached Fruits were never meant to be in the sweep. The
       balance argument above is unaffected — it was always about the enemy board.
+
+
+## Closed in Phase 4 — tooling
+
+- [x] **Q54 — Where does the card renderer live?** **A Godot scene, built from the card
+      JSON.**
+
+      The deciding argument is not reuse, it is that the client has to draw a card anyway. The
+      choice was never "a Godot scene or a build-time tool"; it was **one implementation or two**,
+      because a build-time renderer gets rebuilt in Godot at Phase 5 regardless. The frame is the
+      owner's own artwork, and rebuilding it twice in two languages is the expensive outcome.
+
+      This looks like a violation of hard rule 1 and is not: laying out a card record is
+      *presentation*. The scene reads a card and decides nothing.
+
+      **One part of it is derived, and that is the part to be careful with.** Which of the three
+      frame rows an effect prints in is not stored -- it is derived from the effect's trigger and
+      its price (Q30, with Q39's decay glyph in the third row beside exhaust), and
+      `engine/tools/export_cards.py` already derives it in Python. A second derivation in GDScript
+      is the same hazard `protocol.gd` exists to remove, and it takes the same answer: **generate
+      it, or pin the two against each other with a test.** Precomputing the row into the card JSON
+      was rejected -- it would store something derived, which is the rule the board already keeps
+      ("the board is derived, not stored").
+
+      **The locale needs a build step.** The scene resolves `name_key` and `text_key`, and Godot
+      has its own translation format -- already in `.gitignore` as `*.translation`. So
+      `shared/locales/*.json` gains a generator into Godot resources: one source, two consumers,
+      the same shape as `keywords.md` and `protocol.gd`.
+
+      **What it costs:** the renderer cannot exist before Phase 5, so a card face is still edited
+      by hand until then. That was accepted with the decision. If a Phase 7 balance pass makes
+      reprinting urgent first, the fallback is compositing the owner's exported PNG layers -- the
+      cheapest of the three options and the one that keeps the artwork exactly as drawn.
+
+      **What was already ready:** cost, faction, type, name, the border arrows, stats, keywords,
+      art filename, the glyph per effect row, and since the text split one string per printed row.
+      A card that still carries a card-level `text_key` is not print-ready, which gives the
+      renderer an exact filter for free.
+
+      Two details for whoever builds it: the third row needs **two glyphs**, turn arrow and decay,
+      and `(Quick)` is still printed as a word where it probably wants a symbol.
