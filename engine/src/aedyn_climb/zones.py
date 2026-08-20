@@ -128,15 +128,23 @@ def drain(state: State, iid: str) -> None:
         to_zone(state, iid, "drained")
 
 
-def decay(state: State, iid: str) -> None:
-    """Permanent removal, into whichever of the four piles the card's current zone routes to."""
+def decay(state: State, iid: str, *, refill: bool = True) -> None:
+    """Permanent removal, into whichever of the four piles the card's current zone routes to.
+
+    `refill=False` is for an effect that empties a slot in order to put something *into* it.
+    Scout is the only one: it decays a card out of your Observation and then places the card it
+    revealed in the hole. Refilling on the way past would fill that hole from the top of the
+    Aedyn -- which is the very card Scout just revealed -- and the effect would then find no room
+    for the card the player chose. Found in Phase 4 by the greedy bot, as an instance sitting in
+    an Observation and in the Aedyn at the same time.
+    """
     origin = st.zone_of(state, iid)
     destination = _DECAY_DESTINATION.get(origin, "decay")
     if origin == "field":
         leave_field(state, iid, destination)
     else:
         to_zone(state, iid, destination)
-        if destination == "observation_decay":
+        if refill and destination == "observation_decay":
             refill_observation(state, st.instance(state, iid)["owner"])
 
 

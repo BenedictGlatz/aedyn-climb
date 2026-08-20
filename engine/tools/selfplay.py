@@ -31,7 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
 from aedyn_climb import cards  # noqa: E402
-from aedyn_climb.bots import MatchFailure, MatchSetup, RandomBot, play_match  # noqa: E402
+from aedyn_climb.bots import POLICIES, MatchFailure, MatchSetup, play_match  # noqa: E402
 from aedyn_climb.bots.match import ACTION_CAP, TURN_CAP  # noqa: E402
 
 DEFAULT_OUT = REPO_ROOT / "engine" / "data" / "selfplay.jsonl"
@@ -64,14 +64,15 @@ def setups(games: int, base_seed: int, pairs: list[tuple[str, str]]) -> Iterator
                          starting_player=0)
 
 
-def _play(job: tuple[dict[str, Any], int, int]) -> dict[str, Any]:
+def _play(job: tuple[dict[str, Any], int, int, str]) -> dict[str, Any]:
     """One match, in a worker process. Returns a plain dict either way -- an exception would
     lose the reproduction, so a failure is packed up and returned like any other result."""
-    payload, turn_cap, action_cap = job
+    payload, turn_cap, action_cap, policy = job
     setup = MatchSetup(seed=payload["seed"], harvesters=tuple(payload["harvesters"]),
                        starting_player=payload["starting_player"])
     # Both bots are seeded off the match seed, so the match number alone reproduces the game.
-    bots = (RandomBot(setup.seed * 2), RandomBot(setup.seed * 2 + 1))
+    make = POLICIES[policy]
+    bots = (make(setup.seed * 2), make(setup.seed * 2 + 1))
     try:
         record = play_match(setup, bots, turn_cap=turn_cap, action_cap=action_cap)
     except MatchFailure as failure:
@@ -162,7 +163,7 @@ class Summary:
 
 def run(args: argparse.Namespace) -> int:
     pairs = ordered_pairs(base_harvesters())
-    jobs = [(setup.as_json(), args.turn_cap, args.action_cap)
+    jobs = [(setup.as_json(), args.turn_cap, args.action_cap, args.policy)
             for setup in setups(args.games, args.seed, pairs)]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     summary = Summary()
@@ -190,7 +191,7 @@ def run(args: argparse.Namespace) -> int:
     return 1 if summary.crashes else 0
 
 
-def _results(jobs: list[tuple[dict[str, Any], int, int]], workers: int) -> Iterator[dict[str, Any]]:
+def _results(jobs: list[tuple[dict[str, Any], int, int, str]], workers: int) -> Iterator[dict[str, Any]]:
     if workers == 1:
         yield from (_play(job) for job in jobs)
         return
@@ -220,6 +221,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--crash-dir", type=Path, default=DEFAULT_CRASH_DIR)
     parser.add_argument("--max-crash-reports", type=int, default=25,
                         help="one broken rule can crash thousands of games; write the first few")
+    parser.add_argument("--policy", choices=sorted(POLICIES), default="random",
+                        help="random finds rules holes; greedy is what makes an economic"
+                             " measurement mean anything")
     parser.add_argument("--progress-every", type=int, default=100)
     args = parser.parse_args(argv)
     if args.jobs <= 0:

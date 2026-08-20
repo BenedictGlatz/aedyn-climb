@@ -10,9 +10,13 @@ the Aedyn never draws from.
 
 from __future__ import annotations
 
+import pytest
+
 import boards
 import aedyn_climb as ac
 from aedyn_climb import cards, market, state as st, zones
+from aedyn_climb.effects import cardflow
+from conftest import assert_valid
 
 TAUNT = "chomper"
 
@@ -205,3 +209,89 @@ def test_a_token_regenerates_at_the_end_phase_like_any_creature() -> None:
     after = ac.apply(settled, boards.action(settled, type="END_TURN"))
     if st.on_field(after, token):
         assert boards.damage_on(after, token) == 0
+
+
+# --- one card, one place ----------------------------------------------------------------------
+
+def _placements(state) -> dict[str, list[str]]:
+    """Every zone each instance is listed in. A card is in exactly one place; anything else is
+    state corruption, and the interesting thing about it is that it is silent."""
+    where: dict[str, list[str]] = {}
+    for player in (0, 1):
+        for zone in ("hand", "deck", "drained", "decay", "observation", "observation_decay"):
+            for iid in st.pile(state, player, zone):
+                if iid is not None:
+                    where.setdefault(iid, []).append(f"p{player}.{zone}")
+    for iid in state["aedyn"]:
+        where.setdefault(iid, []).append("aedyn")
+    for iid, inst in st.field(state):
+        where.setdefault(iid, []).append("field")
+    return where
+
+
+def assert_one_place(state, note: str = "") -> None:
+    doubled = {iid: places for iid, places in _placements(state).items() if len(places) > 1}
+    assert not doubled, f"a card is in two zones at once {note}: {doubled}"
+
+
+def test_scout_puts_the_chosen_card_in_the_hole_it_made(state_validator) -> None:
+    """The Phase 4 bug, as a rule rather than as a repro.
+
+    Scout decays a card out of your Observation and puts the card it revealed in the gap. The
+    gap has to stay open in between: refilling it on the way past would draw the top of the
+    Aedyn -- which is the card Scout just revealed -- and leave the chosen card with nowhere to
+    go. It ended up listed in the Observation *and* in the Aedyn, which is invisible in the god
+    state and blows up the moment anything reads a view.
+    """
+    from aedyn_climb import zones
+
+    state = boards.scenario(observation=(("venomplum", "warperry", "aquagem"), ()),
+                            aedyn=["fire_berries", "zenzon", "buffo"])
+    row = st.pile(state, 0, "observation")
+    discarded, kept = row[0], state["aedyn"][0]
+
+    zones.decay(state, discarded, refill=False)
+    assert st.pile(state, 0, "observation")[0] is None, "the hole stays open"
+    assert kept == state["aedyn"][0], "and the refill did not eat the revealed card"
+
+    cardflow._place_in_observation(state, 0, kept)
+    assert st.pile(state, 0, "observation")[0] == kept
+    assert kept not in state["aedyn"]
+    assert_one_place(state, "after a Scout")
+    assert_valid(state_validator, state)
+
+
+def test_decay_out_of_an_observation_still_refills_by_default() -> None:
+    """The refresh valve and the DECAY atom rely on it, so the fix must not turn it off for
+    everyone -- only for the one effect that is about to fill the slot itself."""
+    from aedyn_climb import zones
+
+    state = boards.scenario(observation=(("venomplum", "warperry", "aquagem"), ()),
+                            aedyn=["fire_berries", "zenzon"])
+    zones.decay(state, st.pile(state, 0, "observation")[1])
+    assert all(slot is not None for slot in st.pile(state, 0, "observation"))
+    assert_one_place(state, "after an ordinary Observation decay")
+
+
+@pytest.mark.parametrize("policy_name,seed", [("random", 5), ("greedy", 5), ("greedy", 12)])
+def test_no_card_is_ever_in_two_zones_across_a_whole_game(policy_name: str, seed: int) -> None:
+    """The invariant the bug broke, checked every step of a whole game rather than at the end.
+
+    Ten thousand random games missed it because nothing dereferences an Observation card through
+    a *view* -- the god state still held the instance, so the corruption was silent. This is the
+    check that does not depend on somebody happening to look.
+    """
+    from aedyn_climb import game
+    from aedyn_climb.bots import POLICIES
+
+    bot = POLICIES[policy_name](seed)
+    state = game.new_game(seed, ("nobb_apprentice", "bronn"))
+    for step in range(600):
+        if state["winner"] is not None:
+            break
+        actions = game.legal_actions(state)
+        if not actions:
+            break
+        player = actions[0]["player"]
+        state = game.apply(state, bot(game.view(state, player), actions, player), check=False)
+        assert_one_place(state, f"{policy_name} seed {seed}, step {step}")

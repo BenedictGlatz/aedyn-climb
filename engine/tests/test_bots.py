@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from aedyn_climb import game
+from aedyn_climb import game, market
 from aedyn_climb.apply import IllegalAction
 from aedyn_climb.bots import (Deadlock, MatchFailure, MatchSetup, RandomBot, Stalled,
                               play_match)
@@ -209,3 +209,73 @@ def test_the_schedule_walks_the_pairs_and_never_repeats_a_seed() -> None:
     assert len({s.seed for s in planned}) == 300
     assert [s.harvesters for s in planned[:3]] == pairs[:3]
     assert planned[144].harvesters == pairs[0], "the schedule wraps rather than stopping"
+
+
+# --- the greedy bot ---------------------------------------------------------------------------
+
+def test_the_greedy_bot_takes_a_lethal_swing_over_anything_else() -> None:
+    """The one thing a bot must not miss. If killing the enemy Harvester does not outscore buying
+    a card, no economic measurement taken with this bot means anything."""
+    from aedyn_climb.bots import GreedyBot
+
+    state = game.new_game(3, HARVESTERS)
+    bot = GreedyBot(1)
+    lethal = {"type": "STRIKE", "attacker": "p0_harvester", "target": "p1_harvester"}
+    state["instances"]["p1_harvester"]["damage"] = 99
+    assert bot.score(state, lethal, 0) > bot.score(state, {"type": "BUY", "row": 0, "slot": 0}, 0)
+    assert bot.score(state, lethal, 0) > bot.score(state, {"type": "SUMMON", "iid": "x",
+                                                           "tile": {"x": 0, "y": 0}}, 0)
+
+
+def test_the_greedy_bot_prefers_the_dearest_card_and_its_own_row() -> None:
+    """*Buy the highest cost affordable* is the roadmap's heuristic; the cross-buy penalty is
+    what stops it reaching across the table for a card it could have had at home."""
+    from aedyn_climb.bots import GreedyBot
+
+    state = game.new_game(3, HARVESTERS)
+    bot = GreedyBot(1)
+    costs = [(slot, market.price(state, 0, 0, slot)) for slot in range(3)]
+    dearest = max(costs, key=lambda pair: pair[1])[0]
+    cheapest = min(costs, key=lambda pair: pair[1])[0]
+    assert bot.score(state, {"type": "BUY", "row": 0, "slot": dearest}, 0) >= \
+        bot.score(state, {"type": "BUY", "row": 0, "slot": cheapest}, 0)
+    own = bot.score(state, {"type": "BUY", "row": 0, "slot": 0}, 0)
+    across = bot.score(state, {"type": "BUY", "row": 1, "slot": 0}, 0)
+    assert own > across - 10, "the penalty is a nudge, not a prohibition"
+
+
+def test_the_greedy_bot_ends_a_step_only_when_nothing_else_scores() -> None:
+    from aedyn_climb.bots import GreedyBot
+
+    bot = GreedyBot(1)
+    state = game.new_game(3, HARVESTERS)
+    ending = bot.score(state, {"type": "END_TURN"}, 0)
+    assert ending < bot.score(state, {"type": "SUMMON", "iid": "x", "tile": {"x": 0, "y": 0}}, 0)
+    assert ending < bot.score(state, {"type": "BUY", "row": 0, "slot": 0}, 0)
+
+
+def test_the_greedy_bot_walks_toward_the_enemy_harvester() -> None:
+    from aedyn_climb.bots import GreedyBot
+
+    bot = GreedyBot(1)
+    state = game.new_game(3, HARVESTERS)
+    closer = {"type": "MOVE", "iid": "p0_harvester", "path": [{"x": 2, "y": 1}]}
+    assert bot.score(state, closer, 0) > bot.score(state, {"type": "END_TURN"}, 0)
+
+
+def test_the_greedy_bot_is_deterministic_and_finishes_games() -> None:
+    from aedyn_climb.bots import GreedyBot
+
+    first = play_match(SETUP, (GreedyBot(1), GreedyBot(2)), keep_log=True)
+    second = play_match(SETUP, (GreedyBot(1), GreedyBot(2)), keep_log=True)
+    assert first.log == second.log
+    assert first.outcome == "win"
+
+
+def test_greedy_games_are_much_shorter_than_random_ones(random_match) -> None:
+    """Not a balance claim -- a sanity check that the heuristic is doing *something*. Two players
+    walking at each other and swinging should not take as long as two players flailing."""
+    from aedyn_climb.bots import GreedyBot
+
+    greedy = play_match(SETUP, (GreedyBot(1), GreedyBot(2)))
+    assert greedy.turns < random_match.turns

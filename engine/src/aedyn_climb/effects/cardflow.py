@@ -79,7 +79,9 @@ def scout(state: State, atom: dict[str, Any], targets: list[str], answers: Answe
     row = st.pile(state, context.resolver, "observation")
     discarded = _first_target(answers, 1, [slot for slot in row if slot])
     if discarded is not None:
-        zones.decay(state, discarded)
+        # The hole this leaves is the one the chosen card goes into, so it must stay open until
+        # then -- see the note on `zones.decay`.
+        zones.decay(state, discarded, refill=False)
     if kept is not None:
         _place_in_observation(state, context.resolver, kept)
     zones.refill_observation(state, context.resolver)
@@ -94,6 +96,8 @@ def _place_in_observation(state: State, player: int, iid: str) -> None:
     inst["zone"] = "observation"
     inst["owner"] = player
     inst["controller"] = player
+    if iid in row:
+        return  # already in the row: nothing to place, and inserting would duplicate it
     for slot, occupant in enumerate(row):
         if occupant is None:
             row[slot] = iid
