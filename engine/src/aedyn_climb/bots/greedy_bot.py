@@ -1,0 +1,130 @@
+"""The greedy heuristic bot: attack if profitable, buy the biggest thing you can afford.
+
+It exists to answer a **different question** from the random bot, and that difference is the whole
+reason both are kept. Random play presses every button and finds rules holes; it cannot answer
+anything about the economy, because it does not want anything. The Root economy is only a
+constraint on a player who is trying to spend Root, and first-player advantage is only real if
+somebody is trying to win.
+
+So this bot is deliberately shallow -- one ply, no lookahead, no plan. It is not meant to play
+well. It is meant to be a player *at all*, which is the least that makes an economic measurement
+mean anything, and it is the baseline the Phase 6 policy has to beat to have learned anything.
+
+Everything it reads comes from the **view**, so it never sees a hidden hand.
+"""
+
+from __future__ import annotations
+
+import random
+from typing import Any
+
+from .. import board, effective, state as st
+
+State = dict[str, Any]
+Action = dict[str, Any]
+
+#: Scores. Written as one table rather than an if-ladder so the bot's priorities can be read off
+#: in one place -- and so a balance question ("what if it valued Root more?") is an edit here.
+KILL_HARVESTER = 1000.0
+KILL_CREATURE = 60.0
+DAMAGE_PER_POINT = 6.0
+TRADE_PENALTY = 4.0
+SUMMON = 30.0
+BUY_BASE = 22.0
+CROSS_BUY_PENALTY = 3.0
+EAT_FRUIT = 12.0
+ACTIVATE = 9.0
+ADVANCE_PER_TILE = 4.0
+REFRESH = 1.0
+END = 0.5
+CHOOSE = 1.0
+
+
+class GreedyBot:
+    """Scores every legal action and takes the best, breaking ties with its own seeded RNG."""
+
+    def __init__(self, seed: int) -> None:
+        self.seed = seed
+        self._rng = random.Random(seed)
+
+    def __call__(self, view: State, actions: list[Action], player: int) -> Action:
+        scored = [(self.score(view, envelope["action"], player), envelope) for envelope in actions]
+        best = max(score for score, _ in scored)
+        # A tie is common -- five identical Provisions in hand produce five identical actions --
+        # so the choice among equals is random rather than "whatever the engine listed first",
+        # which would make the bot's play an artefact of `legal_actions`' ordering.
+        tied = [envelope for score, envelope in scored if score == best]
+        return tied[self._rng.randrange(len(tied))]
+
+    def score(self, state: State, action: Action, player: int) -> float:
+        kind = action["type"]
+        if kind == "STRIKE":
+            return self._strike(state, action, player)
+        if kind == "SUMMON":
+            return SUMMON
+        if kind == "BUY":
+            return self._buy(state, action, player)
+        if kind == "MOVE":
+            return self._move(state, action, player)
+        if kind == "EAT_FRUIT":
+            return EAT_FRUIT
+        if kind == "ACTIVATE":
+            return ACTIVATE
+        if kind == "REFRESH":
+            return REFRESH
+        if kind == "CHOOSE":
+            return CHOOSE
+        # END_STEP, END_TURN and PASS: worth taking only when nothing else scores, which is what
+        # keeps the bot from ending its turn with a free attack still on the table.
+        return END
+
+    def _strike(self, state: State, action: Action, player: int) -> float:
+        attacker, target = action["attacker"], action["target"]
+        damage = effective.stats(state, attacker)["attack"]
+        remaining = effective.remaining_hp(state, target)
+        value = DAMAGE_PER_POINT * min(damage, remaining)
+        if damage >= remaining:
+            value += (KILL_HARVESTER if target == st.harvester(state, 1 - player)
+                      else KILL_CREATURE)
+        # Retaliation is simultaneous, so a swing that kills you back is worth less than one that
+        # does not -- but never worth nothing, because trading up is still a trade.
+        if effective.in_range_of(state, target, attacker):
+            back = effective.stats(state, target)["attack"]
+            if back >= effective.remaining_hp(state, attacker):
+                value -= TRADE_PENALTY * back
+        return value
+
+    def _buy(self, state: State, action: Action, player: int) -> float:
+        """Highest cost affordable, per the roadmap. Cost stands in for power, which is exactly
+        the assumption Phase 7 is going to test -- a card that is cheap and strong is a balance
+        bug, and this bot will not notice it."""
+        iid = st.pile(state, action["row"], "observation")[action["slot"]]
+        if iid is None:
+            return END
+        from .. import cards
+
+        cost = cards.card(st.card_id(state, iid))["cost"] or 0
+        across = CROSS_BUY_PENALTY if action["row"] != player else 0.0
+        return BUY_BASE + cost - across
+
+    def _move(self, state: State, action: Action, player: int) -> float:
+        """Walk at the enemy Harvester. Crude, and the crudeness is the point: a bot that
+        positions well would be measuring its own cleverness rather than the rules."""
+        inst = st.find(state, action["iid"])
+        if inst is None or inst.get("tile") is None:
+            return END
+        enemy = st.find(state, st.harvester(state, 1 - player))
+        if enemy is None or enemy.get("tile") is None:
+            return END
+        before = _distance(inst["tile"], enemy["tile"])
+        after = _distance(action["path"][-1], enemy["tile"])
+        return END + ADVANCE_PER_TILE * (before - after)
+
+    def __repr__(self) -> str:
+        return f"GreedyBot(seed={self.seed})"
+
+
+def _distance(a: board.Tile, b: board.Tile) -> int:
+    """Chebyshev, because a diagonal is one step on this board and costs the same as a straight
+    one -- so it is the number of moves between two tiles, not the number of tiles between them."""
+    return max(abs(a["x"] - b["x"]), abs(a["y"] - b["y"]))

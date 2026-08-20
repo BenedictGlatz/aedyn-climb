@@ -1,0 +1,4 @@
+# Run artefacts: self-play JSONL, crash reports, and (from Phase 7) the telemetry database.
+# Match logs are data produced by the engine, not inputs to it -- the card JSON in shared/ is
+# the only thing in this project that is both.
+data/

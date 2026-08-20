@@ -10,8 +10,8 @@ does exactly that.
 | `keywords.json` | The keyword registry, and the **vocabularies**: every closed word list the project uses, wherever it is spelled. Source of truth for the words. |
 | `card_schema.json` | One card. Phase 1c. `$defs/selector` is its centre — how a card names a target. |
 | `effect_shapes.json` | The canonical expansion of the keywords that are effects, each transcribed from a printed card. |
-| `state.json` | One game at one moment, and a player's view of it. Phase 2. |
-| `action.json` | One thing a player does. Phase 2. |
+| `state.json` | One game at one moment, and a player's view of it. Phase 2, revised to **2.1** by Phase 3 (Q56). |
+| `action.json` | One thing a player does. Phase 2. Unchanged by 2.1 apart from the version. |
 | `examples/` | Worked examples of the two Phase 2 schemas, validated by the tests. |
 
 Reasoning lives in the `$comment` fields rather than in a separate document: the schema is short
@@ -38,6 +38,20 @@ view fails validation — because it is the one bug in the file that cannot be c
 `keywords.json` and `state.json`, and never hand-edited. It carries the version, the board size
 and the vocabularies the client needs, as enums paired with their wire strings. A schema edited
 without regenerating it fails `test_protocol_action.py`.
+
+## What 2.1 changed (Q56)
+
+Phase 3 found three answers the state had nowhere to write down, and none of them was a rules
+question — the rules were already settled, the schema simply could not record them.
+
+- **`frame.kind`.** A chain link is one of four things, not always an effect. Moving, summoning
+  and striking all start a chain, and a Strike *is* a link — which matters, because all three
+  Quick Fruits in the set exist to answer one.
+- **Four more `modifier` slots** — `absorb`, `extra_attacks`, `prevent_summon`, `modify_effect`.
+  These are the atoms that carry a `duration` and are not `PERMANENT`. A `PERMANENT` effect is
+  never stored: Q36 made a static effect continuously true, so it is derived on every read.
+- **`moved_this_turn` and `attacks_used` on a field instance.** `steps_used` is per player and
+  cannot say whether *this creature* has already swung.
 
 ## Changing something here
 

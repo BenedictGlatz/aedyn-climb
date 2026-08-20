@@ -1,6 +1,6 @@
 # Aedyn Climb
 
-Digital prototype of **Aedyn Climb**, a tactical deckbuilding board game played on a 6×5 grid.
+Digital prototype of **Aedyn Climb**, a tactical deckbuilding board game played on a grid 5 columns wide and 6 rows deep.
 Two players each control a **Harvester** and summon **Creatures** to reduce the opponent's
 Harvester to 0 HP. Cards are bought from a shared market (**the Observation**) fed by a shared
 80-card deck (**the Aedyn**).
@@ -48,7 +48,7 @@ Two rules keep it that way:
 | Document | Holds |
 |---|---|
 | [`project_management/ROADMAP.md`](project_management/ROADMAP.md) | Build order and phase status. Work only — no design questions. |
-| [`project_management/open-questions.md`](project_management/open-questions.md) | Everything undecided, numbered Q1–Q55. |
+| [`project_management/open-questions.md`](project_management/open-questions.md) | Everything undecided, numbered Q1–Q58. |
 | [`project_management/closed-questions.md`](project_management/closed-questions.md) | Every answered question, with the reasoning. The only place a ruling is argued. |
 | `project_management/Stat Analysis.xlsx` | The original card spreadsheet. Imported once in 1d and no longer authoritative. |
 
@@ -164,7 +164,7 @@ leaking into the UI layer.
   with action masking, against a pool of frozen checkpoints to avoid strategy collapse.
 - **Action masking is mandatory.** The raw space (move×tile, attack, summon, buy, activate, pass)
   is thousands of actions, ~20 legal per step.
-- Observation: 6×5 feature planes (own/enemy, attack, damage, exhausted, movement, one per keyword)
+- Observation: 5×6 feature planes (own/enemy, attack, damage, exhausted, movement, one per keyword)
   plus vectors for hand, Observation row, Root, deck counts.
 - Reward: sparse ±1 on win. **Avoid HP-differential shaping** — it biases toward aggro and corrupts
   the balance conclusions the whole exercise exists to produce.
