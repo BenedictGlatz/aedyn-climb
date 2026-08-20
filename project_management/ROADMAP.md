@@ -673,13 +673,54 @@ running it.** A renderer built before the client, and a bot that sees only what 
 
 Only now. Building the view earlier leaks rules into the UI layer.
 
-- [x] WebSocket server wrapping the engine (plain `websockets`)
-- [ ] Godot: board grid, card rendering, border attack arrows
-- [ ] Targeting highlights driven by `legal_actions`, never computed client-side
-- [ ] Chain / priority window UI — the part players will find confusing
-- [ ] Hotseat first, then network
-- [ ] Web export, verify it actually runs in a browser
-- [ ] Ship to playtesters
+### The order to build it in
+
+Each step says who does it and what *done* looks like, so a step is either finished or it is
+obvious what is missing. **Owner** steps need this machine, this person's art, or this person's
+judgement; nothing else can do them.
+
+**Prerequisites — owner, and worth clearing before any client code**
+
+1. - [ ] **Godot 4.7 on PATH.** It is installed but not on PATH, so one protocol test skips and
+        nothing about the client can be verified from a terminal.
+        *Done when:* `godot --version` prints a 4.7 build, and `pytest` no longer reports a skip.
+2. - [ ] **`uv sync --group server`** for `websockets`.
+        *Done when:* `python -m engine.server.app --help` prints usage instead of an ImportError.
+3. - [ ] **Web export templates for 4.7**, downloaded early because it is a slow download and
+        step 12 is where it would otherwise block.
+        *Done when:* *Editor → Manage Export Templates* lists 4.7 as installed.
+
+**The client**
+
+4. - [ ] Server smoke test: a throwaway Python client that connects, JOINs and prints the STATE.
+        Proves the transport before any GDScript exists. *Done when:* it prints a board's worth
+        of JSON and a non-empty `legal`.
+5. - [ ] **Godot: a socket that speaks the protocol.** One autoload holding the connection,
+        `protocol.gd`'s constants, and a signal per message type. No rules, no board.
+        *Done when:* the editor logs a received STATE and its `legal` count.
+6. - [ ] **The board.** A 5×6 grid drawn from the state's instances, from the seat's own view.
+        Drawn from the player's end of the table, so each player reads their own cards upright.
+        *Done when:* the opening position matches what `render_state` prints for the same seat.
+7. - [ ] **The card scene** (Q54), built from the card JSON. Two generators ride with it: the
+        **frame-row derivation** must be generated or pinned against the Python one rather than
+        rewritten, and the **locale files** need a build step into Godot's translation format.
+        *Done when:* every card in the set renders, and a test fails if the two row derivations
+        disagree.
+8. - [ ] **Card art** — owner. `assets/art/placeholder/` is empty, and the frame is the owner's
+        own work. *Done when:* the scene composites real layers rather than coloured rectangles.
+9. - [ ] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
+        with the state for exactly this reason. *Done when:* selecting a card lights only tiles
+        the engine offered, and nothing lights when `legal` is empty.
+10. - [ ] **Chain / priority window UI** — the part players will find confusing, and the part the
+        protocol reserved shape for since Phase 2. *Done when:* a Quick Fruit can be played in
+        response to a Strike, and both windows in the Phase 2 fixtures are reachable by hand.
+11. - [ ] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
+        socket. *Done when:* a game reaches a winner without touching the terminal.
+12. - [ ] **Web export, verified in a browser.** Compatibility renderer only.
+        *Done when:* the exported build plays a full hotseat game in a browser.
+13. - [ ] **Network**: one seat per connection, two machines. The server already cannot tell the
+        difference. *Done when:* two browsers finish a game against each other.
+14. - [ ] **Ship to playtesters** — owner. Tag it `playtest-v0.1`.
 
 ### The server, and the line through the middle of it
 
