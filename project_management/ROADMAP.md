@@ -537,14 +537,17 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 ---
 
-## Phase 7 — Balance loop `[ ]`
+## Phase 7 — Balance and enhance loop `[ ]`
 
 - [ ] SQLite match telemetry (`engine/data/results.db`) — this is where a database earns its
       place; card definitions stay as JSON in git for diffable history
 - [ ] Metrics: win rate by Harvester, card pick rate, win rate when card is in deck, game
-      length, first-player advantage
+      length, first-player advantage. Based on that, create a tier column in the card export.
 - [ ] Card cost sweeps: vary one card's cost, measure win-rate delta
 - [ ] Feed results back into `shared/cards/` — each balance change is a commit with a reason
+- [ ] The cards are allowed to change massively to enhance the experience. I want to make it
+      a high skilled game, where positioning is very relevant and you get to do combos like in
+      Yu-Gi-Oh.
 
 ---
 

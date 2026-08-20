@@ -435,7 +435,7 @@
           ]
         },
         "priority": {
-          "$comment": "Whose answer the engine is waiting for. Together with `active_player` this is the whole window rule: the active player is asked first, so priority sitting with the OTHER player means the window is on its second half and their pass closes it. A link arriving opens a fresh window and priority returns to the active player -- which is why passing declines the current board rather than the rest of the chain.",
+          "$comment": "Who holds chain priority: the player who will be asked to respond once the link on top has finished locking in its answers. Together with `active_player` this is the whole window rule -- the active player is asked first, so priority sitting with the OTHER player means the window is on its second half and their pass closes it. A link arriving opens a fresh window and priority returns to the active player, which is why passing declines the current board rather than the rest of the chain. Null means no window is owed, and null with a non-empty `chain` therefore means the chain is resolving; a link the engine adds during a resolution -- a repetition, or an effect fired by TRIGGER_EFFECT -- leaves it null, because nobody added it and nothing responds to it (Q56).",
           "oneOf": [{ "$ref": "#/$defs/player_id" }, { "type": "null" }]
         }
       },
@@ -502,8 +502,42 @@
           "items": { "$ref": "#/$defs/instance_id" }
         },
         "chosen_targets": {
+          "$comment": "What the ACTION named. A Strike's defender, locked when the Strike was declared. An effect's own targets are answers to questions it asked, and live in `choices`.",
           "type": "array",
           "items": { "$ref": "#/$defs/instance_id" }
+        },
+        "choices": {
+          "$comment": "Q56. The answers this link has given, in the order it was asked -- each entry the payload of one CHOOSE action. Q23 locks a link's targets when it is added, and this is where they are kept: an effect asks a fixed number of questions, decided by its atoms and not by the answers, so the flat list divides between the atoms unambiguously. Kept as answers rather than as resolved targets because that is what replays: the same questions asked of the same board give the same list back.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "targets": { "type": "array", "items": { "$ref": "#/$defs/instance_id" } },
+              "tile": { "$ref": "#/$defs/tile" },
+              "number": { "type": "integer" },
+              "consumer": { "$ref": "#/$defs/instance_id" }
+            }
+          }
+        },
+        "event": {
+          "$comment": "Q56. What the trigger that created this frame was ABOUT, which `{select: event, role: ...}` reads. A triggered effect waits in `pending.triggers` until the chain empties, so the event has to survive in the state rather than in a local variable -- Coralwhipper's `Strike: Exhaust the attacked creature` names a defender that was decided one chain ago. The roles are the card grammar's own; `excess_damage` is the number Breakthrough's `value_of` carries, and `vacated_tile` is where Conqueror's forced advance lands.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "intruder": { "$ref": "#/$defs/instance_id" },
+            "defender": { "$ref": "#/$defs/instance_id" },
+            "victim": { "$ref": "#/$defs/instance_id" },
+            "attacker": { "$ref": "#/$defs/instance_id" },
+            "source": { "$ref": "#/$defs/instance_id" },
+            "excess_damage": { "type": "integer", "minimum": 0 },
+            "vacated_tile": { "$ref": "#/$defs/tile" }
+          }
+        },
+        "repeats_left": {
+          "$comment": "Q56, serving Q2. A doubled effect is two separate RESOLUTIONS and not arithmetic on the numbers inside it, and the second reads the board again -- so it cannot be a frame resolved twice with one set of answers. The link resolves, and if it still owes a repetition it creates the next frame there and then, which is asked its own questions against the board the first one left behind. Absent means one resolution, the ordinary case.",
+          "type": "integer",
+          "minimum": 0
         }
       },
       "allOf": [
