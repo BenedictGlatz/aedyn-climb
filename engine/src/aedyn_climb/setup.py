@@ -30,11 +30,15 @@ from . import board, cards, rng, state as st, zones
 
 State = dict[str, Any]
 
-PROTOCOL_VERSION = "2.1"
+PROTOCOL_VERSION = "2.2"
 
-#: Where a Harvester starts. Player 0 takes the centre of their first row and player 1 the same
-#: tile rotated 180 degrees, which is what "their own first row" means on a board 6 wide -- there
-#: is no exact centre, so the two are mirrors of each other rather than the same column.
+#: Where a Harvester starts: the exact centre of the owner's first row. Player 1's tile is this
+#: one rotated 180 degrees, which on a five-wide board lands in the SAME column -- the two
+#: Harvesters face each other down the middle, five rows apart.
+#:
+#: The rotation is kept rather than written as a second literal because the two players sit at
+#: opposite ends of the table. Everything about player 1's half of the board is player 0's half
+#: turned around, and saying that once is what keeps the two from drifting apart.
 _HARVESTER_TILE = board.tile(2, 0)
 
 

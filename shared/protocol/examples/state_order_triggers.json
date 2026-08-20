@@ -1,6 +1,6 @@
 {
   "$comment": "Two Lie in Wait creatures both saw the same enemy step into range, so both triggered at once and neither has gone on the chain yet. Which fires first can decide whether the second still has a target -- Blinding Lumoth's damage could kill what Craxolobster was going to debuff -- so the player orders their own, and answers with one CHOOSE carrying `order` (Q23). The chain is empty because triggers wait for it to empty before going on together.",
-  "protocol_version": "2.1",
+  "protocol_version": "2.2",
   "perspective": "god",
   "turn": 9,
   "active_player": 1,
@@ -633,8 +633,8 @@
       "controller": 1,
       "zone": "field",
       "tile": {
-        "x": 3,
-        "y": 4
+        "x": 2,
+        "y": 5
       },
       "facing": "S",
       "exhausted": false,

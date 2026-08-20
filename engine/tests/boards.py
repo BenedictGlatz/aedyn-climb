@@ -21,7 +21,7 @@ Placement = tuple[str, tuple[int, int]]
 def scenario(*, p0: Iterable[Placement] = (), p1: Iterable[Placement] = (),
              p0_hand: Iterable[str] = (), p1_hand: Iterable[str] = (),
              harvesters: tuple[str, str] = ("nobb_apprentice", "bronn"),
-             harvester_tiles: tuple[tuple[int, int], tuple[int, int]] = ((0, 0), (5, 4)),
+             harvester_tiles: tuple[tuple[int, int], tuple[int, int]] = ((0, 0), (4, 5)),
              active: int = 0, root: tuple[int, int] = (9, 9),
              observation: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
              aedyn: Iterable[str] = (),

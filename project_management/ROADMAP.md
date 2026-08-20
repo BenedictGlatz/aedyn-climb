@@ -372,7 +372,7 @@ of them would have been guessed from the rules alone:
   an instance with `card_id: null` — so the per-player view is no longer the reason Hide cannot
   exist. 1a deferred Hide because "Phase 2's per-player view covers hands and decks only"; it no
   longer does. The keyword stays `deferred` on its own merits, not on the protocol's.
-- **The board is derived, not stored.** An instance carries its tile; there is no second 6×5 grid
+- **The board is derived, not stored.** An instance carries its tile; there is no second 5×6 grid
   that could disagree with it.
 - **`MOVE` carries the path, not the destination.** Two routes to the same tile can cost different
   amounts and one of them can be illegal, since a card cannot move through an occupied tile and a
@@ -440,7 +440,8 @@ question and one **keyword** question, and both are recorded rather than settled
 - [x] `apply(state, action) -> state` — pure at the boundary, mutating a deep copy inside
 - [x] Seeded RNG; every game replayable from `(seed, action_log)`, with `rng.draws` counted so a
       mid-game snapshot resumes rather than only replaying from turn one
-- [x] Board geometry: 6×5, card-local → world orientation, `Whirl` as `(i+4) % 8`
+- [x] Board geometry: 5 wide × 6 deep, card-local → world orientation, `Whirl` as
+      `(i+4) % 8`. **Recorded wrong as 6×5 and corrected in Phase 4** — see below.
 - [x] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
       → End. Which Step is *under way* is read off the board rather than stored — a card that has
       moved says the Movement Step is open — so `END_STEP` still means what it means.
@@ -535,9 +536,37 @@ method, because a measurement taken with the wrong thing held constant is worse 
 
 ### Work
 
-- [ ] ASCII board renderer + action log dump
-- [ ] Random-legal-action bot
+- [x] ASCII board renderer + action log dump
+- [x] Random-legal-action bot
 - [ ] 10,000 self-play games; every crash and infinite loop is a rules hole
+
+### The board was transposed, and the renderer is what showed it
+
+Found by the owner, on the first rendered board anyone had ever looked at — which is the whole
+argument for building the renderer before the client, arriving three commits early.
+
+`rules.md`, the *Rules V.5* PDF and `CLAUDE.md` all said "6×5" and none of them said which number
+was which. The engine read it as 6 wide by 5 deep. It is **5 wide by 6 deep**, and the rules
+already said so in a word nobody weighed: Harvesters are placed *in the centre of their first
+row*, and a row of six has no centre. The tell was in the engine's own source — `setup.py` had a
+comment explaining that "there is no exact centre, so the two are mirrors of each other rather
+than the same column", which is an invented rule papering over a contradiction rather than a
+ruling anybody made.
+
+What it cost: protocol **2.2** (the tile bounds swap), regenerated `protocol.gd`, six moved
+Harvesters in the protocol fixtures, and both golden replays. The `reshuffle` golden also needed
+a **new seed** — on the corrected board the old game ended before the Aedyn ever cycled, and a
+fixture that no longer covers what it exists for is worse than none.
+
+What it did *not* cost: any card. Attack and summon patterns are stored card-local (`N` means
+forward), so no pattern was wrong — only which tiles a pattern falls off. Placement code was
+already right too: `tile(2, 0)` became the true centre on its own, and the 180° rotation lands
+player 1 on `(2, 5)` without a special case, because the two players sit at opposite ends and
+one side of the board is the other turned around.
+
+The Harvesters now start **five rows apart rather than four**, on a narrower board. That changes
+opening tempo, how long a ranged card stays safe, and very likely first-player advantage — so
+every number measured before this point is void, including the shakeout run.
 - [ ] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24: the Aedyn reshuffles from
       both Observation Decay piles), so the question is now how often that reshuffle fires —
       and whether an agent can farm it. If a mill loop turns out to be worth doing, the
@@ -585,7 +614,7 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 - [ ] PettingZoo AEC env wrapping the engine
 - [ ] **Action masking** — mandatory. Thousands of actions, ~20 legal per step.
-- [ ] Observation: 6×5 feature planes (own/enemy, attack, damage, exhausted, movement, one per
+- [ ] Observation: 5×6 feature planes (own/enemy, attack, damage, exhausted, movement, one per
       keyword) + vectors for hand, Observation row, Root, deck counts
 - [ ] Reward: sparse ±1 on win. **No HP-differential shaping** — it biases toward aggro and
       corrupts the balance conclusions this whole exercise exists to produce.

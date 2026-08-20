@@ -1,6 +1,6 @@
 {
   "$comment": "The reserved chain shape with one worked example, so `pending` is more than a promise. Player 0 has summoned an Apex Ibex and exhausted it; its third effect draws X and decays X, where X is the player's own choice rather than a reading off the board (Q49). So the engine is stopped on a CHOOSE_NUMBER decision, the frame carries no binding for X yet, and the answer arrives as one CHOOSE action -- which then binds ONCE for both atoms (Q29). Q23 decides what a RESPOND window looks like; this fixture only pins where the question lives.",
-  "protocol_version": "2.1",
+  "protocol_version": "2.2",
   "perspective": "god",
   "turn": 5,
   "active_player": 0,
@@ -633,8 +633,8 @@
       "controller": 1,
       "zone": "field",
       "tile": {
-        "x": 3,
-        "y": 4
+        "x": 2,
+        "y": 5
       },
       "facing": "S",
       "exhausted": false,

@@ -1,7 +1,13 @@
 """Board geometry. Pure arithmetic -- nothing here reads a game state.
 
-The field is 6 wide and 5 deep. `x` runs across, `y` runs from player 0's first row to
-player 1's, so player 0 advances by increasing `y` and player 1 by decreasing it.
+The field is **5 wide and 6 deep** -- five columns, six rows. `x` runs across, `y` runs from
+player 0's first row to player 1's, so player 0 advances by increasing `y` and player 1 by
+decreasing it.
+
+Five columns is not a detail: the rules place each Harvester "in the centre of their first row",
+and a row of five has an exact centre where a row of six has none. The engine read the printed
+"6x5" the other way round until Phase 4, and the tell was that the placement code had to invent a
+mirror rule to explain why the two Harvesters sat in different columns. They do not.
 
 **Patterns are card-local.** `N` means *forward, toward the opponent*, so one card serves both
 sides of the table and there are no mirrored duplicates in the set (effect-model.md). A card's
@@ -18,8 +24,8 @@ from __future__ import annotations
 
 from typing import Iterator
 
-BOARD_WIDTH = 6
-BOARD_HEIGHT = 5
+BOARD_WIDTH = 5
+BOARD_HEIGHT = 6
 
 #: The ring, in order. Rotating by half its length is Whirl.
 DIRECTIONS: tuple[str, ...] = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")

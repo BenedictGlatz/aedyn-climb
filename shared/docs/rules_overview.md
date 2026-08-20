@@ -13,7 +13,7 @@ should not need it to play. The keyword glossary is [`keywords.md`](keywords.md)
 
 - A **Starter Bag** of 10 cards and a **Harvester**, per player
 - **The Aedyn**: one shared deck of 80 cards
-- A **6×5 playing field**
+- A **playing field of 5 columns by 6 rows**
 
 ## Zones
 
@@ -22,7 +22,7 @@ sits on that player's own side of the table, so nobody ever reaches across.
 
 | Zone | What is in it |
 |---|---|
-| **Playing Field** | The 6×5 grid. Where the battle happens. |
+| **Playing Field** | The grid, **5 wide and 6 deep**. Where the battle happens. |
 | **Deck** | Your Starter Bag, face down, at the start. |
 | **Drained Zone** | Your drained cards, face up. They come back on your next reshuffle. |
 | **Decay Zone** | Your decayed cards, face up. They are out of the game for good. |
@@ -56,8 +56,19 @@ difference between Drain (comes back) and Decay (does not).
 1. Shuffle all decks.
 2. Rock Paper Scissors; the winner decides who starts.
 3. Both players place their Harvester face down in the centre of their first row, then reveal
-   at the same time.
+   at the same time. **The field is 5 columns wide, so a row has an exact centre** — the two
+   Harvesters end up in the same column, facing each other five rows apart.
 4. **Each player reveals 3 cards** from the Aedyn into their own Observation.
+
+### Which way is forward
+
+The two players sit at **opposite ends** of the field, and each plays their cards the right way up
+*for themselves* — so a card is always read from its owner's seat, and one player's board is the
+other player's board turned around.
+
+This is what the border arrows mean. An arrow pointing "up" on a card points **away from its
+owner, toward the opponent**, whichever side of the table that owner is sitting on. Nothing on a
+card is printed twice for the two sides; you turn the card, not the rules.
 5. Take turns.
 
 ## Winning

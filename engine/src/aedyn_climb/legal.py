@@ -20,7 +20,7 @@ from .context import Context
 State = dict[str, Any]
 Action = dict[str, Any]
 
-PROTOCOL_VERSION = "2.1"
+PROTOCOL_VERSION = "2.2"
 
 
 def legal_actions(state: State) -> list[Action]:

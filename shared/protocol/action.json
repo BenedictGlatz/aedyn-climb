@@ -14,7 +14,7 @@
     },
     "protocol_version": {
       "$comment": "Kept in step with state.json by a test. Nothing in this file changed for 2.1 -- the eleven action types were already complete, and Q56 was a gap in how the STATE writes down what an action put on the chain, not in what a player may do. The version still moves, because one number naming two contracts is the failure the const exists to prevent.",
-      "const": "2.1"
+      "const": "2.2"
     },
     "player": {
       "$comment": "Who is acting. Stated on the envelope rather than inferred from `active_player`, because the chain gives the INACTIVE player decisions too -- a Quick effect, and every PASS.",
@@ -31,8 +31,8 @@
       "additionalProperties": false,
       "required": ["x", "y"],
       "properties": {
-        "x": { "type": "integer", "minimum": 0, "maximum": 5 },
-        "y": { "type": "integer", "minimum": 0, "maximum": 4 }
+        "x": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 5 }
       }
     },
 

@@ -16,7 +16,7 @@
     },
     "protocol_version": {
       "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without.",
-      "const": "2.1"
+      "const": "2.2"
     },
 
     "perspective": {
@@ -163,13 +163,13 @@
     },
 
     "tile": {
-      "$comment": "The field is 6 wide and 5 deep, per rules_overview.md. The bounds are written here rather than carried in the state: the board size is a rule, and a state that could declare its own would let a replay disagree with the game it came from. x runs across, y runs from player 0's first row to player 1's.",
+      "$comment": "The field is 5 wide and 6 deep -- five columns, six rows -- per rules_overview.md. The bounds are written here rather than carried in the state: the board size is a rule, and a state that could declare its own would let a replay disagree with the game it came from. x runs across, y runs from player 0's first row to player 1's.",
       "type": "object",
       "additionalProperties": false,
       "required": ["x", "y"],
       "properties": {
-        "x": { "type": "integer", "minimum": 0, "maximum": 5 },
-        "y": { "type": "integer", "minimum": 0, "maximum": 4 }
+        "x": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 5 }
       }
     },
 

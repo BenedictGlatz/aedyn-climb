@@ -20,15 +20,18 @@ import pytest
 
 import boards
 import aedyn_climb as ac
-from aedyn_climb import setup, state as st
+from aedyn_climb import board, setup, state as st
 from conftest import assert_valid
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 #: Each golden game: a name, a seed, the two Harvesters, who starts, and the bot seed that chose
 #: the actions. Together they are the whole input -- the action log itself is the recorded output.
+#: `reshuffle`'s seed was re-picked when the board turned out to be 5x6 rather than 6x5:
+#: on the corrected geometry the old one ended before the Aedyn ever cycled, and a fixture
+#: that no longer covers the thing it exists for is worse than no fixture.
 GOLDEN_GAMES = [
     ("opening", 20260820, ("nobb_apprentice", "bronn"), 0, 11, 60),
-    ("reshuffle", 314159, ("ember", "tharo"), 1, 7, 900),
+    ("reshuffle", 161803, ("ember", "tharo"), 1, 7, 900),
 ]
 
 
@@ -110,7 +113,16 @@ def test_a_new_game_matches_the_setup_rules(state_validator) -> None:
     for player in (0, 1):
         harvester = st.instance(state, st.harvester(state, player))
         assert harvester["zone"] == "field"
-        assert harvester["tile"]["y"] == (0 if player == 0 else 4), "their own first row"
+        assert harvester["tile"]["y"] == board.home_row(player), "their own first row"
+
+    # The rules say *the centre of their first row*, and a row of five has one. This is the
+    # assertion that was impossible to write while the board was read as six wide, which is how
+    # the transposition survived into Phase 4: the placement code invented a mirror rule to
+    # explain away the fact that the two Harvesters sat in different columns. They do not.
+    tiles = [st.instance(state, st.harvester(state, player))["tile"] for player in (0, 1)]
+    assert tiles[0]["x"] == tiles[1]["x"], "the two Harvesters face each other down one column"
+    assert tiles[0]["x"] == board.BOARD_WIDTH // 2, "and that column is the centre"
+    assert board.BOARD_WIDTH % 2 == 1, "a row with no centre has no centre to place them in"
 
 
 def test_a_starter_bag_is_three_creatures_and_seven_provisions() -> None:
@@ -191,7 +203,7 @@ def test_the_reshuffle_golden_game_actually_triggers_a_reshuffle() -> None:
     piles is the only mid-game seeded random event in the game, so a replay that never reaches
     one has not tested the thing the golden files exist for."""
     golden = json.loads((GOLDEN_DIR / "reshuffle.json").read_text(encoding="utf-8"))
-    assert golden["reshuffles"] >= 1, "this fixture is only worth its length if it reshuffles"
+    assert golden["reshuffles"] >= 2, "this fixture is only worth its length if it reshuffles"
 
 
 def test_a_random_game_never_leaves_the_schema(state_validator) -> None:

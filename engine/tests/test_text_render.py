@@ -41,9 +41,11 @@ def test_board_is_five_rows_of_two_lines_between_rules(fresh) -> None:
 
 
 def test_board_is_drawn_from_player_zero_seat(fresh) -> None:
-    """Row 4 above row 0, so your own home row is at the bottom of the page as it is at a table."""
+    """The far row at the top, your own home row at the bottom -- the board as it sits in front of
+    you. The two players sit at opposite ends, so one of them is always reading it upside down;
+    player 0's seat is the one the renderer picks."""
     labelled = [line[0] for line in board_lines(fresh) if line[:1].isdigit()]
-    assert labelled == ["4", "3", "2", "1", "0"]
+    assert labelled == [str(y) for y in reversed(range(board.BOARD_HEIGHT))]
 
 
 def test_both_harvesters_appear_on_the_board(fresh) -> None:
