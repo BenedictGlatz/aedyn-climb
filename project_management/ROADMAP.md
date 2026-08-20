@@ -4,7 +4,7 @@ Build order for the Aedyn Climb digital prototype. See `CLAUDE.md` for architect
 rules decisions.
 
 Design and rules questions are **not** tracked here. Open ones live in
-[`open-questions.md`](open-questions.md), numbered Q1–Q55 so they can be answered by reference;
+[`open-questions.md`](open-questions.md), numbered Q1–Q56 so they can be answered by reference;
 answered ones move to [`closed-questions.md`](closed-questions.md) with the reasoning. This file
 tracks only *work*.
 

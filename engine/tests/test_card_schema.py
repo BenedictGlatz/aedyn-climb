@@ -345,6 +345,7 @@ def test_every_declared_vocabulary_is_accounted_for(registry: dict[str, Any]) ->
     # still has to be accounted for by somebody.
     checked_by_test_protocol = {
         "state_zone", "phase", "turn_step", "facing", "action_type", "decision_kind",
+        "frame_kind",
     }
     unused |= checked_by_test_protocol
     checked = set(ENUM_LOCATIONS) | set(KEY_SET_LOCATIONS) | unused

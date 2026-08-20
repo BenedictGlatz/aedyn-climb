@@ -1,6 +1,6 @@
 {
   "$comment": "Two Lie in Wait creatures both saw the same enemy step into range, so both triggered at once and neither has gone on the chain yet. Which fires first can decide whether the second still has a target -- Blinding Lumoth's damage could kill what Craxolobster was going to debuff -- so the player orders their own, and answers with one CHOOSE carrying `order` (Q23). The chain is empty because triggers wait for it to empty before going on together.",
-  "protocol_version": "2.0",
+  "protocol_version": "2.1",
   "perspective": "god",
   "turn": 9,
   "active_player": 1,
@@ -623,6 +623,8 @@
       "facing": "N",
       "exhausted": false,
       "damage": 0,
+      "moved_this_turn": false,
+      "attacks_used": 0,
       "transformed": false
     },
     "p1_harvester": {
@@ -637,6 +639,8 @@
       "facing": "S",
       "exhausted": false,
       "damage": 0,
+      "moved_this_turn": false,
+      "attacks_used": 0,
       "transformed": false
     },
     "p0_lumoth": {
@@ -651,6 +655,8 @@
       "facing": "N",
       "exhausted": false,
       "damage": 0,
+      "moved_this_turn": false,
+      "attacks_used": 0,
       "summoned_this_turn": false,
       "moved_by_effect_this_turn": false,
       "effect_uses": {}
@@ -667,6 +673,8 @@
       "facing": "N",
       "exhausted": false,
       "damage": 0,
+      "moved_this_turn": false,
+      "attacks_used": 0,
       "summoned_this_turn": false,
       "moved_by_effect_this_turn": false,
       "effect_uses": {}
@@ -683,6 +691,8 @@
       "facing": "S",
       "exhausted": false,
       "damage": 0,
+      "moved_this_turn": false,
+      "attacks_used": 0,
       "summoned_this_turn": false,
       "moved_by_effect_this_turn": true,
       "effect_uses": {}
@@ -833,11 +843,13 @@
     "chain": [],
     "triggers": [
       {
+        "kind": "EFFECT",
         "source": "p0_lumoth",
         "effect_index": 0,
         "resolver": 0
       },
       {
+        "kind": "EFFECT",
         "source": "p0_craxolobster",
         "effect_index": 0,
         "resolver": 0

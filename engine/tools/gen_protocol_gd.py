@@ -36,6 +36,9 @@ VOCABULARIES: list[tuple[str, str, str]] = [
     ("facing", "Facing", "FACING_NAMES"),
     ("action_type", "ActionType", "ACTION_TYPE_NAMES"),
     ("decision_kind", "DecisionKind", "DECISION_KIND_NAMES"),
+    # Added with protocol 2.1 (Q56). The client draws the chain, and a link is now one of four
+    # things rather than always an effect -- so it needs the word to know what it is drawing.
+    ("frame_kind", "FrameKind", "FRAME_KIND_NAMES"),
 ]
 
 HEADER = '''## Protocol constants for Aedyn Climb.

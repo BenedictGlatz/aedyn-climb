@@ -46,6 +46,8 @@ the same missing primitive as each other (Q47), which one change then served.
 
 **Empty, and deliberately so.** Every rule the engine needs was answered before
 `legal_actions` was written rather than discovered while writing it — Q19 to Q23 and Q35 to Q38.
+It stayed empty: the one question Phase 3 did raise, **Q56**, was not a rules question but a
+protocol one — three answers the state schema had nowhere to write down — and it is closed.
 The rules are in [`rules_overview.md`](../shared/docs/rules_overview.md) and
 [`rules_in_depth.md`](../shared/docs/rules_in_depth.md); the reasoning for each, including what
 was taken from Yu-Gi-Oh's chain and what was refused, is in

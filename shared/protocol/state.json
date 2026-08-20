@@ -15,8 +15,8 @@
       "type": "string"
     },
     "protocol_version": {
-      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode.",
-      "const": "2.0"
+      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without.",
+      "const": "2.1"
     },
 
     "perspective": {
@@ -223,6 +223,15 @@
           "minimum": 0
         },
         "summoned_this_turn": { "type": "boolean" },
+        "moved_this_turn": {
+          "$comment": "Q56. Movement is calculated all at once rather than tile by tile (rules_overview.md), so a card's Movement Step is one MOVE and this says whether it has been taken. Without it nothing stopped a creature walking its full movement, then walking it again -- the `steps_used.movement` flag is per PLAYER and cannot answer a question about one card.",
+          "type": "boolean"
+        },
+        "attacks_used": {
+          "$comment": "Q56. Strikes taken this turn. A creature gets one, plus its `extra_attacks`; the existence of the EXTRA_ATTACKS keyword is what says the base is one rather than unlimited. Retaliation is not a strike and never counts here -- it is part of the exchange the attacker started, not an action the defender took.",
+          "type": "integer",
+          "minimum": 0
+        },
         "moved_by_effect_this_turn": {
           "$comment": "Q21: set by Jump, Swap and Teleport, NOT by Fly. Lie in Wait reads it. The test is who decided the card would be there, not how far it went or what it crossed -- flying is still the card's own Movement Step.",
           "type": "boolean"
@@ -250,14 +259,19 @@
         {
           "$comment": "On the field a card has a place, an orientation and a condition; off it, none of those mean anything. Without this rule a card in a Decay Zone could carry a tile, and something downstream would eventually believe it.",
           "if": { "properties": { "zone": { "const": "field" } }, "required": ["zone"] },
-          "then": { "required": ["tile", "facing", "exhausted", "damage"] },
+          "then": {
+            "required": ["tile", "facing", "exhausted", "damage", "moved_this_turn",
+                         "attacks_used"]
+          },
           "else": {
             "not": {
               "anyOf": [
                 { "required": ["tile"] },
                 { "required": ["facing"] },
                 { "required": ["exhausted"] },
-                { "required": ["damage"] }
+                { "required": ["damage"] },
+                { "required": ["moved_this_turn"] },
+                { "required": ["attacks_used"] }
               ]
             }
           }
@@ -299,6 +313,36 @@
           "additionalProperties": false,
           "required": ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
           "patternProperties": { "^(N|NE|E|SE|S|SW|W|NW)$": { "type": "integer", "minimum": 0 } }
+        },
+        "absorb": {
+          "$comment": "Q56. ABSORB was the only combat atom with a duration and nowhere to live. `amount` omitted means all of it -- Granite Magora's `your creatures don't take damage this turn` (Q41) -- and `times` omitted means every hit for the duration, where Bulwark Shieldfruit prints `times: 1`. `used` is why this is a record rather than a flag: a one-shot shield has to remember it has been spent, and a modifier list that could not say so would absorb forever.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["used"],
+          "properties": {
+            "amount": { "type": "integer", "minimum": 0 },
+            "times": { "type": "integer", "minimum": 0 },
+            "used": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "extra_attacks": {
+          "$comment": "Q56. How many strikes beyond the first this card may make. Doralu grants one to the creature that just triggered Conqueror, which is a grant with no duration printed on it, so it rides here and expires with the turn like every other END_OF_TURN modifier. Inferno Phoenix's is PERMANENT and continuous, so it is derived rather than stored -- see the note on static effects in rules_in_depth.md (Q36).",
+          "type": "integer",
+          "minimum": 0
+        },
+        "prevent_summon": {
+          "$comment": "Q56. Dan's `can't summon until end of turn after using this effect` (Q41). Targets a CARD and not a player, because the summon step belongs to the Harvester -- so it is a modifier on that Harvester like anything else it could be handed.",
+          "const": true
+        },
+        "modify_effect": {
+          "$comment": "Q56. Q2's repeat count, riding on the card whose effects are modified. `repeat: 2` is Eery and Thunderstorm Behemoth doubling; `repeat: 0` is Crimson Nightstalker's suppression. A state the effect ASSERTS and never a multiplier that composes, so two doublers still make two -- the engine takes the strictest assertion rather than the product.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["keyword", "repeat"],
+          "properties": {
+            "keyword": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+            "repeat": { "type": "integer", "minimum": 0 }
+          }
         }
       }
     },
@@ -420,13 +464,30 @@
     },
 
     "frame": {
-      "$comment": "One effect part-way through resolving. `bindings` is Q29's rule made concrete: a query binds ONCE per resolution and both atoms of `Draw (X), then X cards decay` see the same X -- so the bound values live on the frame rather than being re-read. That was a convenience while every X was a board reading and is load-bearing now one of them is a player's choice (Q49).",
+      "$comment": "One LINK part-way through resolving. `bindings` is Q29's rule made concrete: a query binds ONCE per resolution and both atoms of `Draw (X), then X cards decay` see the same X -- so the bound values live on the frame rather than being re-read. That was a convenience while every X was a board reading and is load-bearing now one of them is a player's choice (Q49). `kind` is Q56: rules_overview.md lists moving, summoning and striking as chain starters alongside effects, and rules_in_depth.md says in as many words that a Strike IS one link -- so a frame that could only name an effect could not hold the very link the set's three Quick Fruits exist to answer. One stack with a discriminated frame rather than a second holding pen beside it, so `resolve from the back` stays one rule.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["source", "effect_index"],
+      "required": ["kind", "source"],
       "properties": {
-        "source": { "$ref": "#/$defs/instance_id" },
+        "kind": {
+          "$comment": "Which of the four things that open a chain this link is. `EFFECT` covers an activation, an eaten Fruit and a fired trigger alike -- all three are a card's effect record going on the chain, and nothing downstream needs to tell them apart. The other three are actions, and an action link is always the BOTTOM of its chain: only a Quick effect may join one, so a second action can never arrive on top.",
+          "enum": ["EFFECT", "MOVE", "SUMMON", "STRIKE"]
+        },
+        "source": {
+          "$comment": "The card the link belongs to: the card that owns the effect, or the one that moves, is summoned, or strikes.",
+          "$ref": "#/$defs/instance_id"
+        },
         "effect_index": { "type": "integer", "minimum": 0 },
+        "path": {
+          "$comment": "A MOVE link's route, exactly as the action carried it -- the destination alone would leave the engine picking a route for the player, and two routes to one tile can cost different amounts (action.json says why).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/tile" }
+        },
+        "tile": {
+          "$comment": "A SUMMON link's destination. A STRIKE needs no field of its own: its defender is the locked target, so it rides in `chosen_targets` with every other locked target and goes stale the same way (Q23 ruling 6).",
+          "$ref": "#/$defs/tile"
+        },
         "resolver": {
           "$comment": "Q3: the card that OWNS the effect anchors the geometry, and the player RESOLVING it makes the choices. Coral Koi-Dragon fires another card's Lie in Wait, so the two can differ and the frame has to say which is which -- `source` is the first, this is the second.",
           "$ref": "#/$defs/player_id"
@@ -444,7 +505,26 @@
           "type": "array",
           "items": { "$ref": "#/$defs/instance_id" }
         }
-      }
+      },
+      "allOf": [
+        {
+          "$comment": "An effect link names which effect; the three action links have no effect record to point at, and one claiming an index would be indexing into a card's effects for a reason nobody could read.",
+          "if": { "properties": { "kind": { "const": "EFFECT" } }, "required": ["kind"] },
+          "then": { "required": ["effect_index"] },
+          "else": { "not": { "required": ["effect_index"] } }
+        },
+        {
+          "$comment": "The route belongs to the link that travels one, and the destination to the link that places a card. Same rule the card schema applies to `role` and `count`: a field that only means something on one member of a union may only appear on that member.",
+          "if": { "properties": { "kind": { "const": "MOVE" } }, "required": ["kind"] },
+          "then": { "required": ["path"] },
+          "else": { "not": { "required": ["path"] } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "SUMMON" } }, "required": ["kind"] },
+          "then": { "required": ["tile"] },
+          "else": { "not": { "required": ["tile"] } }
+        }
+      ]
     },
 
     "event": {

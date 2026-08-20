@@ -1612,6 +1612,72 @@ discovered while writing it. Group C of the open list is now empty.
 
 ---
 
+## Closed in Phase 3 — while writing the engine
+
+- [x] **Q56 — Protocol 2.1. Three things the state could not write down.**
+
+      Not a rules question. Every rule Phase 3 needed was already answered, exactly as the roadmap
+      claimed — what was missing was somewhere in `state.json` to *record* three of the answers.
+      Found by reading the schema against the card set before writing `legal_actions`, which is
+      where they were cheapest to find.
+
+      **1. A chain link could only be an effect.** `$defs/frame` was `{source, effect_index}`, and
+      `rules_overview.md` lists moving, summoning and striking as chain starters beside effects
+      while `rules_in_depth.md` says in as many words that *a Strike is one link*. So the one link
+      the set's three Quick Fruits exist to answer — all three respond to a Strike — was the one
+      link the schema could not hold. `state_strike_response.json` had papered over it with
+      `effect_index: 0`, which is the Supersonic Beetle's SWAP activation; the fixture's own
+      comment called it the Strike.
+
+      **A frame therefore carries a `kind`:** `EFFECT`, `MOVE`, `SUMMON` or `STRIKE`, with
+      `effect_index` on the first, `path` on the second and `tile` on the third — the same rule
+      the card schema applies to `role` and `count`, that a field meaning something on one member
+      of a union may appear only on that member. A Strike needs no field of its own: its defender
+      is a locked target, so it rides in `chosen_targets` and goes stale like any other (Q23
+      ruling 6), which is precisely how Vortex Bloom is meant to beat it.
+
+      **The alternative considered and rejected** was a second field, `pending.action`, holding
+      the action beneath an effects-only chain. It is sound — only a Quick effect may join a
+      chain, so an action link is always the bottom and there is never more than one — and it
+      would have been purely additive. It was rejected because it makes *resolve from the back*
+      into two rules, one for the chain and one for what sits under it, to save a discriminator
+      on a record that already has five optional fields.
+
+      **2. Four atoms with a duration had nowhere to live.** `$defs/modifier` had slots for
+      stats, a keyword, an effect and an extended range. It had none for `ABSORB` (Granite
+      Magora's damage shield, Bulwark Shieldfruit's one-shot), `EXTRA_ATTACKS` (Doralu handing a
+      second swing to the creature that just triggered Conqueror), `PREVENT_SUMMON` (Dan) or
+      `MODIFY_EFFECT` (Crimson Nightstalker's `repeat: 0`) — all four of which the cards print
+      with a duration, and all four of which an engine has to write down somewhere.
+
+      The reason the gap survived Phase 2 is worth recording, because it is the same reason it is
+      now small: **a `PERMANENT` effect is not stored at all.** Q36 made a static effect
+      continuously true, so Apex Ibex's Breakthrough grant, Thunderstorm Behemoth's doubling,
+      Rayguard Beetle's borrowed range and Inferno Phoenix's extra attacks are *derived* every
+      time the board is read, and never become modifiers. Only the activated and triggered ones
+      persist — which is four atoms, not fourteen.
+
+      `absorb` is the one that needed a record rather than a value: a one-shot shield has to
+      remember it has been spent, so it carries `used` beside the optional `amount` and `times`.
+      An omitted `amount` still means all of it, which is what Q41 already decided.
+
+      **3. Nothing said whether a card had moved or struck.** `steps_used` is per *player* — it
+      says the Movement Step has been taken, not which cards took it — so the state as written let
+      a creature walk its full movement and then walk it again, and strike as many times as its
+      controller cared to. That the `EXTRA_ATTACKS` keyword exists is what says the base is one
+      strike rather than unlimited. So an instance on the field now carries `moved_this_turn` and
+      `attacks_used`, alongside the other field-only properties and forbidden off the field like
+      the rest of them.
+
+      **The version moved to `2.1`**, and `action.json` moved with it despite nothing in it
+      changing: the eleven action types were already complete, because this was a gap in how the
+      state records what an action *did*, not in what a player may *do*. One number naming two
+      contracts is the failure the `const` exists to prevent, so both files carry the new one and
+      `protocol.gd` was regenerated — hard rule 5's Python test and GDScript type check, in one
+      commit.
+
+---
+
 ## Rebalances
 
 Card changes made for balance reasons rather than to fix an error. Each also has a

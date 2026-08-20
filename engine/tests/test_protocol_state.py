@@ -277,3 +277,103 @@ def test_a_quick_effect_is_the_only_thing_that_can_respond(
     assert quick_in_hand, (
         "a RESPOND window is only worth opening for a player holding something Quick"
     )
+
+
+# --- what protocol 2.1 added (Q56) ---------------------------------------------------------
+
+
+def test_a_chain_link_says_which_of_the_four_things_it_is(
+    schema: dict[str, Any], registry: dict[str, Any]
+) -> None:
+    """rules_overview.md lists moving, summoning and striking as chain starters beside effects,
+    so a frame that could only name an effect could not hold the very link the set's three Quick
+    Fruits exist to answer. The words come from the registry like every other vocabulary."""
+    assert schema["$defs"]["frame"]["properties"]["kind"]["enum"] == (
+        registry["vocabularies"]["frame_kind"]
+    )
+    assert "kind" in schema["$defs"]["frame"]["required"]
+
+
+def test_a_link_carries_only_the_fields_its_kind_means(
+    validator: Draft202012Validator, examples: dict[str, dict[str, Any]]
+) -> None:
+    """The rule the card schema applies to `role` and `count`, applied here: a field that only
+    means something on one member of a union may only appear on that member. Without it a STRIKE
+    could claim an `effect_index`, which is exactly the fixture 2.1 had to correct -- it pointed
+    at the Supersonic Beetle's SWAP activation and called itself a Strike."""
+    strike = examples["state_strike_response"]
+    assert strike["pending"]["chain"][0]["kind"] == "STRIKE"
+
+    with_an_effect = json.loads(json.dumps(strike))
+    with_an_effect["pending"]["chain"][0]["effect_index"] = 0
+    assert not validator.is_valid(with_an_effect), "a Strike has no effect record to point at"
+
+    effect_link = json.loads(json.dumps(examples["state_chain"]))
+    assert effect_link["pending"]["chain"][0]["kind"] == "EFFECT"
+    del effect_link["pending"]["chain"][0]["effect_index"]
+    assert not validator.is_valid(effect_link), "an effect link must say which effect"
+
+    strayed = json.loads(json.dumps(examples["state_chain"]))
+    strayed["pending"]["chain"][0]["path"] = [{"x": 0, "y": 0}]
+    assert not validator.is_valid(strayed), "only a MOVE travels a route"
+
+
+def test_a_move_link_carries_the_route_and_a_summon_the_destination(
+    validator: Draft202012Validator, examples: dict[str, dict[str, Any]]
+) -> None:
+    """A MOVE's route is on the link for the same reason it is on the action: two routes to one
+    tile can cost different amounts, and one of them can be illegal, so a destination alone would
+    leave the engine choosing on the player's behalf."""
+    base = json.loads(json.dumps(examples["state_strike_response"]))
+
+    base["pending"]["chain"] = [{"kind": "MOVE", "source": "p0_beetle",
+                                "path": [{"x": 2, "y": 1}]}]
+    assert validator.is_valid(base)
+
+    base["pending"]["chain"] = [{"kind": "MOVE", "source": "p0_beetle"}]
+    assert not validator.is_valid(base), "a MOVE with no route says nothing"
+
+    base["pending"]["chain"] = [{"kind": "SUMMON", "source": "p0_beetle",
+                                "tile": {"x": 1, "y": 1}}]
+    assert validator.is_valid(base)
+
+    base["pending"]["chain"] = [{"kind": "SUMMON", "source": "p0_beetle"}]
+    assert not validator.is_valid(base), "a SUMMON with no destination places nothing"
+
+
+def test_a_card_on_the_field_says_whether_it_has_moved_and_struck(
+    validator: Draft202012Validator, examples: dict[str, dict[str, Any]]
+) -> None:
+    """`steps_used` is per PLAYER, so it cannot answer a question about one card -- and without
+    an answer nothing stopped a creature walking its full movement twice, or striking twice on a
+    board where EXTRA_ATTACKS exists precisely because the base is one."""
+    for state in examples.values():
+        for iid, inst in state["instances"].items():
+            if inst["zone"] == "field":
+                assert "moved_this_turn" in inst and "attacks_used" in inst, iid
+            else:
+                assert "moved_this_turn" not in inst and "attacks_used" not in inst, iid
+
+    missing = json.loads(json.dumps(examples["state_opening"]))
+    del missing["instances"]["p0_harvester"]["attacks_used"]
+    assert not validator.is_valid(missing)
+
+    off_field = json.loads(json.dumps(examples["state_opening"]))
+    hand_id = examples["state_opening"]["players"][0]["hand"][0]
+    off_field["instances"][hand_id]["moved_this_turn"] = False
+    assert not validator.is_valid(off_field), "a card in hand has no turn to have moved in"
+
+
+def test_every_lasting_atom_has_somewhere_to_live(schema: dict[str, Any]) -> None:
+    """The gap 2.1 closed. Four atoms carry a `duration` and had no slot on a modifier, so an
+    engine resolving them had nowhere to write the result down: Granite Magora's damage shield,
+    Doralu's extra attack, Dan's summon lock and Crimson Nightstalker's suppression. Pinned as a
+    test because the next atom with a duration should fail here rather than in Phase 4."""
+    slots = set(schema["$defs"]["modifier"]["properties"])
+    assert {"absorb", "extra_attacks", "prevent_summon", "modify_effect"} <= slots
+
+    absorb = schema["$defs"]["modifier"]["properties"]["absorb"]
+    assert absorb["required"] == ["used"], (
+        "a one-shot shield has to remember it has been spent, so `used` is the only required half"
+    )
+    assert "amount" not in absorb["required"], "an omitted amount already means all of it (Q41)"

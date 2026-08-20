@@ -178,6 +178,12 @@
       "CHOOSE_NUMBER",
       "CHOOSE_CONSUMER"
     ],
+    "frame_kind": [
+      "EFFECT",
+      "MOVE",
+      "SUMMON",
+      "STRIKE"
+    ],
     "predicate": [
       "nearby",
       "in_range_of",

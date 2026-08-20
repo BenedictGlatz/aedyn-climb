@@ -16,7 +16,7 @@ extends RefCounted
 
 ## The contract version. The engine sends it on every state and expects it on every action; a
 ## mismatch must fail loudly rather than half-decode.
-const PROTOCOL_VERSION := "2.0"
+const PROTOCOL_VERSION := "2.1"
 
 ## The playing field, from rules_overview.md. Written here so the client never invents its own.
 const BOARD_WIDTH := 6
@@ -39,3 +39,6 @@ const ACTION_TYPE_NAMES: PackedStringArray = ["MOVE", "SUMMON", "STRIKE", "EAT_F
 
 enum DecisionKind { RESPOND, ORDER_TRIGGERS, CHOOSE_TARGETS, CHOOSE_TILE, CHOOSE_NUMBER, CHOOSE_CONSUMER }
 const DECISION_KIND_NAMES: PackedStringArray = ["RESPOND", "ORDER_TRIGGERS", "CHOOSE_TARGETS", "CHOOSE_TILE", "CHOOSE_NUMBER", "CHOOSE_CONSUMER"]
+
+enum FrameKind { EFFECT, MOVE, SUMMON, STRIKE }
+const FRAME_KIND_NAMES: PackedStringArray = ["EFFECT", "MOVE", "SUMMON", "STRIKE"]
