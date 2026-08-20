@@ -17,7 +17,7 @@ numbers ascend within a group but not across the file.
 |---|---|---|
 | A. Effect model | *(none — all answered in 1b)* | Nothing. 1c models the answers. |
 | B. Import | *(none — all answered)* | Nothing. Every 1d stub is modelled. |
-| C. Engine rules | Q57 | Nothing yet. Jump works; what is open is its price. |
+| C. Engine rules | *(none — all answered)* | Nothing. Q56 – Q58 closed as the engine met them. |
 | D. Balance | Q26 – Q27, Q33 | Phase 4, and most want data rather than a decision. |
 | E. Housekeeping | Q54 | Nothing yet. Q54 is tooling, and wants a schema change before Phase 5. |
 
@@ -44,50 +44,12 @@ the same missing primitive as each other (Q47), which one change then served.
 
 ## C. Engine rules — all answered
 
-**Almost empty, and it held.** Every rule the engine needs was answered before `legal_actions`
+**Empty, and it held.** Every rule the engine needs was answered before `legal_actions`
 was written rather than discovered while writing it — Q19 to Q23 and Q35 to Q38. Phase 3 raised
-exactly two questions in five thousand lines. **Q56** was not a rules question but a protocol
-one — three answers the state schema had nowhere to write down — and it is
-[closed](closed-questions.md). **Q57** is below, and it is the real thing: a keyword whose
-printed sentence does not say how far it reaches.
-
-- [ ] **Q57 — What exactly does Jump cost, and where may it land?**
-
-      `keywords.json` has flagged this since 1a: *"Interaction with occupied tiles is an open
-      ROADMAP question."* The printed definition is *"this card can move onto one of your own
-      unexhausted cards and then into that card's attack range, landing only on a free tile. It
-      may move over other cards."* Two readings, and they are not close:
-
-      - **A walk, then a hop.** Spend movement points reaching the friendly card, then step into
-        its range. This is the literal reading of the sentence and it **makes the keyword
-        unusable on the only Harvester that prints it**: Nobb has 1 movement point and would need
-        at least two.
-      - **One step to a covered tile**, at a cost of 1 movement point, ignoring everything in
-        between. Nobb can use it, and *may move over other cards* is doing the work the sentence
-        gives it.
-
-      **The engine implements the second**, because the first makes a printed card do nothing,
-      and it is recorded here rather than treated as settled. What is genuinely undecided is
-      whether the cost is one point or the card's whole Movement Step, and whether the friendly
-      card must be **adjacent** to make the walk-then-hop reading affordable instead.
-
-      A third possibility worth stating: Jump is *supposed* to be expensive, and Nobb is supposed
-      to be a Harvester who rarely jumps. Phase 4 can measure that — count how often a Jump is
-      legal and how often a bot takes it — which makes this one of the questions that wants data
-      rather than a decision.
-
-      > **Recommendation:** keep the current reading through Phase 4 and measure. If Jump turns
-      > out to be taken on most turns it is too cheap, and the walk-then-hop reading with an
-      > adjacency clause is the natural correction.
-The rules are in [`rules_overview.md`](../shared/docs/rules_overview.md) and
-[`rules_in_depth.md`](../shared/docs/rules_in_depth.md); the reasoning for each, including what
-was taken from Yu-Gi-Oh's chain and what was refused, is in
-[`closed-questions.md`](closed-questions.md).
-
-A new question here would mean the engine met a case the rules do not cover, which is exactly what
-Phase 4's 10,000 random games exist to find.
-
----
+three questions in five thousand lines and all three are [closed](closed-questions.md). **Q56**
+was a protocol one — three answers the state schema had nowhere to write down. **Q57** was the
+real thing, a keyword whose printed sentence did not say how far it reached: Jump. **Q58** came
+out of it — whether a token is a creature.
 
 ## D. Balance — Phase 4, mostly wants data not a decision
 

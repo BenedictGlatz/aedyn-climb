@@ -164,3 +164,44 @@ def test_buying_is_not_a_link_and_cannot_happen_while_a_chain_is_open() -> None:
                                           target=target))
     assert after["pending"]["chain"], "the chain is open"
     assert not boards.has_action(after, type="BUY")
+
+
+# --- a token is a creature (Q58) --------------------------------------------------------------
+
+
+def test_a_token_is_a_creature_for_everything_that_asks() -> None:
+    """Q58. `of: creature` and `where: {type: creature}` both pick a token up, which is what
+    stops Bronn's Shieldog walking through a board wipe over *enemy creatures*."""
+    from aedyn_climb import selectors
+    from aedyn_climb.context import Context
+
+    state = boards.scenario(harvesters=("bronn", "bronn"), harvester_tiles=((2, 0), (3, 4)),
+                            active=0)
+    settled = boards.settle(ac.apply(state, boards.action(state, type="END_TURN")))
+    token = [iid for iid, _inst in st.field(settled)
+             if cards.is_type(st.card_id(settled, iid), "token")][0]
+
+    # Whichever Bronn is *not* the active player is the one holding a Shieldog right now, so the
+    # side is read off the token rather than assumed.
+    side = st.controlled_by(settled, token)
+    context = Context(state=settled, source=st.harvester(settled, side), resolver=side)
+    creatures = selectors.candidates(
+        {"select": "all", "of": "creature", "side": "own"}, context)
+    assert token in creatures
+
+    narrow = selectors.candidates({"select": "all", "of": "token", "side": "own"}, context)
+    assert narrow == [token], "`of: token` is still the narrower word"
+
+
+def test_a_token_regenerates_at_the_end_phase_like_any_creature() -> None:
+    """Creatures clear all damage at end of turn, both players'. A token is a creature."""
+    state = boards.scenario(harvesters=("bronn", "bronn"), harvester_tiles=((2, 0), (3, 4)),
+                            active=0)
+    settled = boards.settle(ac.apply(state, boards.action(state, type="END_TURN")))
+    token = [iid for iid, _inst in st.field(settled)
+             if cards.is_type(st.card_id(settled, iid), "token")][0]
+    st.instance(settled, token)["damage"] = 1
+
+    after = ac.apply(settled, boards.action(settled, type="END_TURN"))
+    if st.on_field(after, token):
+        assert boards.damage_on(after, token) == 0

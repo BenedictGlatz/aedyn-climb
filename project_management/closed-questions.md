@@ -1722,6 +1722,57 @@ discovered while writing it. Group C of the open list is now empty.
       Recorded here rather than as a fresh question because nothing was decided: the effect model
       already said both things, in one paragraph, and the engine simply had not done them.
 
+- [x] **Q57 — Jump is one move, and the landing is free.** Owner's ruling.
+
+      The printed sentence is *“this card can move onto one of your own unexhausted cards and then
+      into that card's attack range, landing only on a free tile. It may move over other cards.”*
+      The registry had flagged the occupied-tile half as open since 1a, and the engine met it
+      immediately: read as a walk plus a hop, both paid for, Jump is **unusable on the only
+      Harvester that prints it** — Nobb has one movement point and would need two.
+
+      **Three rulings, and the third is the one that shapes the other two:**
+
+      1. **Moving onto the friendly card is the whole permission.** An occupied tile is otherwise
+         closed; Jump opens exactly one, your own side's and unexhausted. Reaching it costs
+         movement points like any other move.
+      2. **The hop into that card's range is free.** No second cost, no second point.
+      3. **It is one move in the Movement Step, never two.** *“A two-step movement would be too
+         complicated, since you would also have to be able to undo it if you can't jump”* — a
+         player who moved onto a friendly card and found every tile in its range occupied would
+         need the move back, and a rule that needs an undo is not a rule a table follows. So the
+         engine only ever offers a jump that can complete.
+
+      **Why it is cheap rather than expensive**, which is where the earlier recommendation had it
+      backwards: *“Jump should be a mobile frog-like attribute to move freely on the board.”* The
+      keyword is mobility, not a manoeuvre saved up for. Phase 4 measuring “is Jump taken too
+      often” was the wrong question — being taken often is the point.
+
+      **For Phase 5:** the client should draw a jump differently from an ordinary move, since one
+      is Moved by Effect and the other is not, and a player needs to see which they are about to
+      take before a Lie in Wait tells them.
+
+- [x] **Q58 — A token is a sub-category of creature.** Owner's ruling.
+
+      Raised by the engine, which had implemented the opposite. `of` and the `type` predicate
+      share one flat vocabulary in which `creature` and `token` are different words, and the
+      literal reading of a flat enum is that they are siblings — so Inferno Phoenix's wipe over
+      *enemy creatures* left a Shieldog standing, Venomous could not kill one, and Lie in Wait
+      did not see one step into range. Flagged for Phase 4 as “watch this” rather than fixed,
+      which was the wrong call: it was a rules question wearing a vocabulary's clothes.
+
+      **A token is a creature.** Everything that asks about creatures means tokens too.
+
+      The `type` field still keeps `token` as its own word, and that is not a contradiction. A
+      token really is different — created rather than drawn, never bought, never in a bag, and it
+      enters no zone at all when it leaves the field (Q20). The difference is in **where it comes
+      from and where it goes**, not in what it is standing on a tile. `of: token` remains the
+      narrower word for a card that means only tokens; nothing in the set currently does.
+
+      **Sharpest consequence:** Bronn's Shieldog is now caught by board wipes. Given that Bronn
+      makes one every opponent turn for the whole game, a wipe that could not touch it was
+      quietly making Bronn the best Harvester against exactly the cards meant to punish a wide
+      board.
+
 ---
 
 ## Rebalances

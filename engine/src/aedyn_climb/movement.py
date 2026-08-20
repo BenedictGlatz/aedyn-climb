@@ -9,6 +9,9 @@ and a card cannot move through an occupied tile. Two keywords change that:
 * **Fly** lets a card move over other cards. It is explicitly **not** Moved by Effect: the move
   is still the card's own Movement Step, and the test is who decided rather than what was
   crossed (Q21).
+* **Jump** lets a card move *onto* one of its own side's unexhausted cards -- otherwise a closed
+  tile -- and from there into that card's range, free (Q57). One move, not two, and it **is**
+  Moved by Effect.
 
 Movement is calculated all at once, not tile by tile, so one card takes one MOVE in a turn. The
 action carries the **path** and not the destination: two routes to the same tile can cost
@@ -37,7 +40,7 @@ def can_move(state: State, iid: str) -> bool:
         return False
     if effective.has_keyword(state, iid, "IMMOVABLE"):
         return False
-    return effective.stats(state, iid)["movement"] > 0 or _jump_landings(state, iid)
+    return effective.stats(state, iid)["movement"] > 0
 
 
 def legal_paths(state: State, iid: str) -> list[list[board.Tile]]:
@@ -46,6 +49,9 @@ def legal_paths(state: State, iid: str) -> list[list[board.Tile]]:
     Routes are enumerated rather than destinations, and a tile is never revisited -- a path that
     doubles back costs more for no gain, and dropping it keeps the branching small enough that
     Phase 6 indexes a bounded space.
+
+    A **Jump** appears here as an ordinary route with one extra tile on the end: the walk pays to
+    reach a friendly card, and the landing is free. See `_launch` for why.
     """
     inst = st.find(state, iid)
     if not can_move(state, iid) or inst is None:
@@ -53,6 +59,7 @@ def legal_paths(state: State, iid: str) -> list[list[board.Tile]]:
 
     points = effective.stats(state, iid)["movement"]
     flies = effective.has_keyword(state, iid, "FLY")
+    jumps = effective.has_keyword(state, iid, "JUMP")
     diagonally = effective.has_keyword(state, iid, "MOVE_DIAGONALLY")
     directions = _ORTHOGONAL + (_DIAGONAL if diagonally else ())
 
@@ -69,16 +76,19 @@ def legal_paths(state: State, iid: str) -> list[list[board.Tile]]:
                 continue
             if any(board.same_tile(nxt, seen) for seen in path):
                 continue
-            occupied = st.occupant(state, nxt) is not None
-            if occupied and not flies:
-                continue
+            occupant = st.occupant(state, nxt)
             step = path + [nxt]
-            if not occupied:
+            if occupant is None:
                 found.append(step)
-            walk(nxt, step, left - 1)
+                walk(nxt, step, left - 1)
+                continue
+            if jumps:
+                found.extend(step + [landing] for landing in _launch(state, iid, occupant))
+            if flies:
+                # Flying passes over and keeps going; jumping stops on the card and launches.
+                walk(nxt, step, left - 1)
 
     walk(self_tile, [], points)
-    found += [[tile] for tile in _jump_landings(state, iid)]
     return _deduplicate(found)
 
 
@@ -93,29 +103,51 @@ def _deduplicate(paths: list[list[board.Tile]]) -> list[list[board.Tile]]:
     return unique
 
 
-def _jump_landings(state: State, iid: str) -> list[board.Tile]:
-    """Jump: *this card can move onto one of your own unexhausted cards and then into that card's
-    attack range, landing only on a free tile. It may move over other cards.*
+def _launch(state: State, mover: str, springboard: str) -> list[board.Tile]:
+    """Where a Jump off `springboard` may land: any free tile inside that card's attack range.
 
-    **Read as one step to a covered tile**, at a cost of one movement point, ignoring anything in
-    between. The alternative reading -- walk to the friendly card, then hop -- makes Jump unusable
-    on the only Harvester that prints it, since Nobb has one movement point and would need at
-    least two. The registry already flags Jump's interaction with occupied tiles as unsettled;
-    this is the reading that makes the printed cards work, and it is recorded as a question rather
-    than treated as decided.
+    **Jump is one move, and the landing is free** (Q57). You move onto one of your own unexhausted
+    cards -- which is the whole permission, since an occupied tile is otherwise closed -- and then
+    into the range of the card you moved onto. The walk to the springboard costs movement points
+    like any other; the hop costs nothing.
+
+    That it is *one* action rather than two matters twice over. A player who moved onto a friendly
+    card and then found every tile in its range occupied would have to be allowed to take the move
+    back, and the engine only ever offers a jump that can complete. And the keyword is meant to be
+    cheap: Jump is a frog's mobility, not a manoeuvre you save up for -- Nobb has one movement
+    point, and under any reading that charged for the landing he could never use the word printed
+    on his own card.
+
+    Q32 still applies to the springboard: an exhausted card projects no range, so it is no help.
+    Q21 applies to the mover: a jump **counts as Moved by Effect**, which is what a waiting Lie in
+    Wait is looking for.
     """
-    inst = st.find(state, iid)
-    if inst is None or not effective.has_keyword(state, iid, "JUMP"):
+    inst = st.find(state, springboard)
+    mover_inst = st.find(state, mover)
+    if inst is None or mover_inst is None:
         return []
-    side = inst["controller"]
-    landings: list[board.Tile] = []
-    for other, other_inst in st.field(state):
-        if other == iid or other_inst["controller"] != side or other_inst.get("exhausted"):
-            continue
-        for tile in effective.covered_tiles(state, other):
-            if st.is_free(state, tile) and not any(board.same_tile(tile, t) for t in landings):
-                landings.append(tile)
-    return landings
+    if inst["controller"] != mover_inst["controller"] or inst.get("exhausted"):
+        return []
+    return [tile for tile in effective.covered_tiles(state, springboard)
+            if st.is_free(state, tile)]
+
+
+def was_a_jump(state: State, iid: str, path: list[board.Tile]) -> bool:
+    """Whether this route is a Jump: the mover has the keyword, the tile before the last holds one
+    of their own unexhausted cards, and the landing is inside that card's range.
+
+    Derived from the route rather than stored, because the route is what the action carries and
+    the two cannot then disagree. A flier that happens to cross a friendly card and land in its
+    range is counted as jumping, which is correct rather than convenient -- the same move was on
+    offer as a jump, and the rules give no way to tell two identical routes apart.
+    """
+    if len(path) < 2 or not effective.has_keyword(state, iid, "JUMP"):
+        return False
+    springboard = st.occupant(state, path[-2])
+    if springboard is None:
+        return False
+    return any(board.same_tile(tile, path[-1])
+               for tile in _launch(state, iid, springboard))
 
 
 def declare_move(state: State, iid: str, path: list[board.Tile], resolver: int) -> None:
@@ -136,10 +168,16 @@ def resolve_move(state: State, frame: dict[str, Any]) -> None:
         return
 
     before = chain.snapshot_ranges(state)
+    jumped = was_a_jump(state, iid, path)
     for fruit in st.attachments(state, iid):
         st.instance(state, fruit)["tile"] = dict(destination)
     inst["tile"] = dict(destination)
     inst["moved_this_turn"] = True
+    if jumped:
+        # Q21: Jump, Swap and Teleport each put a card somewhere because an effect said so. Fly
+        # does not -- it changes what an ordinary move may pass over, and the move is still the
+        # card's own Movement Step.
+        inst["moved_by_effect_this_turn"] = True
     from . import damage as dmg
 
     dmg.cap_all(state)

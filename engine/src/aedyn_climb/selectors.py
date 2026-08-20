@@ -38,15 +38,17 @@ def _mentions_zone(where: dict[str, Any] | None) -> bool:
 
 
 def _of_matches(context: Context, iid: str, of: str) -> bool:
-    """`of` filters on the card's printed `type`, exactly. `card` is any of them.
+    """`of` filters on the card's kind. `card` is any of them.
 
-    A token is therefore **not** a creature for a selector's purposes -- `of` and the `type`
-    predicate share one vocabulary in which `creature` and `token` are different words. It is the
-    literal reading and the only self-consistent one; what it means at the table is that a board
-    wipe over `enemy creatures` leaves a Shieldog standing, which Phase 4 should watch.
+    **A token is a sub-category of creature** (Q58), so `of: creature` picks up a Shieldog and
+    Inferno Phoenix's wipe over enemy creatures takes one. `of: token` is the narrower word and
+    means only tokens -- the two are not siblings in the vocabulary, whatever the flat enum looks
+    like.
     """
     if of == "card":
         return True
+    if of == "creature":
+        return cards.is_creature(st.card_id(context.state, iid))
     return cards.card(st.card_id(context.state, iid))["type"] == of
 
 

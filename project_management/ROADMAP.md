@@ -4,7 +4,7 @@ Build order for the Aedyn Climb digital prototype. See `CLAUDE.md` for architect
 rules decisions.
 
 Design and rules questions are **not** tracked here. Open ones live in
-[`open-questions.md`](open-questions.md), numbered Q1–Q56 so they can be answered by reference;
+[`open-questions.md`](open-questions.md), numbered Q1–Q58 so they can be answered by reference;
 answered ones move to [`closed-questions.md`](closed-questions.md) with the reasoning. This file
 tracks only *work*.
 
@@ -490,14 +490,16 @@ gap, and one is a **rules** question left open.
 - **A card printing a keyword's row *has* that keyword.** Craxolobster prints `Lie in Wait: …`
   and does not repeat the word in `keywords`, so `has_keyword: LIE_IN_WAIT` found nothing and
   Coral Koi-Dragon — whose entire text is firing somebody's Lie in Wait — had nothing to fire.
-- **Jump's exact movement rule is genuinely unsettled** (Q57, open). The registry already flagged
-  it. The engine implements the reading that makes the printed cards work and says so out loud.
+- **Jump's exact movement rule was unsettled** (Q57, closed by the owner). Read as a walk plus a
+  paid hop it is unusable on the only Harvester that prints it, so: moving onto the friendly card
+  is the whole permission, the landing is free, and it is **one** move rather than two — because
+  a rule that needs an undo is not a rule a table follows.
+- **A token turned out to be a creature** (Q58, closed by the owner). The engine had read the
+  flat `creature | token` vocabulary as siblings, which left a Shieldog standing through a board
+  wipe. It is a sub-category: everything that asks about creatures means tokens too.
 
-### Two things Phase 4 should watch, neither of them a bug
+### One thing Phase 4 should watch, and it is not a bug
 
-- **`of: creature` excludes tokens**, because `creature` and `token` are different words in one
-  closed vocabulary. It is the literal reading and the only self-consistent one; what it means at
-  the table is that a board wipe over *enemy creatures* leaves a Shieldog standing.
 - **`count_of_events` counts the asking side's events only.** The query can say *what* and *by
   which card* and cannot say *whose*, so Tharo's *when you get a 7+ card from the Observation*
   would otherwise transform him on the opponent's purchase. Every user of the query prints a

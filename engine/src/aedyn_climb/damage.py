@@ -57,7 +57,7 @@ def deal(state: State, iid: str, amount: int, *, combat: bool = False,
 
     if (combat and source is not None
             and effective.has_keyword(state, source, "VENOMOUS")
-            and cards.is_type(st.card_id(state, iid), "creature")):
+            and cards.is_creature(st.card_id(state, iid))):
         landed = max(landed, effective.remaining_hp(state, iid))
 
     inst["damage"] = inst.get("damage", 0) + landed

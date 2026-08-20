@@ -220,7 +220,7 @@ This card can move onto one of your own unexhausted cards and then into that car
 
 **Used by (4):** Nobb, the Forest's Apprentice, Dan, Chief of the North Tribe, Feastweaver, Temporal Shifter
 
-> Counts as MOVED_BY_EFFECT. rules_overview.md requires the jumped-on card to be untapped and the landing tile free. Interaction with occupied tiles is an open ROADMAP question. Jump's explicit 'one of your own UNEXHAUSTED cards' was the precedent Q32 generalised: an exhausted card projects no range for any effect, so Jump's wording is now an instance of the general rule rather than a special case.
+> Counts as MOVED_BY_EFFECT. rules_overview.md requires the jumped-on card to be untapped and the landing tile free. Q57 settled the occupied-tile half: moving ONTO the friendly card is the whole permission -- an occupied tile is otherwise closed -- and the hop into that card's range is FREE. One move in the Movement Step, never two, so a jump the board cannot complete is never offered rather than taken back. Jump's explicit 'one of your own UNEXHAUSTED cards' was the precedent Q32 generalised: an exhausted card projects no range for any effect, so Jump's wording is now an instance of the general rule rather than a special case.
 
 #### Keyword Grant — `GRANT_KEYWORD`
 

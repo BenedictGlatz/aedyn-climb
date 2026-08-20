@@ -381,6 +381,22 @@ The `(Decay):` clause that Venomplum, Aquagem and Enigma Berries print is an **o
 payoff bought by giving the card up for good. If decaying were the default, those clauses would
 be charging for something the player was going to get anyway.
 
+### A token is a creature (Q58)
+
+**A token is a sub-category of creature, not a sibling of one.** Anything that asks about
+creatures means tokens too: a board wipe over *enemy creatures* takes a Shieldog, Venomous kills
+one, Lie in Wait fires when one steps into range, and creature damage clears off one at the End
+Phase.
+
+The `type` field keeps `token` as its own word, and that is not a contradiction — a token really
+is different, but the difference is in **where it comes from and where it goes**, not in what it
+is on the board. It is created rather than drawn, it is never bought and never in a bag, and it
+enters no zone at all when it leaves the field (Q20). None of that makes it a different kind of
+body standing on a tile.
+
+So `of: creature` and `where: {type: creature}` both match a token, and `of: token` is the
+narrower word for the cards that mean only tokens.
+
 ### A token ceases to exist (Q20)
 
 A token that leaves the field enters **no zone at all**. It is not drained, not decayed, and not
@@ -390,6 +406,26 @@ Bronn's Shieldog is why this is a rule rather than a detail: it is summoned ever
 for the whole game (Q51), so a token that reached the Decay Zone would leave the pile full of
 cards that were never bought and never drawn, and every count over that pile would have to
 exclude them by hand.
+
+### Jump is one move, and the landing is free (Q57)
+
+*"This card can move onto one of your own unexhausted cards and then into that card's attack
+range, landing only on a free tile."* Two halves, and each needed a ruling.
+
+**Moving onto the friendly card is the whole permission.** An occupied tile is otherwise closed,
+and Jump opens exactly one: your own side's, unexhausted. Getting there costs movement points
+like any other move.
+
+**The hop into that card's range costs nothing.** Jump is a frog's mobility — a card that moves
+freely around the board — not a manoeuvre a card saves up for. Any reading that charged for the
+landing would make the keyword unusable on Nobb, who has one movement point and prints it.
+
+**It is one move in the Movement Step, never two.** A player who moved onto a friendly card and
+then found every tile in its range occupied would have to be allowed to take the move back, and a
+rule that needs an undo is not a rule a table follows. So the engine only ever offers a jump that
+can complete, and the whole thing is one action.
+
+A jump **counts as Moved by Effect**, with the two below.
 
 ### Moved by Effect: Jump, Swap and Teleport — not Fly (Q21)
 

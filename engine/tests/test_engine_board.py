@@ -147,3 +147,82 @@ def test_a_move_carries_its_route_and_not_only_its_destination() -> None:
         "east-then-north and north-then-east reach one tile by two different routes, and the "
         "action envelope carries which"
     )
+
+
+# --- Jump (Q57) -----------------------------------------------------------------------------
+
+
+def test_jump_moves_onto_a_friendly_card_and_lands_in_its_range_for_free() -> None:
+    """Q57. Moving onto your own unexhausted card is the whole permission -- an occupied tile is
+    otherwise closed -- and the hop into that card's range costs nothing.
+
+    Nobb is the case that decides it: one movement point, and Jump printed on his own card. Any
+    reading that charged for the landing would make the word unusable on the only Harvester that
+    prints it.
+    """
+    state = boards.scenario(p0=[(LINE_2, (2, 2))], harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((2, 1), (5, 4)))
+    nobb = st.harvester(state, 0)
+    assert effective.has_keyword(state, nobb, "JUMP")
+    assert effective.stats(state, nobb)["movement"] == 1
+
+    springboard = boards.find(state, LINE_2)
+    covered = {(t["x"], t["y"]) for t in effective.covered_tiles(state, springboard)}
+    reached = _destinations(state, nobb)
+
+    assert covered and covered <= reached, "one point reached the Beetle, and the landing was free"
+
+
+def test_a_jump_is_one_move_and_the_engine_never_offers_one_that_cannot_land() -> None:
+    """*A two-step movement would be too complicated, since you would also have to be able to undo
+    it if you can't jump.* So the route the action carries already includes the landing, and a
+    springboard whose whole range is occupied offers nothing at all."""
+    state = boards.scenario(p0=[(LINE_2, (2, 2))], p1=[("chomper", (2, 3)), ("chomper", (2, 4))],
+                            harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((2, 1), (5, 4)))
+    nobb = st.harvester(state, 0)
+    springboard = boards.find(state, LINE_2)
+    assert not [t for t in effective.covered_tiles(state, springboard)
+                if st.is_free(state, t)], "the Beetle's whole range is occupied"
+
+    onto_the_beetle = [path for path in movement.legal_paths(state, nobb)
+                       if any(t == {"x": 2, "y": 2} for t in path)]
+    assert onto_the_beetle == [], "no jump is offered, rather than one that would need taking back"
+
+
+def test_a_jump_counts_as_moved_by_effect_and_an_ordinary_move_does_not() -> None:
+    """Q21: the test is who decided. Jump puts a card somewhere because a keyword said so, which
+    is what a waiting Lie in Wait is looking for."""
+    state = boards.scenario(p0=[(LINE_2, (2, 2))], harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((2, 1), (5, 4)))
+    nobb = st.harvester(state, 0)
+    landing = [t for t in effective.covered_tiles(state, boards.find(state, LINE_2))
+               if st.is_free(state, t)][0]
+
+    jumped = ac.apply(state, boards.action(state, type="MOVE", iid=nobb,
+                                           path=[board.tile(2, 2), landing]))
+    assert st.instance(jumped, nobb)["moved_by_effect_this_turn"] is True
+
+    walked = ac.apply(state, boards.action(state, type="MOVE", iid=nobb,
+                                           path=[board.tile(1, 1)]))
+    assert st.instance(walked, nobb)["moved_by_effect_this_turn"] is False
+
+
+def test_an_exhausted_card_is_no_springboard() -> None:
+    """Q32 applies to the card being jumped from as much as to anything else: an exhausted card
+    projects no range, so it lends none to land in."""
+    state = boards.scenario(p0=[(LINE_2, (2, 2))], harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((2, 1), (5, 4)))
+    nobb = st.harvester(state, 0)
+    st.instance(state, boards.find(state, LINE_2))["exhausted"] = True
+
+    assert not [path for path in movement.legal_paths(state, nobb)
+                if any(t == {"x": 2, "y": 2} for t in path)]
+
+
+def test_an_enemy_card_is_no_springboard() -> None:
+    state = boards.scenario(p1=[(LINE_2, (2, 2))], harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((2, 1), (5, 4)))
+    nobb = st.harvester(state, 0)
+    assert not [path for path in movement.legal_paths(state, nobb)
+                if any(t == {"x": 2, "y": 2} for t in path)]

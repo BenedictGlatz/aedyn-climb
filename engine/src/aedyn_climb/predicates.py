@@ -78,8 +78,8 @@ _TESTS: dict[str, Callable[[str, Any, Context], bool]] = {
         ctx.state, iid, value, shallow=ctx.shallow),
     "lacks_keyword": lambda iid, value, ctx: not effective.has_keyword(
         ctx.state, iid, value, shallow=ctx.shallow),
-    "type": lambda iid, value, ctx: _card_of(ctx, iid)["type"] == value,
-    "type_not": lambda iid, value, ctx: _card_of(ctx, iid)["type"] != value,
+    "type": lambda iid, value, ctx: _is_kind(ctx, iid, value),
+    "type_not": lambda iid, value, ctx: not _is_kind(ctx, iid, value),
     "faction": lambda iid, value, ctx: _card_of(ctx, iid)["faction"] == value,
     "tribe": lambda iid, value, ctx: cards.is_tribe(st.card_id(ctx.state, iid), value),
     "zone": lambda iid, value, ctx: st.zone_of(ctx.state, iid) == value,
@@ -91,6 +91,15 @@ _TESTS: dict[str, Callable[[str, Any, Context], bool]] = {
         st.instance(ctx.state, iid).get("transformed")) is value,
     "is_self": lambda iid, value, ctx: (iid == ctx.source) is value,
 }
+
+
+def _is_kind(context: Context, iid: str, kind: str) -> bool:
+    """The `type` predicate, reading `creature` the way Q58 settled it: a token is a creature.
+    Kept beside `_of_matches` in meaning on purpose -- `of` and `type` are one vocabulary, and a
+    card asking `where: {type: creature}` and one asking `of: creature` are asking one question."""
+    if kind == "creature":
+        return cards.is_creature(st.card_id(context.state, iid))
+    return _card_of(context, iid)["type"] == kind
 
 
 def _cost_is(context: Context, iid: str, *, at_most: int | None = None,

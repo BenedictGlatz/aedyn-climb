@@ -68,8 +68,8 @@ def end_turn(state: State) -> None:
     for iid, inst in list(st.field(state)):
         if inst["controller"] == player:
             inst["exhausted"] = False
-        if cards.is_type(st.card_id(state, iid), "creature") or cards.is_type(
-                st.card_id(state, iid), "token"):
+        if cards.is_creature(st.card_id(state, iid)):
+            # Creatures regenerate, both players'. Tokens with them, being creatures (Q58).
             inst["damage"] = 0
 
     _expire(state, player)

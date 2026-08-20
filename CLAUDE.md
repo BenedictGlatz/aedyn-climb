@@ -48,7 +48,7 @@ Two rules keep it that way:
 | Document | Holds |
 |---|---|
 | [`project_management/ROADMAP.md`](project_management/ROADMAP.md) | Build order and phase status. Work only — no design questions. |
-| [`project_management/open-questions.md`](project_management/open-questions.md) | Everything undecided, numbered Q1–Q56. |
+| [`project_management/open-questions.md`](project_management/open-questions.md) | Everything undecided, numbered Q1–Q58. |
 | [`project_management/closed-questions.md`](project_management/closed-questions.md) | Every answered question, with the reasoning. The only place a ruling is argued. |
 | `project_management/Stat Analysis.xlsx` | The original card spreadsheet. Imported once in 1d and no longer authoritative. |
 

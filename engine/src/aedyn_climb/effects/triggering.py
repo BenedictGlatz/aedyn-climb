@@ -145,7 +145,7 @@ def enemies_entering_range(state: State, before: dict[str, set[str]]) -> None:
         for iid, inst in list(st.field(state)):
             if inst["controller"] == watcher_side or iid in previously:
                 continue
-            if not cards.is_type(st.card_id(state, iid), "creature"):
+            if not cards.is_creature(st.card_id(state, iid)):
                 continue
             if effective.in_range_of(state, watcher, iid):
                 fire_on(state, watcher, "ON_ENEMY_ENTERS_RANGE", {"intruder": iid})

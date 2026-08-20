@@ -98,7 +98,20 @@ def base_stat(card_id: str, stat: str) -> int:
 
 
 def is_type(card_id: str, card_type: str) -> bool:
+    """The card's printed `type`, exactly. Use `is_creature` for the rules question."""
     return card(card_id)["type"] == card_type
+
+
+def is_creature(card_id: str) -> bool:
+    """**A token is a sub-category of creature** (Q58), so anything that asks about creatures
+    means tokens too: a board wipe over enemy creatures takes a Shieldog, Venomous kills one, and
+    Lie in Wait fires when one steps into range.
+
+    The `type` field keeps `token` as its own word, because a token *is* different -- it is
+    created rather than drawn, and it enters no zone when it leaves the field (Q20). What it is
+    not is a different kind of body on the board.
+    """
+    return card(card_id)["type"] in ("creature", "token")
 
 
 def transformation(card_id: str) -> dict[str, Any] | None:
