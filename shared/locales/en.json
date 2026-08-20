@@ -430,5 +430,71 @@
   "keyword.grant_effect.text": "The targeted cards gain the given effect for the stated duration, trigger and all.",
 
   "keyword.extend_range.name": "Extend Range",
-  "keyword.extend_range.text": "The targeted card may also attack anything inside the range projected by the named cards, in addition to its own pattern."
+  "keyword.extend_range.text": "The targeted card may also attack anything inside the range projected by the named cards, in addition to its own pattern.",
+
+  "ui.header.state": "Turn {turn} | {phase} | {player} to act",
+  "ui.header.over": "Turn {turn} | game over | {player} wins",
+  "ui.header.stuck": "Turn {turn} | {phase} | nobody to act",
+
+  "ui.player.name": "P{index} {harvester}",
+
+  "ui.phase.preparation": "Preparation Phase",
+  "ui.phase.action": "Action Phase",
+  "ui.phase.end": "End Phase",
+
+  "ui.step.movement": "Movement",
+  "ui.step.summon": "Summon",
+  "ui.step.strike": "Strike",
+
+  "ui.zone.hand": "Hand",
+  "ui.zone.deck": "Sproutbag",
+  "ui.zone.drained": "Drained Zone",
+  "ui.zone.decay": "Decay Zone",
+  "ui.zone.observation": "Observation",
+  "ui.zone.observation_decay": "Observation Decay",
+
+  "ui.label.root": "Root",
+  "ui.label.steps_used": "steps used",
+  "ui.label.steps_none": "none",
+  "ui.label.refresh_used": "refresh spent",
+  "ui.label.chain": "Chain",
+  "ui.label.triggers": "Waiting triggers",
+  "ui.label.decision": "Decision",
+  "ui.label.priority": "Priority",
+  "ui.label.resolving": "resolving",
+  "ui.label.hidden": "{count} hidden",
+  "ui.label.empty": "empty",
+  "ui.label.actions": "Legal actions",
+  "ui.label.log": "Action log",
+  "ui.label.board": "Board",
+  "ui.label.aedyn": "Aedyn: {count} left",
+  "ui.label.damage": "{damage} damage",
+  "ui.label.exhausted": "exhausted",
+  "ui.label.link": "{card}: effect {index}",
+  "ui.label.unknown": "?",
+  "ui.label.tile": "({x},{y})",
+  "ui.label.cost": "{cost} Root",
+  "ui.label.turn_of": "turn {turn}",
+
+  "ui.row.own": "your Observation",
+  "ui.row.cross": "the opponent's Observation",
+
+  "ui.action.move": "move {card} via {path}",
+  "ui.action.summon": "summon {card} onto {tile}",
+  "ui.action.strike": "{card} strikes {target}",
+  "ui.action.eat_fruit": "feed {fruit} to {consumer}",
+  "ui.action.activate": "activate {card}, effect {index}",
+  "ui.action.buy": "buy {card} from {row} for {cost}",
+  "ui.action.refresh": "refresh {card} in {row}",
+  "ui.action.end_step": "end the {step} Step",
+  "ui.action.end_turn": "end turn",
+  "ui.action.pass": "pass",
+  "ui.action.choose": "choose {what}",
+
+  "ui.choose.targets": "{cards}",
+  "ui.choose.number": "{number}",
+  "ui.choose.order": "trigger order {order}",
+  "ui.choose.tile": "tile {tile}",
+  "ui.choose.consumer": "{card} as the Consumer",
+  "ui.choose.nothing": "nothing"
 }

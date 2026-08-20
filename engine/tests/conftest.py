@@ -43,3 +43,18 @@ def action_validator() -> Draft202012Validator:
 def assert_valid(validator: Draft202012Validator, document: dict[str, Any]) -> None:
     errors = [f"{list(e.absolute_path)}: {e.message}" for e in validator.iter_errors(document)]
     assert not errors, json.dumps(errors, indent=2)
+
+
+@pytest.fixture(scope="session")
+def random_match():
+    """One whole random game, played once for the whole session.
+
+    A full random match is a couple of thousand actions and several seconds, and half a dozen
+    tests want to look at the same finished game rather than at a different one each. Session
+    scope is safe here for the reason hard rule 4 exists: the record is plain data, and nothing
+    reading it mutates it.
+    """
+    from aedyn_climb.bots import MatchSetup, RandomBot, play_match
+
+    return play_match(MatchSetup(seed=3, harvesters=("nobb_apprentice", "bronn")),
+                      (RandomBot(1), RandomBot(2)), keep_log=True)
