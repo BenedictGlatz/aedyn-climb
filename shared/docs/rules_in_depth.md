@@ -173,6 +173,43 @@ like a transcription error and is not one (Q16) — an upgrade with a real downs
 
 ---
 
+## Zones — where a card goes when it leaves play
+
+The overview lists the zones. These three rulings say which one a card lands in, and all three
+are enforced by `shared/protocol/state.json` rather than only written down here.
+
+### A spent Fruit drains (Q19)
+
+A Fruit that has been eaten goes to its owner's **Drained Zone** at the end of the turn, like any
+other spent card, and comes back on the next reshuffle.
+
+The `(Decay):` clause that Venomplum, Aquagem and Enigma Berries print is an **opt-in**: a bigger
+payoff bought by giving the card up for good. If decaying were the default, those clauses would
+be charging for something the player was going to get anyway.
+
+### A token ceases to exist (Q20)
+
+A token that leaves the field enters **no zone at all**. It is not drained, not decayed, and not
+counted by anything afterwards.
+
+Bronn's Shieldog is why this is a rule rather than a detail: it is summoned every opponent turn
+for the whole game (Q51), so a token that reached the Decay Zone would leave the pile full of
+cards that were never bought and never drawn, and every count over that pile would have to
+exclude them by hand.
+
+### Moved by Effect: Jump, Swap and Teleport — not Fly (Q21)
+
+Lie in Wait triggers on a card being *Moved by Effect*, so the boundary has to be exact.
+
+**The test is who decided, not how far the card went.** Fly changes what an ordinary move may
+pass over, and the move is still the card's own Movement Step, so it is **not** Moved by Effect.
+Jump, Swap and Teleport each put a card somewhere because an effect said so, and all three are.
+
+Teleport is the one the rules had never stated either way. It is Moved by Effect, with the other
+two.
+
+---
+
 ## Factions and tribes
 
 ### A faction is a landscape (Q6, revised by Q17)
@@ -228,6 +265,24 @@ Consumer remains a property of being a Fruit rather than something a card declar
 That it is a 7-cost board wipe eatable only by a Water card is the point: if you control no Water
 card it is dead in hand, which is most of its price. Worth watching in Phase 4, because on a
 non-Water Harvester it may be dead too often to be worth its slot.
+
+### A Fruit goes wherever its Consumer goes (Q35)
+
+A Fruit is set *on* a card. When that card leaves the field — drained, decayed, or removed any
+other way — the Fruit leaves with it and is spent, because there is nothing left for it to sit
+on. This is a property of the board, not of any card that does the removing.
+
+Inferno Phoenix is where it came up: its wipe takes **enemy creatures**, not enemy cards, so it
+never targets a Fruit — and Fruits still leave the field with the creatures they were set on.
+
+### Responding to a Consumer's death (Q22, in part)
+
+A Fruit **may** be eaten in response to its Consumer dying, and this needs no rule of its own: a
+chain resolves from the back, so a response added after the lethal effect resolves before it. If
+the ordering lets the response onto the chain, it works.
+
+Still open in Q22: chaining several Fruits onto one Consumer at once, which is a question about
+simultaneity rather than legality and waits on the priority windows (Q23).
 
 ---
 

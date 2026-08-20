@@ -1353,6 +1353,79 @@ Entries are grouped by the phase that closed them, newest phase last.
 
 ---
 
+## Closed in Phase 2 — the protocol spec
+
+Five questions closed here, and every one of them because the **state schema had to hold the
+answer**. A zone a spent Fruit goes to, a zone a token may never be in, a flag Lie in Wait reads,
+a chain that can be responded to, a selector that decides how wide a wipe is — none of these could
+be left open by a document whose job is to say what a game looks like at a moment.
+
+- [x] **Q19 — a spent Fruit goes to its owner's Drained Zone.**
+
+      As recommended. Venomplum, Aquagem and Enigma Berries each print a separate `(Decay):`
+      clause, which is only worth printing if decaying is the *opt-in* — a bigger payoff bought
+      by giving the card up for good. Draining by default is what makes those three clauses mean
+      something, and it keeps an expensive Fruit a reusable engine piece rather than a one-shot.
+
+      It also keeps one rule for the whole zone system rather than a Fruit exception: a card
+      leaves play by draining unless something says decay, exactly as a creature does.
+
+- [x] **Q20 — a token ceases to exist and enters no zone.**
+
+      As recommended, and Q51 is what makes it matter: Bronn summons a Shieldog **every opponent
+      turn, for the whole game**. A token that reached the Decay Zone would leave twenty of them
+      in it by the late game, and every "let a drained card decay" and every count over the pile
+      would have to step around cards that were never bought and never drawn.
+
+      This is a **schema constraint, not only a rule**. A token has no owner's deck to return to
+      and no pile it belongs in, so `type: "token"` may only ever hold `zone: "field"`, and
+      `state.json` says so — a token anywhere else fails validation rather than being caught by a
+      rule nobody wrote down.
+
+- [x] **Q21 — Jump, Swap and Teleport are *Moved by Effect*. Fly is not.**
+
+      Teleport was the one the rules never stated, and it is *Moved by Effect* like the other
+      two. The line is not about distance or about crossing occupied tiles: it is about **who
+      decided**. Fly changes what an ordinary move may pass over, and the move is still the
+      card's own Movement Step; Jump, Swap and Teleport all put a card somewhere because an
+      effect said so.
+
+      Lie in Wait keys off this, so an instance carries `moved_by_effect_this_turn` in the state
+      snapshot — a flag that has to exist somewhere, and would otherwise have been re-derived
+      from the action log every time it was asked for.
+
+- [x] **Q22, in part — a Fruit may be eaten in response to its Consumer dying.**
+
+      Answered by the chain, without a rule of its own: **a chain resolves from the back**, so a
+      Quick effect added after the lethal one resolves before it. If the order allows the
+      response to be added, it works; if it does not, it does not. That is the general mechanism
+      doing its job, and inventing a "may respond to death" rule would have been a second way to
+      say the same thing.
+
+      **Q22 stays open** on its other half — chaining several Fruits onto one Consumer at once.
+      That one is about ordering and simultaneity rather than legality, and it wants Q23's
+      priority windows first.
+
+- [x] **Q35 — Inferno Phoenix drains creatures, not cards.**
+
+      `of: "card"` becomes `of: "creature"`, and the `type_not: "harvester"` predicate goes with
+      it: the Harvester is not a creature (`rules_overview.md`), so the exclusion stops being
+      something the card has to say.
+
+      Worth recording precisely, because the reason given and the effect are different things.
+      The Harvester was **already** excluded by that predicate, so the card as modelled was never
+      the automatic win it looked like. What the ruling actually removes from the sweep is
+      **tokens and attached Fruits** — the wider reading 1c flagged and left to this question.
+
+      One consequence is forced rather than chosen: a Fruit set on a creature the wipe drains
+      goes with its Consumer. It has nothing left to sit on. That is a property of the board, not
+      of the Phoenix, and it holds for any effect that removes a Consumer.
+
+      A `fix(cards)` commit rather than `balance(cards)`: this corrects a selector that was wider
+      than the card meant, it does not retune a card that worked.
+
+---
+
 ## Rebalances
 
 Card changes made for balance reasons rather than to fix an error. Each also has a
@@ -1404,3 +1477,7 @@ Card changes made for balance reasons rather than to fix an error. Each also has
       creatures near an opposing Phoenix.
 
       No measured effect yet; Phase 7 telemetry does not exist.
+
+      **Narrowed by Q35 in Phase 2** to *all enemy creatures*, which is what "cards" had been
+      standing in for: tokens and attached Fruits were never meant to be in the sweep. The
+      balance argument above is unaffected — it was always about the enemy board.
