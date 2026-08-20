@@ -1,0 +1,48 @@
+# Protocol
+
+**The contracts.** Everything the engine and the client both have to agree about lives here, as
+JSON Schema and one registry. Per `CLAUDE.md` hard rule 5, a change to any of it should break a
+Python test and a GDScript type check in the same commit — and every file below has a test that
+does exactly that.
+
+| File | What it is |
+|---|---|
+| `keywords.json` | The keyword registry, and the **vocabularies**: every closed word list the project uses, wherever it is spelled. Source of truth for the words. |
+| `card_schema.json` | One card. Phase 1c. `$defs/selector` is its centre — how a card names a target. |
+| `effect_shapes.json` | The canonical expansion of the keywords that are effects, each transcribed from a printed card. |
+| `state.json` | One game at one moment, and a player's view of it. Phase 2. |
+| `action.json` | One thing a player does. Phase 2. |
+| `examples/` | Worked examples of the two Phase 2 schemas, validated by the tests. |
+
+Reasoning lives in the `$comment` fields rather than in a separate document: the schema is short
+enough to read, and a rule and the reason for it drift apart the moment they are in two files.
+The wider argument for how a *card* is encoded is `shared/docs/effect-model.md`; the rules a state
+has to obey are `shared/docs/rules_in_depth.md`.
+
+## The two halves of Phase 2
+
+**`state.json` answers what `card_schema.json` asks.** A card's grammar can name a predicate
+(`nearby`, `exhausted`, `zone`), a query (`count_of_events`, `choose`) or a context (the card that
+owns an effect, the player resolving it). Every one of those is mapped, by hand, to the field in
+the state that answers it — `engine/tests/test_protocol_vocabulary.py` holds the map, and a
+predicate nobody mapped fails the suite. That test is the phase's exit criterion.
+
+**One document is both the state and the view**, told apart by `perspective`. Two schemas would
+let the view drift from the thing it redacts. What a view hides is what a physical table hides:
+both deck orders, the Aedyn, and the opponent's hand. The redaction is *structural* — a leaking
+view fails validation — because it is the one bug in the file that cannot be caught by reading it.
+
+## The generated GDScript
+
+`client/protocol/protocol.gd` is **generated** by `engine/tools/gen_protocol_gd.py` from
+`keywords.json` and `state.json`, and never hand-edited. It carries the version, the board size
+and the vocabularies the client needs, as enums paired with their wire strings. A schema edited
+without regenerating it fails `test_protocol_action.py`.
+
+## Changing something here
+
+1. Change the **word** in `keywords.json` `vocabularies` first — it owns them.
+2. Change the schema that spells it out. The tests will tell you which ones do.
+3. Run `python engine/tools/gen_protocol_gd.py` and `python engine/tools/gen_keyword_doc.py`.
+4. Run the suite. A vocabulary that drifted, a fixture that stopped validating and a stale
+   `protocol.gd` all fail there rather than at runtime.

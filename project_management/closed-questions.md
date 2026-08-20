@@ -1,0 +1,1584 @@
+# Closed questions
+
+The archive. Every design or rules question that has been answered, with the answer and the
+reason — so a decision can be revisited on its merits rather than re-argued from scratch.
+
+Still-open questions live in [`open-questions.md`](open-questions.md). Decisions the engine has
+to know about also graduate to `CLAUDE.md` → *Resolved decisions*; this file is the record of
+*why*, which `CLAUDE.md` deliberately does not carry.
+
+Entries are grouped by the phase that closed them, newest phase last.
+
+---
+
+## Closed in Phase 1a — keyword inventory
+
+- [x] **Drain / Decay / Discard — three words, two concepts.**
+
+      **Discard is deleted.** Drain puts a card into its owner's Drained Zone — soft, returns on
+      the next reshuffle — and means the same thing whether the card came from hand or from the
+      field. Decay puts it in the Decay Zone, out of the game for good. *Discard* was an exact
+      synonym for draining from hand and bought nothing. Ricon and Royal Sovereign must be
+      rewritten to say Drain when 1d imports them.
+
+- [x] **`Exploration` was a cut mechanic.**
+
+      **Deleted.** Removed from the keyword registry and from the chain-starters list in
+      `rules.md`. The Ideas sheet still mentions "evolutions in an exploration" under Hide; that
+      is dead text too.
+
+- [x] **Movement geometry — never stated anywhere.**
+
+      Default movement is **orthogonal only, like a rook**; 1 movement point per tile; a card
+      cannot move through an occupied tile. **Move Diagonally** adds diagonal steps at **1**
+      point each — not 2 — and they may be taken **even when both adjacent orthogonal tiles are
+      occupied**.
+
+      That last clause is the one an implementation will get wrong: the diagonal is a step in its
+      own right, not a shortcut through those two tiles, so it cannot be built as orthogonal
+      pathfinding with a discount. Written into `rules.md` under the Movement Step.
+
+- [x] **"Nearby" and diagonals.**
+
+      **Nearby is all 8 adjacent tiles; movement is 4-directional.** The game has two different
+      adjacency rules on purpose: *targeting* adjacency is 8, *movement* adjacency is 4.
+
+      Recorded loudly because that split is exactly what gets implemented inconsistently — the
+      engine must **not** share one `neighbours()` helper between them. Affects Symbiosis, the
+      most-used keyword in the set.
+
+---
+
+## Closed in Phase 1b — hand-written cards
+
+- [x] **The spreadsheet's `Type` column conflates two orthogonal fields.**
+
+      The five values (Harvester, Starter, Creature, Fruit, Token) mix **where a card comes
+      from** with **what a card is**. Provisions is `Type = Starter` yet its frame carries the
+      Fruit symbol; Chomper is also `Type = Starter` and is a creature.
+
+      **Split into `source` × `type`.** `source` is `starter | aedyn`; `type` is
+      `harvester | creature | fruit | token`. This also dissolves the old "Token is a mysterious
+      fifth type" question — a Token is simply a type with no source. Only its lifecycle is still
+      open (Q20).
+
+- [x] **Is a starter's cost `null` or `0`?**
+
+      **`null`.** The sheet writes `0`, but it writes `0` for Harvesters too, and those cannot be
+      bought at any price — so the `0` means *not applicable*. `null` also keeps starters out of
+      any effect reading "cards costing 2 or less".
+
+      The owner's reason is the better one: `0` would mean a printed `0` in the card's top-right
+      corner, and there isn't one.
+
+- [x] **How many summons per Summon Step?**
+
+      **As many as you have free summon tiles.** A creature may be placed on any unoccupied tile
+      marked by a summon arrow on any of your cards — and summon arrows are **not exclusive to
+      Harvesters**, a creature can carry one too.
+
+      So summon rate is a board property both players build up, not a flat one per turn.
+      Consequence for Phase 4: creature-heavy bags get *better* as the board grows, so the
+      bag-composition check must run over full games, not opening hands.
+
+- [x] **`(N Mana)` on cards: gain or cost?**
+
+      **A positive `(N Mana)` is always a gain.** Every Fruit is therefore free to eat and
+      Root-positive; the buy cost is the only price.
+
+      *Corrected in Q5:* this entry originally added that costs were needed immediately, citing
+      Nobb's Teleport as costing 1 Root. That was a misreading of the frame — the Teleport is
+      free, and **no card in the set pays Root to activate anything**. The gain reading is
+      unaffected; only the claim that a counterexample already existed was wrong.
+
+- [x] **Does Thunderstorm Behemoth double the opponent's Symbiosis effects too?**
+
+      **No — own only.** The card text reads "all Symbiosis effects", which taken literally would
+      include the opponent's, but doubling the opponent's Symbiosis on an 8-cost card is not the
+      intended shape. What *doubling* means at all is still open (Q2).
+
+- [x] **Is Root-Induced Nobb's stat line an inference?**
+
+      **Not any more — it is printed.** The earlier 4/6/2 was derived from the spreadsheet's
+      3/5/2 base plus an assumed `+1/+1/+0` delta, and both halves of that were wrong: the frame
+      reads 2/5/1 → 3/6/x. Only the movement value is still disputed (Q1).
+
+      This is what forced Q16: the sheet was stale for this card in stats, attack pattern **and**
+      effect simultaneously.
+
+- [x] **Stat mismatches between the spreadsheet and `CLAUDE.md`.** *(closed, then overturned)*
+
+      Originally closed in favour of the spreadsheet — `CLAUDE.md` was corrected to Nobb 3/5/2
+      and Chomper 2/2/0. Phase 1b **overturned the Nobb half**: the printed frame says 2/5/1,
+      which is what `CLAUDE.md` had said all along.
+
+      Kept here rather than deleted, because the reversal is the point. The general question of
+      which source wins is now Q16.
+
+---
+
+## Closed in Phase 1b — the 2026-08 stat pass
+
+- [x] **Q1 — Root-Induced Nobb's movement is 1, not 2.**
+
+      The 2026-08 revision of `Stat Analysis.xlsx` adds a `Nobb Root-Induced` row reading
+      **3 / 6 / 1**, which is what the printed frame already said. The earlier 3/6/2 was a
+      recollection, and it is withdrawn.
+
+      The transformation is therefore **+1 / +1 / +0** over the frame's 2/5/1 base. The stat
+      delta was never the payload: normal Nobb cannot summon at all, and Root-Induced Nobb gains
+      a summon range front and back plus the loss of the Teleport's self-damage. An extra
+      movement point on top would have been the smallest part of the upgrade and is not needed
+      to make the transform worth reaching.
+
+      Useful side effect: on this card the sheet and the frame now **agree**, which is the first
+      evidence for Q16 that the sheet is being reconciled toward the frames rather than diverging
+      further. The base Nobb row still disagrees (3/5/2, `\^/`), so Q16 stays open.
+
+      `nobb_root_induced.json` updated to movement 1; `CLAUDE.md`'s transformation example
+      corrected from 3/6/2 to 3/6/1.
+
+- [x] **Q2 — Doubling an effect means resolving the whole effect twice.**
+
+      Option 2. One rule for every effect shape, rather than a rule plus a carve-out for static
+      grants. An effect that grants a condition resolves twice and is simply still the grant —
+      the case that looked undefined turns out to be harmless, so it does not need excluding.
+
+      The consequence that matters for the engine: **repetition, never arithmetic.** A doubled
+      `Symbiosis: Scout (2)` is *two separate Scout (2) resolutions*, not `Scout (4)` — two
+      choices from two reveals, and each one decays a card. Same for a doubled buff: it is the
+      buff applied twice, which stacks, rather than a buff with its number multiplied. Anything
+      that reads the board between resolutions reads it twice, so the second resolution sees the
+      result of the first. `MODIFY_EFFECT`'s parameter is named `repeat` rather than `multiplier`
+      to make an implementation that multiplies numbers look wrong on sight.
+
+      The sub-question — two Behemoths, 4× or 2×? — **cannot arise**: the Behemoth is
+      `copies: 1` in a shared 80-card Aedyn, so a second one does not exist. Left unanswered
+      deliberately. When a second modifier of any kind appears, resolving twice composes by
+      nesting, which is what option 2 buys by not special-casing.
+
+      Whose effects was already settled above — **own only** — so what is left from this card is
+      the general shape of effects-as-operands, a 1c modelling job rather than a rules question.
+
+- [x] **Q3 — Either side's Lie in Wait, and the triggering player chooses.**
+
+      Both halves as recommended. Firing the opponent's is a genuine option, not a trap: their
+      Craxolobster's "-1/0/0 to a card in range" is worth aiming at their own board, so the
+      choice is interesting precisely because the effect is theirs.
+
+      The second half is the one with teeth for the engine: **ownership and control separate.**
+      Put an enemy Craxolobster in the Koi-Dragon's range and *you* pick which card takes the
+      -1/0/0 — but the candidates are the cards in **Craxolobster's** range, not the
+      Koi-Dragon's. An effect therefore resolves with its owner's geometry under someone else's
+      choice.
+
+      A target selector cannot be evaluated against an implicit "current card, current player"
+      context. It needs both, and they can differ. That is a 1c modelling requirement, not just
+      a ruling on one card.
+
+      Coral Koi-Dragon's text is reworded to say so on the card, rather than leaving players to
+      infer it: *"Trigger a Lie in Wait effect in range, yours or your opponent's. You choose its
+      targets, from the range of the card it belongs to."*
+
+- [x] **Q4 — Dynamic values are a general param type, over a closed vocabulary of queries.**
+
+      Any param declared `int` accepts **either a literal or exactly one query object**. The
+      query vocabulary is closed and now lives in `keywords.json` under `vocabularies.query`:
+
+      - `count_of` — the size of a target selector's result (Inferno Phoenix: nearby Symbiosis
+        cards; Root Bat's `(X Mana)` in 1d).
+      - `count_of_events` — how many times something happened this turn (the old Nobb effect
+        counting Swaps; Apex Ibex's `Draw (X)`).
+
+      **Closed is the load-bearing half.** General-but-open would make Phase 6's feature vector
+      unencodable; general-but-closed keeps it fixed-width, because every shape evaluates to a
+      single int against the current state, so a query param encodes as the value it currently
+      has.
+
+      Consequences already applied:
+
+      - `EXTRA_ATTACKS`'s bespoke `int_or_dynamic` param type is **deleted**, collapsing back to
+        plain `int`. Keeping it would have implied the other 14 `int` params forbid queries,
+        which is the opposite of the decision. A new `param_type` vocabulary plus a test now
+        stops a type being invented in one entry.
+      - A card-side test asserts every dynamic param uses a declared query shape, and exactly
+        one — a dynamic value is one query, never a combination.
+
+      **Left for 1c:** Apex Ibex reads *"Draw (X), then X cards in your hand decay"* — the same
+      X in two atoms. That needs the query evaluated **once and bound**, not evaluated per atom,
+      or drawing changes the number that then decays. It is a scoping rule rather than a new
+      query shape, so it does not reopen this question.
+
+- [x] **Q5 — A cost is part of the activation. And Nobb's Teleport is free.**
+
+      Two answers, and the second one removes the only example the first had.
+
+      **The rule, as recommended:** an effect whose atoms have no legal target is **not
+      activatable at all**. Legality is checked before payment, so a cost never gets paid into a
+      fizzle and refunds never arise. This is also exactly what Phase 3's action mask needs — an
+      illegal activation must be absent from the mask, not attempted and rolled back.
+
+      **The correction:** Nobb's Teleport costs nothing. The `1 Root` transcribed in Phase 1b was
+      a misreading of a frame glyph. Both Nobb forms now carry `cost: null`, and their card text
+      drops the `1 Root:` prefix.
+
+      So **no card in the set has an activation cost.** Consequences:
+
+      - The notation half of this question — `-N Root` in text, or a dedicated *Pay* keyword —
+        is **deferred, not decided**. There is nothing to notate. Deciding now would be inventing
+        syntax for a hypothetical card, and the first real one should pick the notation.
+      - `cost` stays on the effect schema, explicit and `null` everywhere. The rule above is what
+        it means when one appears; dropping the field would lose that.
+      - The frame glyph that was read as a cost is now unexplained. That is **Q30**, because 1d
+        will meet it again on other frames.
+
+- [x] **Q6 — A faction is its colour. A tribe is a word in the card's name.**
+
+      Two answers, and neither is the recommended one.
+
+      **Factions are named by colour, full stop:** Green (jungle), Blue (ocean), Red (mountain),
+      Yellow (steppe). Not "colour words are aliases resolved at import" as recommended — the
+      colour *is* the name, and the landscape words are flavour that rules text never uses. So
+      `faction` values are now `green | blue | red | yellow` in the registry vocabulary and in
+      all eight cards, and 1d maps the sheet's `Attr.` column on the way in. `green cards` and
+      `forest-creatures` were never two concepts; they are the same set said two ways.
+
+      **This half was overturned in Q17** — the landscape is the canonical name and the colour is
+      the rendering, so the values are `jungle | water | mountain | valley`. Kept as written
+      because the reasoning below it, about tribes and about one axis rather than two, survived
+      the reversal intact; only which word is canonical changed.
+
+      **Tribes are not a field.** "Your Beetles" means *any card whose name contains "Beetle"* —
+      Supersonic Beetle, Rayguard Beetle, Beetle Matriarch. Membership is readable off the
+      printed card with no keyword and no lookup, which is exactly why it works at a physical
+      table. That kills the recommended `subtypes: []` authored field: authoring it would let the
+      data disagree with the name, and the name is the rule.
+
+      **The i18n trap, and the fix.** Names are localised; "Beetle" is "Käfer" in German. If the
+      engine matched the display string, the tribe would empty out on translation. So:
+
+      - the engine derives membership from the stable **card id** (`beetle_matriarch` contains
+        `beetle`), never from a localised string;
+      - and a **translation constraint** follows — a localised name must keep the tribe word
+        visible, or the rule stops being readable off the card, which was the whole point. A test
+        now enforces both halves together.
+
+      A `tribe` vocabulary (`beetle`, `shieldog`) is in `keywords.json` so the closed set is
+      stated rather than inferred, with display names in `en.json`. 1d extends it as the rest of
+      the set arrives.
+
+      **Known risk, accepted:** substring matching is greedy, so a future card named e.g.
+      "Beetlebane" joins the Beetles whether or not that was intended. That is inherent to a
+      name-based rule and the fix is to rename the card, not to add an override field — an
+      override would reintroduce exactly the data-disagrees-with-name problem this avoids.
+
+- [x] **Q7 — Effect text is hand-authored for v1, with a drift test instead of a template engine.**
+
+      As recommended. Generating text from atoms makes drift impossible but costs real upfront
+      work and stiffens the wording, and the effect model is not settled enough to template
+      against. Revisit when it is; nothing here forecloses it.
+
+      The guard that replaces it: **every keyword a card uses must appear in that card's text** —
+      both the statically declared ones and the ones its atoms invoke. It catches the drift that
+      actually misleads a player (data says Fly, text does not) without pretending to check
+      meaning.
+
+      Two things had to be settled to make that test honest rather than annoying:
+
+      - **Matching is per word, not on the whole name.** Cards inflect what they print: the
+        `GAIN_ROOT` atom is "Gain Root" and Provisions prints "Gain 1 Root".
+      - **Not every atom is a printed keyword.** `MODIFY_STATS` prints as `0/+3/0`,
+        `MODIFY_EFFECT` as "double", `EXTRA_ATTACKS` as "may attack once for each…". Requiring
+        their names in card text would only teach us to disable the test. The registry now
+        carries a `printed` flag saying whether players read the word on a card; it is false for
+        those three plus `MOVED_BY_EFFECT`, which is a rules term and appears on no card.
+
+      The flag is worth more than this one test — it is the line between the vocabulary printed
+      on cards and the vocabulary the engine uses internally, which nothing recorded before.
+
+      **What this deliberately does not check:** whether the text says what the atoms *do*. A
+      card whose text says "gain 2 Root" while its atom gains 3 still passes. Only generation
+      closes that, which is the decision deferred above.
+
+- [x] **Q8 — "Exhaust 3 nearby Symbiosis creatures" is a cost, and they are creatures, not cards.**
+
+      As recommended: a **cost**, requiring exactly 3. With fewer than 3 nearby, the effect is
+      unavailable — the board wipe does not happen at a smaller price. An 8-cost board wipe
+      should be hard to turn on.
+
+      Structurally it moved out of `atoms` and into `cost`, which makes `cost` a second kind
+      alongside `root`: an **exhaust cost** is a target selector whose cards are exhausted to pay.
+      Per Q5 legality is checked before payment, so there is never a partial exhaust to unwind.
+
+      Two things fell out of it:
+
+      - **`side: own` — overturned within the same phase.** The reasoning here was that a cost
+        is paid out of what you control. The owner ruled otherwise: the cost may take a nearby
+        *enemy* Symbiosis creature, and because costs resolve first, that creature is gone before
+        the wipe hits what remains. Their Symbiosis board fuels the card that eats it. Kept here
+        rather than rewritten, because the wrong general principle is the interesting part.
+      - **The wording is "creatures", not "cards"** — the sheet says cards and the owner corrects
+        it. 1d must not overwrite it back, same as Chomper's 2 Root.
+
+      **And it raised Q31.** A cost needs someone to decide to pay it, so a cost on an
+      `ON_EXHAUST` effect only makes sense if exhausting-for-value is the controller's own move.
+      That was never stated, and the opposite reading — any exhaustion fires the staple — would
+      mean the Phoenix's own wipe triggers every enemy staple it exhausts. The test that costs
+      only sit where someone can choose to pay now allows `ACTIVATED` and `ON_EXHAUST`, and says
+      why in the same breath.
+
+- [x] **Q9 — Losing a temporary +HP never kills.** *(recommendation rejected)*
+
+      The recommendation said it dies, via a state-based check after the buff expires. Rejected,
+      on two grounds:
+
+      1. **The End Phase is simultaneous.** The buff expiring and creature damage clearing are
+         the same instant, not a sequence with a lethal gap in it. If you did not die during the
+         turn, you do not die from the turn ending.
+      2. **It has to be trackable on a physical board.** Nobody wants to work out, in cardboard,
+         whether a buff wore off a half-instant before the damage cleared.
+
+      The rule: **a card never dies from losing temporary HP.** If the loss would leave its
+      damage at or above its new maximum, the marked damage is reduced to leave it at 1 HP.
+      Stated for *any* loss of a bonus, not just End Phase expiry — a creature walking out of
+      Frost's aura mid-turn is the same situation and must answer the same way.
+
+      Consequences worth naming:
+
+      - On creatures the second clause is nearly decorative, since their damage clears anyway.
+        It exists for **Harvesters**, which do not clear damage — so an Adamant Pear on your
+        Harvester can permanently erase damage above what its base HP could hold. That is the
+        price of "never die from a wearing-off buff", and it is small: it needs a temporary-HP
+        Fruit and a turn that would otherwise have killed you.
+      - Written into `rules.md`'s End Phase, and into Phase 3's checklist as a test in both
+        directions.
+
+      This also set a general principle now recorded in `CLAUDE.md`: **the physical game is a
+      constraint on the rules, not only on the card frame.** A rule that is correct but needs
+      bookkeeping no table would do is the wrong rule.
+
+- [x] **Q10 — Creatures clear all damage at end of turn. Harvesters never do.**
+
+      Confirms the reading `rules.md` only ever hinted at parenthetically, and for the same
+      reason as Q9: **tracking chip damage across turns on a dozen creatures is not something a
+      physical table will do.** The rule is chosen to be playable, not to be maximally rich.
+
+      It decides how combat feels, so it is worth stating the consequence plainly: **damage that
+      does not kill a creature within the turn is undone.** Creatures are attritional only inside
+      a turn. Trading blows across turns achieves nothing, and the Harvester is the only thing
+      damage accumulates on — which is exactly what makes it the win condition rather than just
+      the biggest creature.
+
+      Balance follows from that, for Phase 4 to watch:
+
+      - Effects that *finish* a creature in one turn are worth more than effects that soften it —
+        multi-attack (Inferno Phoenix, Doralu), Breakthrough, Frenzy, and anything granting a
+        second strike.
+      - Effects that remove a creature without damage — Conqueror's decay, Drain, Paralyze,
+        Exhaust — dodge regeneration entirely and should be priced against that, not against
+        their damage equivalent.
+      - A durable wall (Ice Golem, Turtle Lion) is far stronger than its stat line suggests,
+        because chip damage against it resets every turn.
+
+      Written into `rules.md`'s End Phase — where the rule belongs — rather than left in a
+      parenthetical in the card-layout section. Phase 3 carries the test.
+
+- [x] **Q11 — "Once per turn" is per card instance, and every Fruit needs a Consumer.**
+
+      Yes to both, as recommended.
+
+      **Per card instance.** A per-player counter would cap a seven-Provisions bag at 1 Root a
+      turn and quietly delete the starting economy, so the limiter is scoped to the instance:
+      you may eat every Provisions in your hand, each for its 1 Root. This is the kind of thing
+      that is obvious at a table and easy to implement backwards.
+
+      **A Fruit always needs a Consumer**, including Provisions, which never reads it. On turn
+      one the only legal Consumer is your own Harvester.
+
+      Deliberately **not** modelled as a per-card field. Requiring a Consumer is a property of
+      `type: fruit`, so it is one rule rather than a rule plus an exception — and a field would
+      let a card claim otherwise. Same reasoning as Q6's refusal of an authored `subtypes` field.
+
+      Both written into `rules.md`'s Fruits section, with the tests carried on Phase 3's
+      checklist.
+
+- [x] **Q29 — A query binds once per resolution.**
+
+      As recommended. Within one resolution of an effect, every mention of X is the same number:
+      Apex Ibex's *"Draw (X), then X cards in your hand decay"* draws and decays the same count,
+      and drawing cannot change the number that then decays. A **repeated** resolution is a new
+      resolution and re-reads the board.
+
+      The phrasing is the whole answer. "Bind once per *effect*" would break Q2 — a doubled
+      effect must see the board its first resolution left behind — and "re-evaluate per *atom*"
+      breaks Apex Ibex. Per resolution is the only scope that serves both, which is why it needed
+      stating rather than assuming: each card on its own suggests the wrong general rule.
+
+      Tests carried on Phase 3's checklist, in both directions: a draw that changes the hand size
+      the second X reads, and a doubled effect that re-reads between its two resolutions.
+
+- [x] **Paralyze is deleted.**
+
+      Cut to keep counters off the table. Paralyze needed a token *and* a remembered duration
+      per affected card; exhaustion marks the same state by rotating the card, which is
+      self-evident from across the board and costs nothing to track. **Complexity should come
+      from the cards, not from the bookkeeping.**
+
+      Nothing was lost, because the two were the same effect. The definitions had identical
+      clause lists — cannot move, declare attacks, retaliate, or activate effects — differing
+      only in how long and how it was recorded. The 2026-08 stat pass had already moved Marco off
+      "Strike: Paralyze (2)" onto "Strike: Exhaust the attacked card", so the set had stopped
+      using it before the keyword was removed.
+
+      What this settles by implication: **exhaustion may target an opponent's cards.** Coralwhipper
+      and Marco both exhaust the card they strike. And the End Phase untaps only the **active
+      player's** creatures — `rules.md` said "untap each creature", which was ambiguous and, read
+      the other way, would have made exhausting an enemy pointless. So:
+
+      - exhausting your own card costs you the rest of *this* turn;
+      - exhausting an enemy card costs them their *next* turn with it;
+      - which is what makes "cannot retaliate" in the definition load-bearing rather than dead
+        text: Coralwhipper strikes, exhausts, and the follow-up attacks come in unanswered.
+
+      This leaves **Q31 more important, not less.** With no Paralyze, enemy exhaustion is the only
+      lockout in the game, so whether an `ON_EXHAUST` staple fires when the *opponent* exhausts
+      the card decides whether that lockout is a tempo attack or a gift.
+
+- [x] **Q31 — A staple fires only when its controller exhausts the card themselves.**
+
+      Exhausting is a **move you make**, and the card frame says so: the exhaust row carries a
+      turn-arrow glyph, the same way the once-per-turn row carries a (1). An opponent exhausting
+      your card inflicts the state and triggers nothing.
+
+      Without this, every enemy-exhaust effect would pay its own victim — strike a Coralwhipper
+      and its controller collects the 1 Root and the Draw off its own staple. It also keeps Q8's
+      costs coherent, since a cost needs someone who chose to pay it.
+
+- [x] **Q30 — The frame's white (1) is the once-per-turn marker, not a Root cost.**
+
+      Answered by reading Coralwhipper's frame, which shows all three effect rows at once:
+
+      | Glyph | Row | Trigger |
+      |---|---|---|
+      | ∞ | permanent effect | `PERMANENT` |
+      | (1) | once per turn | `ACTIVATED` |
+      | turn arrow | when you exhaust it | `ON_EXHAUST` |
+
+      Three glyphs, three rows, and they map exactly onto the spreadsheet's three effect columns
+      and onto the `trigger` vocabulary 1b already chose. Root is a separate **green** symbol —
+      the buy cost in the top-right corner and the gain on Coralwhipper's exhaust row are both
+      green; the once-per-turn (1) is white.
+
+      So Nobb's Teleport was never priced at 1 Root: the glyph read as a cost in 1b was the
+      once-per-turn marker, which is why that effect already carried `once_per_turn: true`. Q5
+      reached the same conclusion from the owner's word; this is the evidence for it.
+
+      **What it means for 1d:** the frame is not merely authoritative over the sheet (Q16), it is
+      *structured* — an importer can read a card's triggers off the glyph column rather than
+      inferring them from which spreadsheet column the text sat in.
+
+- [x] **Retaliation survives its own exchange.**
+
+      A strike and its retaliation are **one exchange**, and nothing resolving inside it can take
+      the retaliation away: a creature exhausted, pushed or moved by the very attack it is
+      defending against still strikes back. Resolve the exchange, then apply what the effect did.
+
+      Without it, "Strike: Exhaust the attacked creature" means attacking with total impunity
+      forever — and on Coralwhipper, whose 1 damage is undone every turn anyway by Q10, that is
+      risk-free lockdown on a 2-cost with no decision in it. With it, Coralwhipper takes the
+      retaliation, and parking a big creature where tapping it costs the Coralwhipper is real
+      counterplay.
+
+      Stated about **retaliation**, not about Strike ordering, on purpose: Dan Root-Induced grants
+      "Strike: +1/0/0", and a damage buff must resolve *before* damage. A blanket "Strike effects
+      resolve after the exchange" would break that card. It also generalises to Push, which has
+      the identical hole.
+
+      **This is also what makes tapping safe to read.** The objection to rotating cards was that
+      a tapped card's border arrows point the wrong way — but a tapped card cannot attack,
+      retaliate or trigger, so its range never needs reading. The one remaining hole is cards
+      that read *another* card's range, which is Q32.
+
+- [x] **Q32 — An exhausted card projects no range for any other card's effect.**
+
+      As recommended, generalising the wording Jump already used. Rayguard Beetle's "may attack in
+      range of your Beetles" ignores an exhausted Beetle; Temporal Shifter's "in range of your
+      mountain cards" ignores exhausted mountain cards. An exhausted card is out of range of everything
+      and a reference point for nothing.
+
+      This closes the last hole in tapping as a physical marker. The objection to rotating cards
+      was that it rotates their printed arrows — but if a tapped card neither acts nor projects,
+      **its orientation never has to be read by anyone**, and the rotation is pure signal: this
+      card is out until it untaps.
+
+      Jump's "one of your own *unexhausted* cards" stops being a special case and becomes an
+      instance of the general rule.
+
+---
+
+## Closed in Phase 1b — the shared-Aedyn economy
+
+- [x] **Q24 — The Aedyn reshuffles from the Observation decay. Player decay never returns.**
+
+      Neither listed option — not "reshuffle once then hard stop" and not "never reshuffle, treat
+      it as a clock". The answer is a **restriction on the source**, and it turns out to need the
+      decay piles separated first.
+
+      **There are four decay piles.** The table layout gives each player a column: shared Aedyn
+      deck in the middle, then that player's 3-card Observation, then that player's **Observation
+      Decay** — so a card decaying off a row lands on the pile it already sits beside, with
+      nobody reaching across the table. Separately each player keeps their own **Decay Zone** for
+      the battle, as `rules.md` describes.
+
+      - The Aedyn refills from **both Observation Decay piles** when it runs out.
+      - A player's Decay Zone feeds **nothing**. Owned cards decay permanently — that is the
+        entire Drain/Decay distinction.
+      - Therefore **a starter card can never reach the Aedyn**, and this needs no rule of its own:
+        a starter can only decay out of a hand, deck or field, and that route ends in a pile the
+        Aedyn never draws from. A bought Aedyn card is owned now and does not go back either.
+
+      Why unlimited rather than once: a hard stop is a second rule, and the loop it guards against
+      may not be worth doing. **Mill stops being a win condition** and becomes a tempo attack on
+      the opponent's row, which is the healthier shape anyway — mill-to-stall was the outcome
+      worth designing out, and this does it without a clock.
+
+      For the engine: the decay zone is **per owner and per side**, never global, so any effect
+      counting decayed cards must name which of the four; and the mid-game reshuffle is a seeded
+      random event the replay log has to record.
+
+- [x] **Q25 — The cross-buy surcharge stays flat, and that is the mechanic.**
+
+      No scaling. The +1 Root is fixed for the whole game, and the changing *relative* weight is
+      the point rather than a decay in the rule's usefulness.
+
+      Early, 1 Root is a third of a turn's income: your own Observation is the safe buy and
+      reaching across is a real cost. Late, the surcharge is rounding — so **nothing on your side
+      of the table is safe any more**, and the opponent's row is effectively a second row they
+      can take from. The tax reads as a rising threat rather than an "early-game threat,
+      late-game freebie", which was the framing that made the question look like a problem.
+
+      Phase 4 still watches the flat tax against the flat 1-Root refresh valve, since both are
+      priced in the same currency and one dominating the other is measurable rather than
+      arguable.
+
+---
+
+## Closed in Phase 1b — ahead of the 1d import
+
+- [x] **Q12 — Root is canonical. "Mana" is a spreadsheet-only word.**
+
+      The importer renames on the way in; nothing in the repo has to change, because *Mana*
+      appears in no file — only in all 133 rows of `Stat Analysis.xlsx`, whose `(N Mana)` effect
+      notation becomes `(N Root)`.
+
+      Worth stating rather than assuming, since it is the kind of rename that gets half-applied:
+      the 1d importer must also catch `Mana` inside effect *text*, not just in the cost column.
+
+- [x] **Q13 — `TODO_LONGSHOT` is named Blind Spot.**
+
+      Longshot was rejected, and so were both listed alternatives, for the same reason: *Longshot*,
+      *Standoff* and *Siege* all advertise **reach**, and reach is not what the keyword says. The
+      card's pattern already states how far it hits. The entire content of the keyword is the
+      **hole up close** — so the name is the hole.
+
+      **Blind Spot**: the adjacent ring is the card's blind spot. It cannot hit what stands next
+      to it, which is also exactly why it cannot retaliate against an adjacent striker — one image
+      covers both halves of the rule instead of the second half needing to be memorised
+      separately.
+
+      Renamed everywhere: `BLIND_SPOT` in `keywords.json`, `keyword.blind_spot.*` in `en.json`,
+      `keywords.md` regenerated, `CLAUDE.md`'s frame-legibility section and the ROADMAP sign-off
+      line. The `TODO_` prefix is gone, which was the point of putting it there.
+
+- [x] **Q14 — `x` is the four diagonals. `^x2` no longer exists.**
+
+      Confirmed rather than inferred, which was the point of asking: `x` means top-left,
+      top-right, bottom-left, bottom-right — `NE=1, SE=1, SW=1, NW=1` in the radial encoding.
+
+      So `x` is the diagonal counterpart of `O`: `O` is all eight neighbours at reach 1, `x` is
+      the four corners only. Added to `CLAUDE.md`'s translation table with both facts, because
+      the pair is easier to remember than either glyph alone.
+
+      This mattered beyond attack patterns: **summon range uses the same encoding**, and Bronn
+      Root-Induced's summon range is `x`. Guessing "diagonals" wrongly would have put a
+      Harvester's summon tiles in the wrong four places.
+
+      The `^x2` half was already dead — the 2026-08 stat pass rewrote the sheet's contiguous
+      reach as `(1,2)` throughout, which is the existing `N=2`.
+
+- [x] **Q15 — Feastweaver is `<\ />`. Copies 2 and 3 are the typo.**
+
+      `W=1, NW=1, NE=1, E=1` — a four-way fan with **no forward attack**. The card hits both
+      sides and both forward diagonals and cannot hit the tile straight ahead of it, which is a
+      real shape rather than a transcription artefact: something walks up the middle lane at it
+      and Feastweaver cannot answer.
+
+      The `<^>` of copies 2 and 3 is what a mistake looks like — it drops the diagonals and adds
+      the one direction the card is defined by not having. Corruption loses detail; it rarely
+      invents a hole this specific.
+
+      **No heuristic follows from this.** "The more specific copy wins" would be a rule invented
+      from one data point, and the next disagreement may well be the sheet catching up rather
+      than drifting. The 1d importer still **hard-fails** on duplicate rows that disagree, and
+      each one gets adjudicated the way this one was.
+
+- [x] **Q16 — The spreadsheet is authoritative now. The frames were folded into it.**
+
+      The question assumed the two sources would keep diverging. They did not: the owner
+      reconciled `Stat Analysis.xlsx` against the printed frames on 2026-08-19, so **1d imports
+      the sheet directly** rather than parsing it and then reconciling. No list of "which cards
+      are printed" is needed, which was the expensive half of the recommendation.
+
+      Verified rather than assumed, by re-reading the file. Base Nobb — the row that forced this
+      question — now reads **2/5/1 with an empty summon cell**, exactly what 1b transcribed off
+      the frame. One cell still differed, and the owner ruled for the sheet:
+
+      **Nobb's attack pattern is `\^/`, and the transformation trades it away.** Base Nobb attacks
+      straight ahead and on both forward diagonals; Root-Induced Nobb is `\ /` and cannot attack
+      straight ahead. So the transform is +1/+1 **and the loss of the forward attack** — an
+      upgrade carrying a real downside, which is worth recording precisely because it reads like
+      a transcription slip. `nobb_apprentice.json` updated to `N=1, NE=1, NW=1`.
+
+      **The importer's one hard stop** is what the owner asked for: duplicate names whose rows
+      disagree. A full scan of all 145 First Set rows found exactly one — Feastweaver, already
+      answered in Q15. Everything else is internally consistent, so 1d can trust the sheet and
+      fail loudly on the narrow case where it cannot.
+
+- [x] **Q17 — Factions are landscapes. The place names are places. There is no advantage wheel.**
+
+      Three answers, and the first one **reverses half of Q6**.
+
+      **Superseded in part:** the green faction's landscape name is **Forest**, not Jungle —
+      see *The green faction is Forest* below. Everything else in this entry stands.
+
+      **The landscape is the name:** Jungle, Water, Mountain, Valley. Q6 had made the colour
+      canonical and demoted the landscapes to flavour; the owner prefers it the other way, and
+      the reason holds up — the world is made of landscapes, while a colour is how a frame prints
+      one. `faction` values are now `jungle | water | mountain | valley` across the registry, all
+      eight cards and `en.json`. The colours survive as the frame's visual coding (green, blue,
+      red, yellow), so nothing about reading the board changes.
+
+      Q6's structural half is untouched: still **one** faction axis, so "your mountain-creatures"
+      and "your red cards" remain the same set — `mountain` is simply now the name and `red` the
+      rendering.
+
+      **Steppe is Valley.** The `Attr.` column says Steppe, cell J15 says Valley, and Valley wins;
+      1d maps it on the way in. *Ocean* for Water is dropped in the same breath.
+
+      **Tenagu, Owiya, Balson Peaks and Lowica are places** — the Jungle place, the Water place,
+      the Mountain place, the Valley place. Locations in the world, never rules text, and now
+      recorded that way in the two `keywords.json` notes that had called Formation and Ambush
+      "Lowica/White" and "Tenagu/Green" mechanics.
+
+      **No advantage wheel.** `Jungle > Water > Mountain > Valley > Jungle` on the Overview sheet
+      is not a mechanic. Nothing reads it, and combat maths ignores it — which was the half of
+      this question that could have changed every damage calculation in the game.
+
+      **What it opened:** the owner wants a Harvester's faction to matter mechanically, and
+      floated a home-faction discount in the Observation. That is a new rule rather than an answer
+      to this one, so it is **Q33**.
+
+- [x] **Q18 — `ENTER` fires when the card enters the field. It is used once, not twelve times.**
+
+      The definition, from the owner: **the effect triggers when the card enters the field.** That
+      matches what `rules.md` and the registry already said, so nothing about the keyword changes.
+
+      The count did change, in the opposite direction from expected. Scanning all 145 First Set
+      rows for the word finds 13 hits, and **12 of them are not this trigger** — they are
+      `Enter Root-Induced State when ...` in column P, which is the *transformation condition* and
+      is already modelled as `transformation.condition`. Column P is titled "Effect 4 (Evolution,
+      Harvester specific)", so the sheet is consistent; the English word is simply overloaded.
+
+      **Exactly one row uses the trigger:** Nobb Root-Induced, `Enter: Heal (2), Jump`. And it
+      sits in column M, the *Permanent* column — more evidence for Q30 that the frame's glyph
+      column is authoritative over which spreadsheet column the text landed in.
+
+      **1d must not conflate the two.** An importer matching `/^Enter/` produces twelve Harvesters
+      with a phantom ENTER trigger and no transformation condition, which is the worst possible
+      failure: every card still imports and every Harvester is wrong.
+
+      **The wider worry is settled too.** The question was really "if `ENTER` is missing, what else
+      is?" — the same scan found effect text on every row but one (Ricon Root-Induced, now Q34),
+      so the columns are not systematically incomplete.
+
+      **One thing it turned up for the engine:** the four transformation conditions are HP ≤ 3,
+      buying a 7+ card from the Observation, 3+ Symbiosis cards nearby, and *the enemy Harvester
+      transforming*. That last one is self-referential — one flip can cause the other — so the
+      state-based check has to re-run until the board is stable rather than evaluating once.
+      Written into `CLAUDE.md`'s transformation section.
+
+- [x] **Provisions is four faction variants of 7, not one card of 28.**
+
+      Found by the same scan. Provisions occupies 28 rows — 7 each in Jungle, Mountain, Steppe and
+      Water — identical apart from the `Attr.` column, which reads like a duplicate conflict and
+      is not one.
+
+      Each faction's starter bag holds **its own** Provisions, tagged to that faction. This is not
+      cosmetic: it decides whether "your Jungle cards" counts the seven Provisions sitting in a
+      Jungle bag, and a Jungle bag is mostly Provisions. The alternative — one colourless card —
+      would have needed a nullable `faction`, a new field shape with its own rules, for a card
+      that would then count for nothing.
+
+      1d writes four cards. The hand-written `provisions.json` is the Jungle one and keeps its
+      current id until 1d picks the naming scheme for the set.
+
+- [x] **Q34 — Ricon Root-Induced is effectless on purpose. The transformation removes a drawback.**
+
+      Not an unfinished card. Base Ricon reads *“Each time you play a creature, Discard a card”*
+      — a **cost attached to summoning** — and the Root-Induced form simply does not have it. The
+      payload of the transformation is the deletion, which is why the effect columns are empty.
+      Same pattern as Nobb, whose Teleport loses its self-damage clause on transforming; a
+      Root-Induced form is not obliged to gain anything.
+
+      What the empty row is actually worth: Ricon's summon cell is `<>`, so he has **two summon
+      tiles, left and right**, and summon capacity is the number of free summon tiles you control
+      rather than one a turn. Base Ricon pays a card for every creature he puts down; Root-Induced
+      Ricon gets **two summons a turn for free**, against the one a normal Harvester manages. The
+      flanks are arguably strong squares to arrive on, too. That is a large payload written as an
+      absence.
+
+      **A second half the question missed, found on re-reading both rows:** base Ricon has **no
+      Range cell at all** — he cannot attack — and Root-Induced Ricon's reads `\^/, / v \`, six
+      directions at reach 1. So the transformation also grants an attack pattern from nothing. The
+      row is only effectless in the effect columns; it is not a blank upgrade.
+
+      Two things for 1d, both of which would otherwise get “fixed” by a well-meaning importer:
+
+      - **An empty effect row is valid input, not a parse failure.** No `TODO` stub for row 76,
+        and no stub for its empty Range cell on row 75 either.
+      - Base Ricon's text still says **Discard**, which 1a ratified into deletion (Discard is Drain
+        applied to a card in hand). The importer rewrites it — that instruction stands unchanged.
+
+      **Kept as printed, flagged for playtesting**, not for redesign: unconditional two summons a
+      turn is the kind of thing that reads fine and measures badly, so Phase 4's first balance pass
+      watches Ricon's win rate and board size specifically.
+
+---
+
+## Closed in Phase 1d — housekeeping
+
+- [x] **Q28 — The 300-line file limit is about code. Data files are exempt.**
+
+      Adopted as recommended. `CLAUDE.md`'s Conventions section now says so explicitly rather
+      than leaving `keywords.json` (~900 lines) and 71 card files in permanent violation of a
+      rule nobody intended to apply to them.
+
+      The reason the limit exists is that a unit of **behaviour** should be small enough to hold
+      in your head at once, and a file is the unit you open. A data file has no such unit: nobody
+      reads `keywords.json` through, they look one entry up. Splitting it to hit a line count
+      would add a "which file is ABSORB in?" question that does not currently exist, and buy
+      nothing — the registry is already indexed by `id`, which is a better index than a filename.
+
+      The limit still bites where it should. The 1d importer was split into six modules under
+      `engine/tools/importer/` for exactly this reason, and the split is by how each part fails
+      — reading the sheet, decoding the attack art, parsing printed text — rather than by line
+      count, which is what the rule is trying to produce.
+
+      One consequence worth stating, since it is the obvious next argument: **the card set is
+      still split into folders, and not because of this rule.** `shared/cards/` is organised by
+      `(source, type)` so a human can navigate it, and that layout is asserted by a test. Had the
+      300-line limit applied to data, the split would have been driven by size instead and would
+      have cut across the kinds of card, which is the wrong seam.
+
+- [x] **Q53 — `CLAUDE.md` is architecture only. The rules split in two.**
+
+      Adopted, with the owner's two amendments. `CLAUDE.md` went from **677 lines to 268**.
+
+      **`rules_overview.md` must be enough to play.** That was the amendment that shaped the
+      split: the overview is not a summary with the interesting parts elsewhere, it is the whole
+      game — so the shared Aedyn deck, the three-card Observation, the cross-buy, the refresh
+      valve, the four decay piles and Harvester transformation all moved *into* it, out of
+      `CLAUDE.md` where a playtester would never have found them. A playtester should be able to
+      sit down with that one file and play. `rules_in_depth.md` is what you open when a question
+      comes up at the table, not before.
+
+      **Three destinations, not two**, because the *Resolved decisions* block was two subjects
+      wearing one heading:
+
+      - `rules_overview.md` — the game.
+      - `rules_in_depth.md` — edge cases and precise rulings. Damage and the End Phase,
+        exhaustion's three sub-rules, transformation as a state-based check that re-runs until
+        stable, factions and tribes, the economy's intent.
+      - `effect-model.md` — how a card is *encoded*. It gained attack patterns and the ASCII
+        reading, the frame's glyph column, the frame-legibility principle, effect-text drift, the
+        one-schema decision and `repeat`-means-repeat.
+
+      **What `CLAUDE.md` kept**, per the new ruling now written at the top of it: the stack, the
+      hard architectural rules, the design frame, the variance model, the build order, the
+      conventions, and an index of where everything else went. Plus one new hard rule — the card
+      JSON is the source of truth — because that is exactly the kind of thing an agent gets wrong
+      on an unrelated task if it is not in front of them.
+
+      **The rule that keeps it from regrowing**, which is the actual answer rather than the
+      cleanup: *a decision belongs in `CLAUDE.md` only if an agent would get the next unrelated
+      task wrong without it*, and *the reasoning for a ruling lives in `closed-questions.md`
+      exactly once* — `CLAUDE.md` may state a ruling, never re-argue one. Both are written into
+      the file itself, in a section called "What goes in this file".
+
+      Timed before Phase 2 deliberately: Phase 3 adds rules faster than any other phase, and it
+      is cheaper to add them to the right file than to move them afterwards.
+
+      **Follow-on, same pass: project management moved out of `shared/`.** `shared/` exists for
+      what the engine and client consume, and a roadmap is not that. `ROADMAP.md`,
+      `open-questions.md`, `closed-questions.md` and `Stat Analysis.xlsx` now live in
+      `project_management/`, leaving `shared/docs/` holding only the rules, the effect model, the
+      generated glossary and the archived PDF. The spreadsheet went with them because nothing in
+      `shared/` reads it any more — it is the historical import source and a balance-analysis
+      artefact, and `card_export.xlsx` is generated alongside it for the same reason.
+
+      The three question-integrity tests in `test_keywords.py` failed on the move and were
+      repointed, which is the small proof that the split is real rather than cosmetic: something
+      does depend on those files, and it is the test suite rather than the game.
+
+---
+
+## Closed after Phase 1d — import stubs
+
+- [x] **Q39 — Decaying replaces exhausting. `(Decay)` is a price, not a trigger.**
+
+      Confirmed as recommended, on the owner's own evidence: **no card in the set has both a
+      decay effect and an exhaust effect.** So the two never have to coexist on one frame, and
+      the reading the 1d importer took stands — `(Decay):` is a cost and the effect it prices is
+      `ACTIVATED`.
+
+      **Where it prints was settled straight afterwards, and not where the trigger implies.**
+      Exhaust and decay share the frame's **third row** — the one that means *spend this card* —
+      and are separated by glyph rather than by row: the turn arrow for exhausting, its own
+      symbol for decaying. The price, not the trigger, is what puts an effect there; filing a
+      decay-priced effect by its `ACTIVATED` trigger would put those five cards one row too high.
+      The second glyph earns its place because the difference is permanence, and a player should
+      not have to read the text to find that out.
+
+      The general statement, which is what makes this a rule rather than five transcriptions: a
+      card that decays does **not** also exhaust. They are alternative ways of spending the same
+      card. A decayed card is in the Decay Zone with nothing left to turn sideways, so a frame
+      drawing both glyphs on one row would be charging twice for one activation.
+
+      Ratifies `decay` as the fourth cost kind alongside `root`, `exhaust` and `drain` — Q5
+      listed three on the evidence available in 1b, and this is the same shape, a selector whose
+      cards are spent.
+
+      **What changed on disk:** the five cards — Venomplum, Aquagem, Dreadcoil Leviathan, Turtle
+      Lion, Enigma Berries — lost the `$todo` note flagging the reading, since the reading is now
+      the rule; the importer stopped emitting it; and the rule is written into
+      `rules_in_depth.md` under Exhaustion. The modelling itself did not move a byte, which is
+      the point — 1d guessed, said so on every affected card, and the guess was right.
+
+- [x] **Q40 — `ON_KEYWORD_TRIGGERED`, the one trigger that takes a parameter.**
+
+      Adopted as recommended. Every other trigger names a board event; this one names *another
+      effect firing*, so it carries `trigger_params` alongside `trigger`. Doralu Twinhorn, Doralu
+      Root-Induced and Turtle Lion are modelled, and the three `$todo` stubs are gone.
+
+      The engine was already committed to the idea — the query vocabulary has carried
+      `count_of_events {event: "keyword_triggered"}` since 1c, so a keyword firing is an
+      observable event whether or not anything watches for one. Q40 only adds the watching.
+
+      **Two things the modelling forced, neither of them in the recommendation:**
+
+      - **`side` is required on `trigger_params`.** *Whose* Conqueror is not a detail a card may
+        leave to the widest reading — the same rule the schema already applies to a filtered
+        selector, and for the same reason. Doralu watches `own`, because handing the opponent's
+        conquering creature a second attack would be a card that harms its owner. Turtle Lion
+        watches `any`, which is what the registry note on Lie in Wait already said it did, and
+        the damage lands wherever its controller points it regardless.
+      - **`role: "source"` joined the event roles** — the card whose keyword fired. Doralu grants
+        the extra attack to *that* creature, and none of `intruder`, `defender`, `victim` or
+        `attacker` names it. `attacker` was the near-miss and is wrong: Conqueror fires on a
+        drain, which need not have come from an attack, so the role would be a lie in exactly the
+        cases that make the card interesting.
+
+      The schema ties the parameter to the trigger in both directions, so neither half can drift
+      from the other. The effects print in the **permanent** row: nothing is activated, the card
+      simply watches. The drift test now also requires an effect's text to name the keyword it
+      watches, since that is the whole condition for it firing.
+
+- [x] **Q41 — Three prohibitions, three different answers. No general RESTRICT atom.**
+
+      Adopted as recommended, and the recommendation's own argument held up: each of the three
+      dissolved into something else, which is why a catch-all would have been a fourth thing
+      nobody needed.
+
+      | Card | Prints | Is |
+      |---|---|---|
+      | Granite Magora | "your creatures don't take damage this turn" | `ABSORB` over all your creatures, with a duration |
+      | Abyssal Tempora | "can only be eaten by blue cards" | not an effect at all — an eligibility rule |
+      | Dan | "can't summon until end of turn after using this effect" | `PREVENT_SUMMON`, the one new thing |
+
+      **Abyssal Tempora needed a field after all, and that is not a contradiction.** The rule
+      lives in the legality code, as recommended; what the legality code cannot do is read *which*
+      cards out of prose, so the parameter lives on the card as `eaten_by`. Q11 refused a per-card
+      field for "a Fruit needs a Consumer" because that is true of every Fruit and a field would
+      let one claim otherwise. This is the opposite case: it is true of exactly one Fruit.
+
+      **It is a `where`, not a colour-or-type field.** The owner asked whether the property should
+      carry a faction or a type; the answer is that `where` already says both, plus tribe, keyword
+      and cost, so reusing it means no new vocabulary and a Harvester-only or Beetle-only Fruit
+      works the day someone prints one. `null` on the other sixteen, stated either way so a
+      restriction cannot be lost by omission, and **silent about side** — a Consumer may be the
+      opponent's card and a restriction names a kind of card, never an owner.
+
+      **`PREVENT_SUMMON` targets a card.** The summon step belongs to the Harvester, so
+      `{select: "self"}` says *this Harvester cannot summon this turn*, which is what Dan means,
+      and the atom stays card-targeted like every other. Kept narrow on purpose: one prohibition,
+      one atom, generalise when a second card prohibits a second thing.
+
+      **What it turned up:** `ABSORB` still cannot tell Bulwark Shieldfruit's *next* damage from
+      Granite Magora's *all* damage — the new `duration` separates how long, not how many times.
+      Raised as **Q55**.
+
+      **One printed line changed.** Granite Magora's row now reads *"Absorb all damage to your
+      creatures this turn"* rather than *"Your creatures don't take damage this turn."* Same rule,
+      but Absorb has a glossary entry with a consequence the plain wording hides — absorbed damage
+      does not count as damage taken — and a player who cannot see the word cannot look it up. The
+      per-row drift test is what caught it.
+
+- [x] **Q42 — Mobilize already said it. No `PUT_ON_TOP_OF_DECK` atom.**
+
+      Adopted as recommended, and then further: the owner's instruction was to use the keyword if
+      one already exists, and one does for **both** halves, not just the delayed one. Mobilize is
+      "when you take this from the Observation it goes on top of your deck instead of into the
+      Drained Zone" — which is the whole of what Rayguard Beetle's immediate clause says too. So
+      the recommended `PUT_ON_TOP_OF_DECK` was not added. Two ways to say one thing is what the
+      registry exists to prevent, and the registry had already spotted this itself: the notes on
+      MOBILIZE and OBSERVE both said in 1a that these clauses *were* Mobilize written longhand.
+
+      All three cards are now one shape:
+
+      ```json
+      {"effect": "GRANT_KEYWORD", "target": {"select": "next_acquired"},
+       "params": {"keyword": "MOBILIZE", "duration": "END_OF_TURN"}}
+      ```
+
+      **`next_acquired` is the one addition** — a selector naming a card that does not exist yet,
+      resolved when the acquisition happens. It is *acquired* rather than *bought* on purpose:
+      Rayguard's Observe is free and still counts. That one word is what lets "the next card you
+      acquire" be an ordinary grant instead of a new category of pending effect, which is the
+      half of the recommendation that mattered.
+
+      **Rayguard Beetle needs no back-reference.** The grant is placed *before* the Observe in the
+      atom list, so it looks forward onto the card the Observe acquires. The other ordering would
+      have needed an atom that reads what the atom before it did — Q43's problem, and not one
+      worth borrowing to solve this one.
+
+      **One reading, since confirmed by the owner.** Trunkswinging Prowler's grant is bounded to
+      the turn although its text prints no bound, matching Valorheart Berries, which prints "this
+      turn". An unbounded pending effect is exactly the bookkeeping no table would do, so the
+      physical-playability constraint decided it and the owner ratified it.
+
+- [x] **Q43 — A condition may sit on an atom. Three cards, three different mechanisms.**
+
+      Adopted as recommended, and the recommendation's two pieces both landed: an optional
+      `condition` on an atom, with the same grammar the effect already uses, and one new `select`
+      value, `previous_target`, for the card an earlier atom resolved on.
+
+      What the recommendation did not predict is that **only one of the three cards needed the
+      back-reference**, which is the same shape Q41 had — one question, three mechanisms:
+
+      | Card | Actually reads | Modelled as |
+      |---|---|---|
+      | Thunderhoove | the card the previous atom decayed | atom `condition` over `{select: "previous_target"}` |
+      | Crowngourd | whether the Consumer triggered Conqueror this turn | atom `condition`, but over an ordinary event count |
+      | Granite Magora | the card it just damaged | **no atom condition** — `ON_DAMAGE_DEALT` with an effect condition |
+
+      **`where` was relaxed onto the unfiltered selectors**, and this is the change with the
+      widest reach. The old rule forbade `where` anywhere except `one`/`all`/`exactly`/`up_to`.
+      The honest rule is narrower: `of` and `side` are how candidates are *found*, so they belong
+      to those four; `where` *narrows what was already picked out*, so it belongs anywhere except
+      `none`, where nothing was picked. That one relaxation expresses both Thunderhoove's "was it
+      a Mountain card" and Magora's "was the thing I damaged a Harvester", as `count_of` compared
+      against 1 — **without** a new `matches` condition, which would have been a second way to
+      say something `compare` already says. The schema's own note against a bespoke
+      `stat_at_most` is the precedent.
+
+      **`count_of_events` gained `keyword` and `by`.** Crowngourd forced both. `where` filters the
+      card an event was *about* — Doralu's transformation counts cards bought at 7+ — and there
+      was no way to name the card that *did* it, nor which keyword fired. `where: {has_keyword:
+      "CONQUEROR"}` is the trap: a card that merely has Conqueror may have triggered anything.
+
+      **Granite Magora changed rows.** The sheet had it in the once-per-turn column; nothing
+      about "if this card damages Harvesters" is activated, so it is a trigger and prints under
+      the ∞. Q30 settled that the frame's glyph outranks the column, and this is the second card
+      to exercise it after Nobb Root-Induced's `Enter:`. **Worth a look at the frame** — if the
+      printed glyph is the white (1), the reading is wrong and the clause means something else.
+
+      A note for Phase 3, since it reads like a bug and is not: Magora now carries **two**
+      `ON_DAMAGE_DEALT` effects, its own and Breakthrough's. They compose — Breakthrough is how a
+      Magora that killed a creature reaches the Harvester in the first place, which then satisfies
+      its own rider.
+
+- [x] **Q44 — `chooser` on the selector. Whose cards and who picks are different questions.**
+
+      Adopted exactly as recommended. `side` says whose cards are eligible; `chooser` says who
+      points at one. Timid Megalodon is the only card in the set where they disagree — your
+      effect, their creatures, their choice — which is the whole argument for a field rather than
+      a special case: one word, and the two-context resolver 1c already built does the rest.
+
+      Two constraints keep it from spreading:
+
+      - **Omitted means the resolving player**, and no card writes `"resolver"` out. A default
+        that is also spellable would be two ways to say one thing.
+      - **Only on `one`, `exactly` and `up_to`.** `all` takes every match and nobody chooses
+        anything, so a chooser there would be decoration.
+
+      The `where: {zone: "field"}` on Megalodon's target is doing real work rather than restating
+      the default: "one of his creatures **on the field**" excludes the ones already in hand or
+      drained, and Q19's answer about where a Fruit goes will decide whether more effects need to
+      say this out loud.
+
+- [x] **Q45 — `GRANT_EFFECT`, and the split between an effect and a printed row.**
+
+      Adopted as recommended. `GRANT_KEYWORD` hands out a flag; this hands out a whole triggered
+      effect with a trigger, target and params of its own. Dan Root-Induced gives his Jungle
+      creatures `Strike: +1/0/0`, and it is his entire payload — the argument for not deferring a
+      one-card atom is that a Harvester which does nothing after transforming cannot be balanced
+      in Phase 4.
+
+      **What it forced was a schema split, and that is the part worth keeping.** The granted
+      record is an `effect_shape`: the effect record *without* `text_key`. A text key is a claim
+      on a printed row, and a granted effect has no row — the granting card's row prints it. The
+      same split retired a hack next door: the canonical keyword expansions in
+      `effect_shapes.json` are templates rather than rows, and the test that validates them had
+      been injecting a placeholder text key to get them through. Now it validates them as what
+      they are.
+
+      **One transcription reading, and it changed a printed word.** The card says "your
+      Forest-creatures". *Forest* is not a faction name anywhere in the game — Q17 settled the
+      four as Jungle, Water, Mountain and Valley, with green/blue/red/yellow as the frame's
+      colours. Dan is Jungle, and a Harvester buffing its own faction is the obvious design, so
+      it is modelled as `{faction: "jungle"}` and the row now reads "your Jungle creatures". A
+      player cannot look up a faction the game never names.
+
+- [x] **Q46 — `ON_SUMMON`.**
+
+      Adopted as recommended. Ricon's "each time you play a creature, Discard a card" is its only
+      user today, but the summon step is one of the three things a turn is made of, and the
+      trigger will be wanted again.
+
+      Bare word, no parameter — a trigger fires for the events of the card carrying it, so "each
+      time **you** play a creature" needs nothing said out loud. That keeps `ON_KEYWORD_TRIGGERED`
+      the only parameterised trigger, which was Q40's whole point.
+
+      The Discard half was already ratified in 1a: it is Drain over `zone: hand`, and 1a
+      instructed that Ricon's text be rewritten to say so. Done — the row now reads "drain a card
+      from your hand", which is also what makes it pass the drift test.
+
+      **Cleared a stale marker while here.** Ricon Root-Induced carried a `$todo` saying its empty
+      effect columns were "more likely a gap in the sheet than a card that does nothing. Check the
+      frame." Q34 checked, and ruled the emptiness deliberate: the transformation's payload is the
+      **deletion** of this very drawback. The note contradicted a closed ruling, so it is gone.
+
+- [x] **Q55 — `ABSORB` gains `times`.**
+
+      Adopted as recommended. Two optional caps on different axes: `amount` bounds how much of
+      one hit is prevented, `times` how many hits are prevented at all. Both omitted mean
+      unlimited, so Bulwark Shieldfruit says `times: 1` and Granite Magora says nothing.
+
+      Without it Bulwark read as the far stronger card — a 3-cost Quick Fruit making its Consumer
+      immune for a turn, rather than eating one hit. The rejected alternative, a duration value
+      meaning "until it fires once", would have put a count inside the time axis and stopped
+      composing with the two real durations.
+
+- [x] **Q49 — X is the player's choice. Draw as many as you like, decay the same number.**
+
+      The owner's ruling, and neither of the readings the question guessed at. **Decaying means
+      the cards do not come back**, so the card sells depth for selection: draw as deep as you
+      need and pay for it out of the same hand. Two uses, and they are opposite ends of a game —
+      a last all-out attack that has to find exactly the right card, or a quiet turn spent
+      slimming the bag so the cards you kept come round faster.
+
+      That makes the printed card complete after all. Nothing says what X counts because **X is
+      not a count** — every other X in the set is defined in its own sentence because every other
+      X is a reading, and this one is a decision.
+
+      **A fifth dynamic value, `choose`.** Q4 made any int on a card either a literal or one
+      dynamic object; the four that existed all read the board, and this one asks the player.
+      `min: 0` is written out because declining is a real option. No `max`: the card prints no
+      cap, so what can actually be drawn is a legality question — the same division of labour
+      that puts `eaten_by` on a Fruit and the eating rule in the legality code.
+
+      **It makes Q29 load-bearing rather than convenient.** "A value binds once per resolution"
+      was nearly free while every X was a board read: the second read would usually give the same
+      answer. With a choice it is the rule that makes the card work at all, since two bindings
+      would be two different numbers and "draw 5, decay 2" is not what the card says. Both
+      mentions are written as the same expression and bound once, and a test pins that.
+
+      Modelled on the exhaust row, where the sheet had it. Worth noting for Phase 4: exhausting
+      forfeits the attack, so the all-out-attack use costs Apex Ibex's own 5 damage that turn.
+
+- [x] **Q50 — Verdant Scalehunter's buff lasts until end of turn.**
+
+      Adopted as recommended. A permanent, repeatable board buff on a 2-cost creature is not a
+      card, and every other activated stat buff in the set states its expiry. The row now prints
+      the duration rather than leaving it to be inferred.
+
+      **`side: any`**, following the printed "all nearby cards" and Inferno Phoenix's precedent
+      for the same phrase — a neighbouring enemy Symbiosis card is buffed too. That reads as a
+      drawback and is arguably the point: Symbiosis is the mechanic named after mutual benefit,
+      and it gives the mirror match a real question about where to stand.
+
+- [x] **Q51 — Bronn's Shieldog is mandatory, and an effect brings its own summon legality.**
+
+      The owner's ruling, and it dissolved the question rather than answering its three parts
+      one at a time.
+
+      **It is not an activation, so `quick` is not what it needed.** Quick says *when you may
+      activate* — either player's turn, as a response. This effect sits on the **permanent** row,
+      so nothing is activated and nothing may be declined: the Shieldog is summoned. A
+      once-per-turn row would have been the optional version. That is the difference between the
+      two glyphs doing real work, and it is why `quick` stays `false` on a card whose whole point
+      is that it happens in the opponent's turn.
+
+      Modelled as `PERMANENT` with `condition: {is_active_player: false}`, which is what "in your
+      opponent's turn" means, and `SUMMON` with `duration: END_OF_TURN`, which is what "sacrifice
+      it at the end of this turn" means. **No end-of-turn trigger was needed** — the expiry is
+      the summon's lifetime, not a second effect waiting to fire. That was the third of the
+      question's three gaps and it turned out not to be a gap.
+
+      **The transcription worry was not a conflict.** Bronn's printed summon arrow points west
+      while his effect summons in front, and the question assumed one of the two was stale. Both
+      are right: the arrow governs his ordinary **Summon Step**, and the effect carries its own
+      destination. Nothing needs re-reading off the frame.
+
+      **The general rule, which is the part that outlives these two cards:** *an effect that says
+      where a card goes is not bound by any summon arrow.* If a card's text names a destination,
+      that destination is legal; only the tile being occupied stops it. A future card reading
+      "may be played in front of your Harvester" works with no arrow there. Written into
+      `rules_in_depth.md` with its two corollaries — an effect-summon does not consume your
+      Summon Step, and a mandatory effect is not an offer.
+
+      **Two open questions got sharper, and neither is new.** Q36 gains a better test case than
+      Symbiosis: if the tile in front is occupied when the opponent's turn starts and frees up
+      mid-turn, does the Shieldog appear then? Q20 stops being occasional — Bronn makes a token
+      every opponent turn for the whole game, so whether a token reaches the Decay Zone decides
+      whether that pile fills with cards nobody bought.
+
+      **1a's outstanding instruction is finally carried out.** Sacrifice was ratified into
+      deletion in 1a — it is Decay applied to your own card — with a note that Bronn Houndmaster
+      be rewritten to say so. The row now reads "it decays at the end of that turn".
+
+- [x] **Q52 — Ricon's attack drops to 0. Rayguard Beetle's blank Range cell is deliberate.**
+
+      Two cards, two different answers, which is why the question kept them together.
+
+      **Ricon: attack 1 → 0**, as recommended and for the owner's reason — it is the more
+      intuitive card. His Range cell is blank, so the attack value was data he could never use:
+      a stat that reads as a threat on the table and does nothing. Zero says what the card does.
+      It also sharpens what he is. Base Ricon pays a card for every creature he plays and cannot
+      attack at all; the Root-Induced form drops the drawback *and* gains a six-direction
+      pattern, so the transformation goes from "cannot fight" to "fights from six sides", which
+      is a much clearer payload than a +1 would have been.
+
+      Not filed as a rebalance. Nothing about how the card plays changes, because an attack value
+      with no range was already unusable — this is the data catching up with the frame.
+
+      **Rayguard Beetle: the blank cell is correct as printed.** Its range is *borrowed* —
+      "this creature may attack in range of your Beetles" — so there is nothing to print on it.
+      The empty cell is the card working, not a gap in the sheet.
+
+      **The borrowing itself moved to Q47**, because it needs the same missing primitive Temporal
+      Shifter does: `in_range_of` takes an anchor (`self`, `consumer`, `event`) and neither card
+      has one — both want the range projected by *a set of cards a selector picks out*. Q47 was
+      already about that gap for a destination; it now covers attack legality too, which is the
+      harder half, since a card whose geometry is a function of the board rather than a printed
+      pattern is a genuinely new thing and has to interact with Q32's "an exhausted card projects
+      no range".
+
+- [x] **The green faction is Forest. Jungle and the colour words are both retired.**
+
+      The owner's ruling, and the cards were right all along: Dan Root-Induced prints "your
+      Forest-creatures", and Q16 already says the frame outranks the spreadsheet, which called it
+      Jungle. Q17's half-answer stands otherwise — the landscape is the name, the colour is the
+      rendering — but the landscape word for green is **Forest**.
+
+      **This overturned a change I had made two questions earlier.** Q45 rewrote Dan
+      Root-Induced's printed row from "your Forest-creatures" to "your Jungle creatures", on the
+      grounds that a player cannot look up a faction the game never names. The reasoning was
+      right and the direction was backwards: the fix was to name the faction Forest, not to
+      rename the card.
+
+      `faction: "jungle"` is now `"forest"` in the vocabulary, the schema, all 71 cards and every
+      selector that filters on it; `provisions_jungle` is `provisions_forest`; `faction.forest.name`
+      is "Forest". Both older words survive in one place only — the importer's `FACTIONS` and
+      `FACTION_WORDS` maps, so that re-reading an old copy of the sheet still lands on the right
+      word, the same way *Steppe* has mapped to Valley since 1d.
+
+      **The colour goes with it.** Rules text never says "green cards"; it says Forest cards.
+      Temporal Shifter was the last card printing a colour and now reads "your Forest cards". The
+      colours are the frame's visual coding and nothing else.
+
+- [x] **Q47 — `in_range_of` takes a selector. One change, two cards, two different uses.**
+
+      Adopted as recommended, including the check it asked for first: **`in_range_of` does mean
+      the same thing about a tile as about a card.** A card is in range when the tile it stands on
+      is, so the tiles are the primary object and the card predicate is the derived one. There is
+      no second geometry, which is what made the rest of the answer cheap.
+
+      | Card | Prints | Wants |
+      |---|---|---|
+      | Temporal Shifter | "move to a tile in range of your Forest cards" | a destination inside that union |
+      | Rayguard Beetle | "may attack in range of your Beetles" | its whole attack range, borrowed |
+
+      `in_range_of` now takes an anchor **or a selector**, whose cards' ranges are unioned. Q32
+      applies per lender: an exhausted Beetle projects no range and so lends none, which
+      `rules_in_depth.md` had already used as its worked example of that rule before there was a
+      card doing it.
+
+      **`chosen_tile` gained a `where`, over its own two-predicate vocabulary.** Not the card
+      `where`: a tile has no faction, keyword or cost, and reusing that one would let a card ask
+      a tile whether it is exhausted. `tile_where` holds exactly the two geometric predicates,
+      which are the two that mean anything about a tile. Only `chosen_tile` takes it — the other
+      two locations each name a single tile, so there would be nothing to narrow.
+
+      **`EXTEND_RANGE` for Rayguard**, as recommended: a permanent effect rather than a pattern.
+      It **adds** the lent union to the card's own pattern instead of replacing it, so a card with
+      no pattern ends up with exactly the lent one and a card that had one would keep it. That is
+      what makes the empty Range cell (Q52) come out right rather than needing a special case.
+
+      With this the import group is down to Q48 alone.
+
+- [x] **Q48 — `any_of` is the OR, and `is_self` is the card that is its own target.**
+
+      Not as recommended, and the owner's design intent is why. The question's fallback was that
+      the base form is simply the weaker card and should be re-worded to `and/or` — a text change
+      instead of a model change. The owner rules the opposite: **base Butch whirls one, and
+      Root-Induced whirls one or two**, and that difference is the whole reason the
+      transformation is worth taking. So the exclusivity is the card, and it has to live in the
+      data rather than only in the printed sentence.
+
+      **The recommendation's "easy half" was not easy.** Modelling `and/or` as two `up_to: 1`
+      atoms needs a selector whose candidate set is exactly the owning card, and there was none:
+      `select: "self"` names that card but is mandatory — it cannot be declined, so it cannot be
+      the optional half of "and/or" — and no predicate identified the owner, since `nearby` and
+      `in_range_of` both *exclude* their anchor. Both halves needed something, not just the base
+      form.
+
+      Two additions, each answering a different half:
+
+      - **`any_of` inside `where`** — the OR 1c deferred, spelled like the condition grammar's
+        existing `any_of` so it is one idea in two places rather than a new one. "Butch or a card
+        in range" is two **disjoint** candidate sets, which no amount of ANDing joins.
+      - **`is_self` as a predicate** — the owning card as something a filter narrows *to*, rather
+        than a mode that selects it. That is the piece that lets `up_to` make it optional.
+
+      **Rejected: `include_self: true`**, which the question recommended. It widens where every
+      other member of `where` narrows, which reads wrong on a line people scan quickly; and it
+      still would not have given the Root-Induced form its optional self, so it solved the
+      smaller half of the problem and left the larger one.
+
+      **The two-atom split is load-bearing, not stylistic.** `up_to: 2` over the union would let
+      Root-Induced whirl *two cards in range*, which the card does not say. One slot per
+      candidate set is what makes it "one of each, either or both". The base form's `exactly: 1`
+      over the union is what makes it "one, not both", so the exclusivity costs no extra rule.
+
+      One thing deliberately not enforced: the owner describes the Root-Induced form as 1–2
+      targets, but both effects are once-per-turn activations, so choosing zero is the same as
+      not activating. The floor of 1 is descriptive, and an engine that checked it would be
+      forbidding something a player can do anyway by doing nothing.
+
+      **`is_self` and `select: "self"` are close enough that someone will try to collapse them**,
+      so the distinction is written into `effect-model.md` and pinned by a test: the first is a
+      filter and can be optional or combined, the second is always exactly one card and can be
+      neither.
+
+      With this **every 1d import stub is modelled** and no card in the set carries a `$todo`.
+
+- [x] **Doubling is idempotent. `repeat` states, it does not multiply.**
+
+      Left open on Thunderstorm Behemoth's card since 1b and marked a Phase 3 chain question:
+      with two Behemoths on the field, do Symbiosis effects resolve four times or twice? The
+      owner rules **twice**. The card says Symbiosis effects trigger twice, and a second card
+      saying the same thing does not say something bigger.
+
+      So `repeat` is a **state the effect asserts**, not a multiplier that composes. That
+      overturns a note that had been sitting in the registry since 1c — *"composition is by
+      nesting: two doublers on one effect are four resolutions, which is what resolve-N-times
+      buys by not special-casing"* — which was a general claim made from the shape rather than
+      from a card. The card's own sentence is the better authority.
+
+      Nothing in the set is affected: the Aedyn holds one Behemoth. The rule matters for the
+      shape, not for this card.
+
+      **Deliberately undecided:** what happens when a suppressor (`repeat: 0`) and a doubler
+      (`repeat: 2`) name the same keyword. Nothing in the set does — Crimson Nightstalker
+      suppresses Lie in Wait, Behemoth doubles Symbiosis — so no rule was invented for it. The
+      obvious answer if a card ever needs one is that suppression wins, since "doesn't trigger"
+      is absolute, but that is a guess and is recorded as one.
+
+- [x] **`MODIFY_EFFECT` states a duration. Crimson Nightstalker did not work without one.**
+
+      Not a refinement — a card that was broken as modelled. `repeat: 0` said Lie in Wait
+      resolves zero times and said nothing about when that stops, so one Nightstalker exhausting
+      once turned the keyword off **for the rest of the game, for both players**. Three copies of
+      it are in the Aedyn and four cards carry Lie in Wait, so it was not a corner case.
+
+      It hid behind the other three users, all **permanent auras** — Thunderstorm Behemoth and
+      both Eery forms — where the effect's own permanence carries the duration and the question
+      never arises. A one-shot that changes a lasting state is what exposes it, and there is
+      exactly one.
+
+      `duration` is now required, as it already was on `MODIFY_STATS` and `GRANT_KEYWORD`: a
+      change with an unstated end is the bug, not the default. Nightstalker is `END_OF_TURN`; the
+      three auras are `PERMANENT`.
+
+- [x] **Thunderstorm Behemoth doubles YOUR Symbiosis effects. The text changed, not the data.**
+
+      The `side: own` reading has stood unconfirmed since 1b, next to a printed row saying "all"
+      — the card and the data disagreeing, which is the drift Q7 exists to prevent, in the one
+      form the keyword test cannot catch. The owner ratified `own` and the row now reads **"Double
+      your Symbiosis effects."**
+
+      **The distinction from Verdant Scalehunter is geometry**, which is what makes this a rule
+      rather than a preference. Q50 read that card's "all nearby cards with Symbiosis" as `any`,
+      buffing an adjacent enemy included — but *nearby* is eight tiles, so who gets hit is a
+      positional trade-off the player chooses by where they stand. Behemoth's has no geometry at
+      all: board-wide and unconditional, `any` would not pose a decision, it would tax the card
+      whenever the opponent happened to be holding Symbiosis cards out of the same shared Aedyn.
+      That is variance the player cannot act on, and the design frame asks cards to reward
+      decisions.
+
+      **Eery keeps `any`**, ruled alongside this one. Both Eery forms are the same shape as
+      Behemoth — a board-wide permanent keyword-doubler — and they double *everyone's* Lie in
+      Wait. So the two cards differ, on purpose.
+
+      **Which turns out to leave the set with one rule and no exceptions: the printed text
+      decides `side`.** "Your X" is `own`, an unqualified "all" or "a card" is `any`, "your
+      opponent's" is `enemy`. Checking all 71 cards after the fact, every atom in the set already
+      obeyed it — Behemoth was the *only* card whose text and data disagreed, which is exactly
+      why fixing the text rather than the data was the right call. It bought a rule instead of
+      an exception, and a test now pins it.
+
+      The geometry argument above is still the reason Behemoth is *designed* as "your" rather
+      than "all". It is not the modelling rule; the text is.
+
+---
+
+## Closed in Phase 2 — the protocol spec
+
+Five questions closed here, and every one of them because the **state schema had to hold the
+answer**. A zone a spent Fruit goes to, a zone a token may never be in, a flag Lie in Wait reads,
+a chain that can be responded to, a selector that decides how wide a wipe is — none of these could
+be left open by a document whose job is to say what a game looks like at a moment.
+
+- [x] **Q19 — a spent Fruit goes to its owner's Drained Zone.**
+
+      As recommended. Venomplum, Aquagem and Enigma Berries each print a separate `(Decay):`
+      clause, which is only worth printing if decaying is the *opt-in* — a bigger payoff bought
+      by giving the card up for good. Draining by default is what makes those three clauses mean
+      something, and it keeps an expensive Fruit a reusable engine piece rather than a one-shot.
+
+      It also keeps one rule for the whole zone system rather than a Fruit exception: a card
+      leaves play by draining unless something says decay, exactly as a creature does.
+
+- [x] **Q20 — a token ceases to exist and enters no zone.**
+
+      As recommended, and Q51 is what makes it matter: Bronn summons a Shieldog **every opponent
+      turn, for the whole game**. A token that reached the Decay Zone would leave twenty of them
+      in it by the late game, and every "let a drained card decay" and every count over the pile
+      would have to step around cards that were never bought and never drawn.
+
+      This is a **schema constraint, not only a rule**. A token has no owner's deck to return to
+      and no pile it belongs in, so `type: "token"` may only ever hold `zone: "field"`, and
+      `state.json` says so — a token anywhere else fails validation rather than being caught by a
+      rule nobody wrote down.
+
+- [x] **Q21 — Jump, Swap and Teleport are *Moved by Effect*. Fly is not.**
+
+      Teleport was the one the rules never stated, and it is *Moved by Effect* like the other
+      two. The line is not about distance or about crossing occupied tiles: it is about **who
+      decided**. Fly changes what an ordinary move may pass over, and the move is still the
+      card's own Movement Step; Jump, Swap and Teleport all put a card somewhere because an
+      effect said so.
+
+      Lie in Wait keys off this, so an instance carries `moved_by_effect_this_turn` in the state
+      snapshot — a flag that has to exist somewhere, and would otherwise have been re-derived
+      from the action log every time it was asked for.
+
+- [x] **Q22, in part — a Fruit may be eaten in response to its Consumer dying.**
+
+      Answered by the chain, without a rule of its own: **a chain resolves from the back**, so a
+      Quick effect added after the lethal one resolves before it. If the order allows the
+      response to be added, it works; if it does not, it does not. That is the general mechanism
+      doing its job, and inventing a "may respond to death" rule would have been a second way to
+      say the same thing.
+
+      **Q22 stays open** on its other half — chaining several Fruits onto one Consumer at once.
+      That one is about ordering and simultaneity rather than legality, and it wants Q23's
+      priority windows first.
+
+- [x] **Q35 — Inferno Phoenix drains creatures, not cards.**
+
+      `of: "card"` becomes `of: "creature"`, and the `type_not: "harvester"` predicate goes with
+      it: the Harvester is not a creature (`rules_overview.md`), so the exclusion stops being
+      something the card has to say.
+
+      Worth recording precisely, because the reason given and the effect are different things.
+      The Harvester was **already** excluded by that predicate, so the card as modelled was never
+      the automatic win it looked like. What the ruling actually removes from the sweep is
+      **tokens and attached Fruits** — the wider reading 1c flagged and left to this question.
+
+      One consequence is forced rather than chosen: a Fruit set on a creature the wipe drains
+      goes with its Consumer. It has nothing left to sit on. That is a property of the board, not
+      of the Phoenix, and it holds for any effect that removes a Consumer.
+
+      A `fix(cards)` commit rather than `balance(cards)`: this corrects a selector that was wider
+      than the card meant, it does not retune a card that worked.
+
+---
+
+## Closed in Phase 2 — the chain
+
+The two questions Phase 3 could not start without. Both were answered together because the second
+turned out to be a special case of the first, and the recommendation was built from Yu-Gi-Oh's
+chain — taking its structure, and rejecting the parts that exist to support a card pool this game
+does not have.
+
+- [x] **Q23 — Chain priority windows.** Yu-Gi-Oh's chain, sized to the cards that use it.
+
+      **What the set actually asks for, counted before anything was decided:** three effects in
+      the whole First Set can respond to anything — Bulwark Shieldfruit, Fire Berries and Vortex
+      Bloom, all Fruits, all `(Quick)` — and **all three are answers to a Strike.** Seventeen more
+      effects fire off a board event. That is the entire job. Every ruling below is sized to it,
+      and the sizing is the decision: a chain built for a game with a face-down trap zone would
+      have cost the same to design and far more to play.
+
+      **The structure is Yu-Gi-Oh's, and most of it was already here.** Resolve from the back;
+      links; costs and targets locked at activation (Q5 had already gone further than YGO, since
+      an effect with no legal target is not activatable at all); two speeds, which is exactly
+      Spell Speed 1 versus 2; triggers forming a new chain after the current one resolves, which
+      is the checkpoint transformation already used. What was missing was only the window rule and
+      what happens when the board moves under a locked target.
+
+      **What was deliberately not taken from Yu-Gi-Oh:**
+
+      - **A third speed.** No card responds to a response. Skipped permanently rather than
+        reserved, because a tier nobody needs still has to be explained to every player.
+      - **Face-down responses.** There is no set zone, so the only unknown is whether the opponent
+        holds one of three Fruits — and after Phase 2 their hand is a count, not a mystery. The
+        chain here is a timing rule, not a bluffing game, and the priority machinery YGO needs to
+        support bluffing would be pure overhead.
+
+      **The rulings**, all of which are now in
+      [`rules_in_depth.md`](../shared/docs/rules_in_depth.md):
+
+      1. **Only Quick effects may join a chain.** A normal effect starts one and never joins one.
+         Without this, `(Quick)` would mean only "in the opponent's turn" while every other effect
+         kept full response rights in your own — three cards pay for that word on their frame. It
+         costs the turn player something real: you cannot hold a normal effect back to see the
+         answer and then commit. You could always have activated it first.
+      2. **A window per link.** Adding a link opens a window; the **active player** is asked
+         first, then the other; adding another link opens a new window on top. The chain resolves
+         when a window completes with nobody adding.
+      3. **Either player may chain, including to their own link.** Taken from YGO against the
+         original recommendation, which had proposed offering only the opponent. It is what makes
+         eating Fire Berries and then chaining Bulwark Shieldfruit onto it legal, and that is the
+         intended way to stack answers.
+      4. **The active player is asked first**, which is the same rule as the trigger ordering
+         below. One principle used twice rather than two rules — and it is the half of ruling 2
+         that only became a question once 3 was answered, since "the offered player declines"
+         stops naming anybody once both are offered.
+      5. **Buying is not a link.** It is not an effect, so nothing responds to it and it cannot
+         happen while a chain is open.
+      6. **Locked targets can go stale.** At resolution, missing targets are skipped; if every
+         target is gone the link does nothing; the price is never refunded. This is what makes
+         Vortex Bloom worth 1 Root — whirl the defender and the attacker's printed pattern no
+         longer reaches it.
+      7. **Triggers wait for the chain to empty**, then go on together as a new chain with its
+         own windows, then the state-based checks run, then the whole cycle repeats until nothing
+         changes. The loop is load-bearing rather than defensive: Turtle Lion watches Lie in Wait
+         fire and both Doralu forms watch Conqueror, so a trigger firing is routinely what fires
+         the next one.
+      8. **Simultaneous triggers: the active player's go on first, and each player orders their
+         own.** Two Lie in Wait creatures seeing the same enemy step into range is an ordinary
+         board state, and which fires first can decide whether the second still has a target.
+      9. **A window with no legal response is not a window.** Engine-side and invisible at a
+         table — nobody offers a response to an opponent holding no Quick Fruit. It is what stops
+         Phase 6 from acquiring a decision point after every single move.
+
+      **It cost the protocol exactly one addition**, which is the useful measurement. Phase 2 had
+      reserved `pending.chain`, `pending.decision` and `pending.priority` without knowing the
+      answer, and the window rule needed none of them changed: `priority` next to `active_player`
+      already says which half of a window is open, and a link arriving is what opens the next.
+      What was **not** foreseen is ruling 8 — ordering simultaneous triggers is a *player
+      decision*, so the pool has to exist in the state while they decide. Hence `pending.triggers`
+      and the `ORDER_TRIGGERS` decision kind, answered by `CHOOSE` with an `order` in one shot
+      rather than one pick at a time.
+
+- [x] **Q22 — Chaining several Fruits onto one Consumer.**
+
+      Answered by Q23 rather than beside it, which is why it was worth waiting: **each Fruit is
+      its own link**, so the ordinary rule applies and the last one eaten resolves first. No Fruit
+      exception and no second ordering rule.
+
+      The consequence is the part to sign off on, because it surprises people: a Fruit added later
+      **cannot** see what an earlier one did, while the earlier one sees the later one's result.
+      If Fire Berries' +2 attack is to be counted by something, that something goes on the chain
+      *before* the Berries. That is LIFO doing what LIFO does, and the alternative — Fruits
+      resolving in the order they were eaten — would have been a second ordering rule that
+      contradicts the one printed in the overview.
+
+      Two Fruits changing the same stat both apply and the changes **add**. No cap, no "most
+      recent wins"; `modifiers` on an instance is a list for this reason.
+
+      The other two halves closed earlier, in Phase 2: a Fruit may be eaten in response to its
+      Consumer dying (the chain resolving from the back already gives it), and a Fruit on the
+      opponent's card was ruled in `rules_overview.md`. Ruling 1 above narrows the first of those
+      — only a `(Quick)` Fruit can actually make that response.
+
+---
+
+## Rebalances
+
+Card changes made for balance reasons rather than to fix an error. Each also has a
+`balance(...)` commit; this is the summary.
+
+- [x] **Starter creatures produce 2 Root on exhaust, not 1.**
+
+      At 1 Root a starter creature was strictly dominated by Provisions: identical output, but
+      the creature first has to occupy a summon tile, reach the field, and then forfeit its
+      attack and movement to pay out, while Provisions pays from hand for free.
+
+      That made the removed 7-Provisions/3-creature rule a **floor rather than a ceiling** —
+      nothing explained why a bag would hold any creatures at all, and the optimum drifted toward
+      9 or 10 Provisions. At 2 Root a creature becomes an investment with a payback period.
+
+      No measured effect yet; Phase 7 telemetry does not exist. Verification is Q26.
+
+- [x] **Coral Koi-Dragon loses Fly, keeps Shoot High.**
+
+      The 2026-08 stat pass rewrote the sheet's permanent-effect cell from `Fly, Shoot High` to
+      `Shoot High` alone. An 8-cost 3/8/2 that both shot over units *and* moved over them had no
+      board-position counterplay at all; with Shoot High only, its reach is unchanged but it can
+      once again be walled off.
+
+      No measured effect yet; Phase 7 telemetry does not exist.
+
+- [x] **Inferno Phoenix: drain 3 nearby Symbiosis creatures, drain all enemy cards.**
+
+      Was "exhaust 3 nearby Symbiosis cards, exhaust all enemy creatures". Both halves changed.
+
+      **Why not exhaust-the-enemy:** a 6-cost permanent that shuts down the enemy board every
+      turn for a price that refunds itself — the three tapped creatures untap at your own End
+      Phase, and you were not attacking with them on a wipe turn anyway — is a lock rather than a
+      card.
+
+      **Why draining the cost fixes it:** the price is now permanent and self-limiting. It eats
+      the Symbiosis creatures that power the Phoenix's own "attack once for each nearby Symbiosis
+      card", so using it weakens the card that used it. A haymaker you assemble for, not a
+      per-turn engine.
+
+      **Why draining the enemy board is nonetheless fair at that price:** compare Abyssal Tempora,
+      a 7-cost Fruit that drains *all* creatures including yours, one-shot. The Phoenix hits one
+      side but pays three of its own creatures and needs three nearby Symbiosis creatures to
+      exist in the first place.
+
+      The cost may be paid with **either side's** nearby Symbiosis creatures, which is the sharp
+      bit: draining an enemy Symbiosis creature both pays the price and removes a card before the
+      wipe resolves. It also gives the Symbiosis mirror a genuine dilemma about parking Symbiosis
+      creatures near an opposing Phoenix.
+
+      No measured effect yet; Phase 7 telemetry does not exist.
+
+      **Narrowed by Q35 in Phase 2** to *all enemy creatures*, which is what "cards" had been
+      standing in for: tokens and attached Fruits were never meant to be in the sweep. The
+      balance argument above is unaffected — it was always about the enemy board.

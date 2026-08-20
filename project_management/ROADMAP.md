@@ -1,0 +1,541 @@
+# Roadmap
+
+Build order for the Aedyn Climb digital prototype. See `CLAUDE.md` for architecture and
+rules decisions.
+
+Design and rules questions are **not** tracked here. Open ones live in
+[`open-questions.md`](open-questions.md), numbered Q1–Q55 so they can be answered by reference;
+answered ones move to [`closed-questions.md`](closed-questions.md) with the reasoning. This file
+tracks only *work*.
+
+**Principle: each phase is a decision point.** Do not merge phases. A wrong choice is cheap
+to fix at the end of its own phase and expensive to fix three phases later.
+
+**Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done
+
+---
+
+## Phase 0 — Setup `[x]`
+
+- [x] Repo created (private), `.gitignore` per directory
+- [x] Godot 4.7 installed (standard build, not .NET), Compatibility renderer
+- [x] VS Code + `geequlim.godot-tools`, language server connected
+- [x] `CLAUDE.md` written
+- [x] Source material in `shared/docs/` (`rules.md`, `Stat Analysis.xlsx`, board image)
+
+---
+
+## Phase 1 — Card schema `[x]`
+
+The schema is the foundation everything else hangs off. Get it wrong and every later phase
+inherits the mistake.
+
+### 1a. Keyword inventory `[x]`
+
+- [x] Extract every keyword from `rules.md` and all sheets of `Stat Analysis.xlsx`
+- [x] Deduplicate into one list; flag which have a rules definition and which do not
+- [x] Separate **implemented** from **Ideas sheet only** (Ambush, Charm, Double Strike, Hide,
+      Hurt, Immovable, Leap, Sweeping Blow) — the effect model must not harden around a
+      partial list
+- [x] Decide which idea keywords are in scope for v1
+
+**Result: 46 entries** in `shared/protocol/keywords.json` — 36 `v1`, 7 `reserved`, 3 `deferred`.
+(All 14 proposed definitions were ratified; three of them — Discard, Sacrifice, Exploration —
+were ratified *into deletion*, which is why 49 became 46.)
+English strings in `shared/locales/en.json`; glossary generated to
+`shared/docs/keywords.md` by `engine/tools/gen_keyword_doc.py`; contract enforced by
+`engine/tests/test_keywords.py`. The glossary was removed from `rules.md`, which now holds
+procedure only.
+
+Decisions taken:
+
+- **v1 scope** = the 133-row First Set playable end to end.
+- **Idea keywords:** the 7 cheap ones (Immovable, Hurt, Double Strike, Ambush, Charm, Leap,
+  Sweeping Blow) are `reserved` — a trigger or flag slot exists, no engine handler until a card
+  needs one. **Hide is `deferred`**: face-down creatures mean hidden information *on the field*,
+  which Phase 2's per-player view (hands and decks only) does not cover. Revisit at Phase 2.
+- **14 undefined terms** got definitions, all **ratified**. Three were ratified into deletion:
+  **Discard** is Drain applied to a card in hand, **Sacrifice** is Decay applied to your own card,
+  and **Exploration** was a cut mechanic whose mention survived in the chain rules. The importer
+  must rewrite Ricon, Royal Sovereign and Bronn Houndmaster accordingly in 1d.
+- **Keywords are separate from rules.** The registry is the source of truth; `keywords.md` is a
+  build product and is never hand-edited.
+- **i18n from day one.** The registry holds `name_key`/`text_key` only.
+
+Naming signed off in Q13: `TODO_LONGSHOT` is now `BLIND_SPOT`.
+
+### 1b. Hand-written cards `[x]`
+
+Chosen to break the schema, not to be representative. Written **by hand**, not via importer.
+Eight cards in `shared/cards/`, each carrying a `$todo` list of what it could not settle.
+
+- [x] **Coral Koi-Dragon** — two keywords + an effect that triggers *another card's* effect
+- [x] **Nobb, the Forest's Apprentice** — DNA transformation condition
+- [x] **Nobb, Root-Induced** — the transformed state; `ENTER` on a non-summon
+- [x] **Adamant Pear** — a Fruit: no stats, targets a Consumer
+- [x] **Inferno Phoenix** — variable count ("once for each nearby Symbiosis card")
+- [x] **Thunderstorm Behemoth** — an effect that *modifies other effects*. The real test.
+- [x] **Chomper** — starter card, exercises the null-cost path (`source: "starter"`,
+      CONQUEROR + TAUNT, exhaust effect producing 2 Root)
+- [x] **Provisions** — the minimal Fruit and the only `source: "starter"` + `type: "fruit"` card;
+      no attack, HP or movement at all
+- [x] `engine/tests/test_cards.py` — 17 contract tests, including the card → keyword **foreign
+      key** that 1a deferred. It landed here rather than in 1c because it only needed cards to
+      exist, and it is the check that stops a card inventing a keyword the engine cannot run.
+
+**Card shape proposed by these eight** (1c formalises it as JSON Schema):
+
+```json
+{ "id", "name_key", "text_key",
+  "source": "starter|aedyn", "type": "harvester|creature|fruit|token",
+  "faction", "cost", "copies", "stats", "attack_pattern", "summon_pattern",
+  "keywords": ["FLY"],
+  "effects": [ { "trigger", "once_per_turn", "atoms": [ { "effect", "target", "params" } ] } ],
+  "transformation": { "into", "condition" } }
+```
+
+**Decided here:**
+
+- **A starter's cost is `null`, not `0`.** The sheet writes `0`, but it writes `0` for Harvesters
+  too, and those are certainly not purchasable — so the `0` is filler for *not applicable*. `null`
+  keeps starters out of any effect reading "cards costing 2 or less". Closes the `CLAUDE.md`
+  question.
+- **`atoms` is an ordered list.** Adamant Pear resolves a Root gain *and* a buff from one
+  activation, so `{trigger, effect}` was never going to be enough.
+- **The sheet's three effect columns are one field, not three.** Permanent / Once-per-turn /
+  Triggered-when-Exhausted become `trigger: PERMANENT | ACTIVATED | ON_EXHAUST` plus an
+  `once_per_turn` flag. Two fields would let a card claim to be both.
+- **Exhausting is a trigger source**, not only a cost — every starter creature hangs an effect
+  off it. Modelled as `ON_EXHAUST` so all effects keep one shape.
+
+**Four keywords the cards proved were missing**, added to the registry (now 50 entries):
+
+- `GAIN_ROOT` — `v1`. The most common effect in the game had no entry, because `rules.md` never
+  names it and the sheet writes a bare `(N Mana)`.
+- `TRIGGER_EFFECT`, `MODIFY_EFFECT`, `EXTRA_ATTACKS` — `proposed`. These are precisely what 1c
+  exists to settle; see below.
+
+### 1c. Settle the effect model `[x]`
+
+The question to actually answer this phase: **how does an effect atom represent a target?**
+
+Targeting varies far more than the effects themselves: "a creature in range", "all nearby cards
+with Symbiosis", "the Consumer", "any card on the field", "your opponent's Harvester". Make
+targeting a **first-class schema field**, not prose in a description. Everything downstream
+depends on it — legality checks, the RL action space, and UI targeting highlights.
+
+**Handed up by 1b**, in order of how much each constrains the model. Every one of these was
+*answered* during 1b — the reasoning is in [`closed-questions.md`](closed-questions.md), and
+group A of the open list is empty. What remains below is modelling work, not decisions:
+
+1. **`MODIFY_EFFECT`, effects as operands.** Thunderstorm Behemoth doubles Symbiosis effects,
+   so effects must be things other effects can take as arguments. Q2 settled what *doubling*
+   means — resolve the whole effect twice, never multiply the numbers inside it — but the
+   modelling job of making effects addressable operands is still 1c's.
+2. **`TRIGGER_EFFECT`, triggers as addressable objects.** Coral Koi-Dragon fires another card's
+   Lie in Wait on demand, so a trigger cannot be a branch inside the code that owns it. This is
+   why the model cannot be "run the effect where the event happens". Q3 settled the ruling —
+   either side's effect, triggering player chooses, targets measured from the owning card — and
+   in doing so added a requirement: a target selector needs an owning card *and* a choosing
+   player, which can differ.
+3. **Parameters that are queries.** Inferno Phoenix reads its attack count off the board. Q4
+   settled the shape — any `int` param takes a literal or one query from a closed vocabulary —
+   and Q29 the scope: evaluated once per resolution and bound. 1c models it; the rules are made.
+4. **Activation costs.** Q5 settled the rule — the cost is part of the activation, so an effect
+   with no legal target is not activatable and refunds never arise — and also established that
+   no card actually has one, Nobb's included. The field stays; the notation waits for a card
+   that needs it.
+
+- [x] `shared/protocol/card_schema.json` — JSON Schema for one card
+- [x] All eight examples validate against it, and every `$todo` in `shared/cards/` is either
+      resolved or promoted to a numbered question in `open-questions.md`
+- [x] Symbiosis, Lie in Wait, Conqueror, Breakthrough, Frenzy, Strike, Enter all expressed as
+      `{trigger, effect, target, params}` — **no special cases**
+
+**Exit criteria met.** The reasoning is in [`effect-model.md`](../shared/docs/effect-model.md); the artefacts:
+
+- `shared/protocol/card_schema.json` — the contract. `$defs/selector` is the answer to the
+  question 1c asked, and the two-context rule (owner anchors the geometry, resolver makes the
+  choice) is written into it.
+- `shared/protocol/effect_shapes.json` — the canonical expansion of the seven keywords, each
+  **transcribed from a printed card** rather than invented, plus all four transformation
+  conditions in one shared `compare` grammar.
+- `engine/tests/test_card_schema.py` — 33 tests: cards validate, shapes validate as ordinary
+  effects, and the schema's enums are checked against the registry's `vocabularies`, since the
+  words are duplicated across the two files on purpose.
+
+**Decided here, beyond the checklist:**
+
+- **A number may be a query, and so may a condition.** `stat_of` and `value_of` joined the closed
+  query vocabulary, which let one `compare` shape express every transformation condition and
+  Symbiosis's "while another Symbiosis card is nearby". No bespoke `stat_at_most` survived.
+- **`target` is hoisted out of `params`** into a fixed field on the atom, and a keyword either
+  declares a `target` param or writes `{select: "none"}` — checked by the arity test that 1a and
+  1b both deferred for want of a target grammar.
+- **Not every keyword is an effect.** Taunt, Fly, Swift, Blind Spot and Venomous are flags the
+  legality, movement or combat code reads; they never happen at a moment, so they carry no shape.
+  Conqueror and Breakthrough do happen at a moment and became triggers (`ON_DRAIN`,
+  `ON_DAMAGE_DEALT`), the second of which needed the new `MOVE` atom.
+- `TRIGGER_EFFECT`, `MODIFY_EFFECT` and `EXTRA_ATTACKS` are ratified from `proposed` to `v1`.
+
+**Raised here:** Q35 (does a board wipe take tokens and Fruits), Q36 (when a Symbiosis condition
+is re-evaluated), Q37 (Breakthrough's excess against max HP), Q38 (two opposing Taunts). None
+blocks 1d — the grammar expresses either answer to each.
+
+### 1d. Import the rest `[x]`
+
+- [x] `engine/tools/import_cards.py` — xlsx → card JSON. The sheet is authoritative (Q16), so this
+      imports rather than reconciles; it **hard-fails on duplicate names whose rows disagree**,
+      which is the one case the owner wants raised. Provisions is four faction variants of 7 (not
+      one card of 28) and `Mana` becomes `Root` everywhere, including inside effect text (Q12)
+- [x] Cards whose text doesn't parse emit a `TODO` stub. **Never guess.**
+- [x] Fix stubs by hand — four of them; the rest became questions, see below
+- [x] JSON is the source of truth. `engine/tools/export_cards.py` writes the spreadsheet back out
+      for balance analysis, using the JSON range encoding rather than the ASCII art. The
+      spreadsheet is no longer the authoring tool. Two sheets, because a card and an effect are
+      different units: `Cards` counts effects per frame row, `Effects` gives one row per printed
+      effect with its glyph, its timing flags and its price.
+
+**Result: 71 distinct cards from 145 rows**, in `shared/cards/`, one folder per kind
+(`harvesters/`, `starter/creature/`, `starter/fruit/`, `aedyn/creature/`, `aedyn/fruit/`,
+`tokens/`). 145 English strings in `en.json`. The importer is a package —
+`engine/tools/importer/` — split by how each part fails: `sheet.py` merges rows and stops on a
+conflict, `patterns.py` decodes the attack art, `phrases.py` + `effects.py` read printed text,
+`build.py` assembles a card. 28 tests in `engine/tests/test_import.py`; 107 across the phase.
+
+**The hard stop fired exactly once**, on Feastweaver, which is the case Q15 had already
+adjudicated. The ruling lives in a named table in `sheet.py` rather than in a heuristic, because
+Q15 explicitly refused "the more specific copy wins" as a rule invented from one data point.
+
+**Decided here:**
+
+- **The comma in the attack art is a row break, and it carries meaning.** `CLAUDE.md` said it did
+  not. It does: `\` is NW on the top row and SE on the bottom, `/` is NE on top and SW below, so
+  the comma is the only thing that tells a lone diagonal which row it is in. All 34 distinct
+  patterns in the sheet decode under one rule — `^` means the top row, `v` the bottom, and
+  failing both, the segment's position.
+- **`quick` is a property of an effect, not a keyword.** Three Fruits print `(Quick)` and
+  `rules.md` already defines it. It sits beside `once_per_turn`, because both answer *when may
+  this be used*; a keyword would have implied it is something a card can grant, which nothing
+  does.
+- **`decay` is a fourth kind of cost.** Five cards print `(Decay):` in front of an effect. Same
+  shape as `exhaust` and `drain` — a selector whose cards are spent. Raised as Q39, because
+  reading it as a cost also means reading the effect as activated rather than exhaust-triggered.
+  **Q39 has since closed the other way round from a worry into a rule:** decaying *replaces*
+  exhausting, no card has both, and the 1d reading stood unchanged.
+- **`GRANT_KEYWORD` is the twin of `MODIFY_STATS`.** Five cards hand out a keyword where nine
+  hand out stats, and only the second had an atom. Deliberately not extended to granting an
+  *effect*, which is a different shape and is Q45.
+- **`in_front_of` joined the location vocabulary**, which is the extension 1c said 1d would make
+  when a card needed one. It takes a selector, because Chronowraith's teleport lands in front of
+  the *enemy* creature you pick, in that creature's orientation.
+- **`UNTIL_YOUR_NEXT_TURN` joined the duration enum.** `MODIFY_STATS` had listed it as one of the
+  four printed durations since 1a; the enum only ever carried two.
+- **Four ids for Provisions**, one per faction, rather than keeping the Jungle one bare.
+
+**Documentation restructured (Q53).** `CLAUDE.md` went from 677 lines to 268 and now carries
+architecture only, with a stated rule about what may be added to it. `rules.md` split into
+[`rules_overview.md`](../shared/docs/rules_overview.md) — enough to play a full game, including the shared Aedyn
+deck and the four decay piles, which had been stranded in `CLAUDE.md` where no playtester would
+find them — and [`rules_in_depth.md`](../shared/docs/rules_in_depth.md) for edge cases. The card-modelling half
+of `CLAUDE.md`'s *Resolved decisions* moved to [`effect-model.md`](../shared/docs/effect-model.md). Q28 closed in
+the same pass: the 300-line limit is about code, and data files are exempt.
+
+Project management also moved out of `shared/`: the roadmap, both question logs and the
+spreadsheet now live in `project_management/`, so `shared/` holds only what the engine and
+client consume.
+
+**Nothing handed to Phase 3 from the import.** Q39 – Q52 and Q55 were all answered in one pass
+and **every stub is modelled** — no card in the set carries a `$todo` any more.
+
+Answering them by *shape* rather than by card is what paid. Two questions turned out to be three
+unrelated mechanisms wearing one heading (Q41, Q43); two turned out to need the same missing
+primitive as each other, which one change then served (Q47); and three needed nothing new at all
+once the right existing piece was found (Q39, Q42, Q51).
+
+- **Q40 added `ON_KEYWORD_TRIGGERED`** — the one trigger that names another effect firing rather
+  than a board event, and so the one that takes a parameter. It finished both Doralu forms and
+  Turtle Lion, which matters for Phase 4: a Harvester pair that does nothing cannot be balanced.
+- **Q41 refused a general RESTRICT atom**, and each of its three prohibitions turned out to be
+  something else — `ABSORB` with a duration for Granite Magora, an eligibility field for Abyssal
+  Tempora (`eaten_by`, a `where` on the Consumer), and one new atom, `PREVENT_SUMMON`, for Dan.
+  It also exposed **Q55**: `ABSORB` cannot tell "the next damage" from "all damage".
+- **Q42 added nothing but a selector.** "Put the next card you acquire on top of your deck" is
+  Mobilize written longhand, so the recommended `PUT_ON_TOP_OF_DECK` atom was not added; the
+  three cards grant the existing keyword onto `{select: next_acquired}`, the one selector that
+  names a card which does not exist yet.
+- **Q43 put a `condition` on an atom** and relaxed `where` onto the unfiltered selectors, which
+  is the change with the widest reach: `of` and `side` are how candidates are found, `where`
+  narrows what was already picked. Its three cards turned out to be three mechanisms again — only
+  Thunderhoove needed the new `previous_target`.
+- **Q44 added `chooser`.** Whose cards and who picks are different questions, and Timid Megalodon
+  is the one card where they disagree.
+- **Q45 added `GRANT_EFFECT`**, and with it a split between an *effect* and a *printed row*: the
+  granted record is an `effect_shape`, the effect without a `text_key`, because it is not a row
+  of its own. The canonical keyword expansions are the same kind of thing and stopped needing a
+  placeholder key to validate.
+- **Q46 added `ON_SUMMON`**, a bare word like every trigger but Q40's. It finishes Ricon, whose
+  drawback is the thing his transformation deletes.
+- **Q55 gave `ABSORB` a `times`**, so Bulwark Shieldfruit stops one hit rather than reading as
+  the turn-long immunity Granite Magora has.
+- **Q49 added a fifth dynamic value, `choose`.** Apex Ibex's X is the player's decision rather
+  than a reading, which is why nothing on the card defines it — and it turns Q29's binding rule
+  from a convenience into the thing that makes the card work.
+- **Q50** gave Verdant Scalehunter's buff the missing duration.
+- **Q51 dissolved rather than being answered in three parts.** Bronn's Shieldog is a *permanent*
+  effect and therefore mandatory, so `quick` was never what it needed; the expiry is the summon's
+  lifetime rather than a delayed effect, so no end-of-turn trigger was needed either; and the
+  printed summon arrow never conflicted with "in front", because **an effect that names a
+  destination brings its own legality** and the arrow governs only the ordinary Summon Step.
+- **Q52 split two look-alike cards.** Ricon's attack drops 1 → 0, since a blank Range cell made
+  the value unusable; Rayguard Beetle's blank cell is correct as printed, because its range is
+  borrowed from your Beetles. The borrowing moved to Q47, which turns out to want the same
+  missing primitive Temporal Shifter does.
+- **Q47 widened `in_range_of` to take a selector**, after confirming that being in range means
+  the same thing about a tile as about a card standing on it — so there is no second geometry.
+  One change served both cards; `chosen_tile` gained a two-predicate `tile_where` for Temporal
+  Shifter's destination, and `EXTEND_RANGE` gave Rayguard Beetle a range borrowed from your
+  Beetles that *adds* to its own empty pattern.
+- **Q48 added the OR**, as `any_of` inside `where`, spelled like the condition grammar's — plus
+  `is_self`, the owning card as a predicate rather than a selection mode, which is what lets a
+  self-target be optional. The two Butch forms now differ by shape (`exactly: 1` over a union vs
+  two `up_to: 1` atoms) rather than by wording, which is what makes the transformation worth
+  taking.
+
+**The green faction is Forest.** Not Jungle: Dan Root-Induced prints "your Forest-creatures" and
+the frame outranks the sheet (Q16). `faction: "jungle"` became `"forest"` across the vocabulary,
+the schema, all 71 cards and `provisions_forest`; the colour words are retired from rules text
+along with it. Both old words survive only in the importer's rename maps, beside *Steppe*.
+
+**Card text split per effect row, after the phase closed.** The frame prints one row per effect
+and the text was a single string per card, so nothing said which sentence belonged to which
+glyph. Every effect now carries its own `text_key`; the card-level one survives only as a
+transitional holder for text no modelled effect carries yet, gated by the schema on `$todo`, so
+it liquidates itself as cards are finished. 45 cards split exactly from the importer's own record
+of which printed words produced which effect (`engine/tools/split_text.py`, one-shot), 11 by hand
+where the modelling had moved on from the sheet, 15 had no modelled effect to split onto.
+
+Two things fell out of it. Q7's drift test is now **per row** — a Strike row that silently
+acquired a Draw is caught, where a blob only had to mention Draw somewhere — and declared
+keywords left card text entirely, rendering from the registry's own names instead. And the frame
+rows got written down properly: three of them, derived rather than stored, with a decay price
+sitting in the third row beside exhaust rather than in the once-per-turn row its `ACTIVATED`
+trigger would imply. This unblocks Q54, which is now only the question of *where the renderer
+lives*.
+
+---
+
+## Phase 2 — Protocol spec `[x]`
+
+The contract between engine and client. A change here breaks a Python test and a GDScript type
+check in the same commit — demonstrated rather than asserted: adding a word to a vocabulary fails
+both the schema-agreement test and the generated-GDScript test.
+
+- [x] `shared/protocol/state.json` — full game state snapshot
+- [x] `shared/protocol/action.json` — action envelope, eleven types, closed
+- [x] Per-player **view** of state — structural, not conventional: a leaking view fails validation
+- [x] Version field, `protocol_version`, in both schemas and the generated GDScript
+
+**Artefacts:** the two schemas, five worked examples in `shared/protocol/examples/`,
+`engine/tools/gen_protocol_gd.py` → `client/protocol/protocol.gd`, and 59 tests across
+`test_protocol_state.py`, `test_protocol_action.py` and `test_protocol_vocabulary.py` — one of
+them skips unless Godot is on PATH. 199 across the project.
+
+**The question this phase existed to answer.** 1c settled how a card names a **target**; 2 had to
+be the document that can answer it. So the exit criterion is not "the schema validates" but a
+by-hand map from every predicate, every query and every selector context in the card grammar to
+the field in the state that answers it — `test_protocol_vocabulary.py` holds it, and a predicate
+nobody mapped fails the suite. Three fields exist *only* because that map demanded them, and none
+of them would have been guessed from the rules alone:
+
+- **`event_log`.** `count_of_events` filters by event, by scope, by *who did it* and by *what it
+  was about*. Counters cannot answer that. It is not the replay log — that is the action log,
+  Phase 3's — it exists to answer four cards.
+- **`pending_grants`.** Q42's `next_acquired` names a card that does not exist yet, so the grant
+  has to survive between the action that made it and the acquisition that consumes it.
+- **`frame.bindings`.** Q29 said a query binds once per resolution. That needs somewhere to put
+  the bound value, and the frame is it.
+
+**Decided here:**
+
+- **One document is the state and the view**, told apart by `perspective`. Two schemas would let
+  the view drift from the thing it redacts.
+- **What a view hides is what a physical table hides.** Both deck orders, the Aedyn, the
+  opponent's hand — and nothing else. Both Observations, both Drained and Decay Zones, the field
+  and both root totals are public because they are face up on the table. That a player can deduce
+  something from a public pile is their business, exactly as it is across the table.
+- **A hidden zone names no instances**, only a count. Listing the ids would let a card be followed
+  from a hand through a reshuffle back into a deck by watching one id move, which is information
+  no table gives away. This is why the redaction drops instances from the map rather than blanking
+  their `card_id`.
+- **Redaction is per entry, which reopens Hide.** A face-down card *on the field* is expressible —
+  an instance with `card_id: null` — so the per-player view is no longer the reason Hide cannot
+  exist. 1a deferred Hide because "Phase 2's per-player view covers hands and decks only"; it no
+  longer does. The keyword stays `deferred` on its own merits, not on the protocol's.
+- **The board is derived, not stored.** An instance carries its tile; there is no second 6×5 grid
+  that could disagree with it.
+- **`MOVE` carries the path, not the destination.** Two routes to the same tile can cost different
+  amounts and one of them can be illegal, since a card cannot move through an occupied tile and a
+  diagonal is a step of its own. A destination alone would have the engine choosing a route on the
+  player's behalf.
+- **`BUY` is one action for both buys.** The cross-buy is the same action with the other row; the
+  flat +1 is arithmetic, not a second action type.
+- **`END_STEP` had to exist.** Nothing else says the Movement Step is over — a player may move two
+  cards, then a third.
+- **The chain shape is reserved, not settled.** `pending.chain`, `pending.decision`, `PASS` and
+  `CHOOSE` fix where the answer lives so that Q23 can be answered in Phase 3 without a protocol
+  change. The *rules* remain entirely open.
+- **The registry owns the words wherever they are spelled.** Six vocabularies were added to
+  `keywords.json` — `state_zone`, `phase`, `turn_step`, `facing`, `action_type`, `decision_kind` —
+  rather than letting the two new schemas declare their own. The card `zone` vocabulary is a
+  strict subset of `state_zone`: a card predicate never names the shared Aedyn, and a test pins
+  that the difference is exactly `aedyn`.
+- **The GDScript half is generated.** Hand-written classes would duplicate the schema in a second
+  language with nothing keeping the two honest. `protocol.gd` is a build product like
+  `keywords.md`, and a Python test regenerates and diffs — which is what actually enforces hard
+  rule 5, since a real Godot parse needs the binary and skips cleanly without it.
+
+**Four rulings closed here**, each because the schema had to hold the answer: **Q19** a spent
+Fruit drains, **Q20** a token enters no zone (and `type: token` is field-only, checked against the
+card set), **Q21** Jump, Swap and Teleport are Moved by Effect and Fly is not, and **Q22 in part**
+— a Fruit may be eaten in response to its Consumer dying, which the chain's resolve-from-the-back
+rule already gives without a rule of its own. **Q35** closed alongside them: Inferno Phoenix
+drains creatures, not cards.
+
+**The chain was designed here, not deferred to Phase 3.** Q22 and Q23 closed at the end of the
+phase: Yu-Gi-Oh's structure — LIFO links, costs and targets locked at activation, triggers forming
+a new chain after resolution — with only Quick effects able to join a chain, one window per link,
+the active player asked first, either player able to chain to any link including their own, and
+stale targets skipped rather than refunded. The model is in
+[`rules_in_depth.md`](../shared/docs/rules_in_depth.md).
+
+It is worth recording what that cost the protocol, because it is the measurement of whether
+reserving the shape was the right call: **the window rule needed nothing new.** `priority` beside
+`active_player` already says which half of a window is open, and a link arriving opens the next
+one. The one thing not foreseen was that *ordering* simultaneous triggers is a player decision, so
+the pool must exist in the state while they decide — hence `pending.triggers`, the
+`ORDER_TRIGGERS` decision kind, and `CHOOSE.order`. Two fixtures cover the two windows that
+matter: `state_strike_response.json`, because all three Quick effects in the set answer a Strike,
+and `state_order_triggers.json`.
+
+**One thing the schema could not enforce** and a test does instead: Q20's field-only rule for
+tokens. An instance carries a `card_id`, not a card type, and copying the type onto the instance
+would be a second record that could disagree with the card — so the check reads `shared/cards/`,
+the same division of labour the keyword arity tests use.
+
+---
+
+## Phase 3 — Engine core `[ ]`
+
+Python, pure functions over plain data, no hidden mutable globals. A future C# port depends on this.
+
+- [ ] `legal_actions(state) -> mask`
+- [ ] `apply(state, action) -> state`
+- [ ] Seeded RNG; every game replayable from `(seed, action_log)`
+- [ ] Board geometry: 6×5, card-local → world orientation, `Whirl` as `(i+4) % 8`
+- [ ] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
+      → End
+- [ ] **The chain.** Still the hardest piece, but no longer a design question: Q23 settled the
+      model at the end of Phase 2 and `rules_in_depth.md` has it. What is left is implementation —
+      one window per link, active player asked first, stale targets skipped, triggers pooled until
+      the chain empties. **Skip any window whose only legal action is `PASS`**, or the action
+      space acquires a decision point after every move.
+- [ ] Damage tracked as damage, not current HP (transformation depends on this)
+- [ ] End Phase clears all creature damage and no Harvester damage (Q10)
+- [ ] `once_per_turn` scoped to the card INSTANCE, not the player (Q11) -- test that a hand of
+      several Provisions pays out for each
+- [ ] Eating a Fruit requires choosing a Consumer even when the Fruit ignores it (Q11)
+- [ ] A query binds once per resolution (Q29): test `Draw (X), then X cards decay` against a
+      hand whose size the draw changes, and test that a doubled effect re-reads between its two
+      resolutions
+- [ ] Losing a temporary +HP never kills (Q9): cap marked damage at 1 HP remaining. Needs a
+      test in both directions -- a creature that survives its turn buffed, and a Harvester that
+      keeps the reduced damage afterwards
+- [ ] State-based checks after chain resolution: deaths, Harvester transformation
+- [ ] pytest coverage, including golden-file tests: `(seed, action_log)` → expected state
+
+**Rules to implement from `CLAUDE.md`:** shared Aedyn deck, per-player refill-on-demand
+Observation (cross-buy, refresh valve), transformation as state-based check, and the **four
+decay piles** (Q24) — two Observation Decay, two per-player Decay Zones, with the Aedyn
+reshuffling only from the former. The reshuffle is a mid-game seeded random event, so the
+golden-file replay tests must cover a game that triggers one.
+
+---
+
+## Phase 4 — Text renderer + random bot `[ ]`
+
+The cheapest bug-finding in the whole project. **Most rules holes surface here, not in the UI.**
+
+- [ ] ASCII board renderer + action log dump
+- [ ] Random-legal-action bot
+- [ ] 10,000 self-play games; every crash and infinite loop is a rules hole
+- [ ] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24: the Aedyn reshuffles from
+      both Observation Decay piles), so the question is now how often that reshuffle fires —
+      and whether an agent can farm it. If a mill loop turns out to be worth doing, the
+      fallback is to allow the reshuffle once and then hard stop
+- [ ] Check **first-player advantage**: does the starting player win 55%+? The 3/2 opening
+      split is gone (now 3/3), so opening reveal count is one of the few knobs left if so
+- [ ] Measure variance from 6 face-up cards / private per-player rows — don't assume the
+      refresh valve absorbs it
+- [ ] Check the refresh valve (1 Root) and cross-buy (+1 Root) actually compete for the same
+      marginal Root rather than one dominating
+- [ ] Greedy heuristic bot (attack if profitable, buy highest cost affordable); check it doesn't
+      reliably afford 6-cost Aedyn cards by turn four — if it does, the Root economy isn't
+      constraining bag construction hard enough
+- [ ] First balance pass: win rate by Harvester, game length distribution, first-player advantage
+- [ ] Watch **Ricon** specifically (Q34): his Root-Induced form summons twice a turn with no
+      drawback, where every other Harvester manages one. Measure his win rate and his board
+      size after transforming — the card is kept as printed on the understanding that this
+      gets playtested rather than argued about
+
+**Exit criteria:** 10k games with zero crashes and no unresolvable states.
+
+---
+
+## Phase 5 — Client `[ ]`
+
+Only now. Building the view earlier leaks rules into the UI layer.
+
+- [ ] WebSocket server wrapping the engine (FastAPI or plain `websockets`)
+- [ ] Godot: board grid, card rendering, border attack arrows
+- [ ] Targeting highlights driven by `legal_actions`, never computed client-side
+- [ ] Chain / priority window UI — the part players will find confusing
+- [ ] Hotseat first, then network
+- [ ] Web export, verify it actually runs in a browser
+- [ ] Ship to playtesters
+
+---
+
+## Phase 6 — RL `[ ]`
+
+Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken cards far cheaper.
+
+- [ ] PettingZoo AEC env wrapping the engine
+- [ ] **Action masking** — mandatory. Thousands of actions, ~20 legal per step.
+- [ ] Observation: 6×5 feature planes (own/enemy, attack, damage, exhausted, movement, one per
+      keyword) + vectors for hand, Observation row, Root, deck counts
+- [ ] Reward: sparse ±1 on win. **No HP-differential shaping** — it biases toward aggro and
+      corrupts the balance conclusions this whole exercise exists to produce.
+- [ ] `MaskablePPO` self-play against a pool of frozen checkpoints
+- [ ] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
+      not balance results.**
+
+---
+
+## Phase 7 — Balance loop `[ ]`
+
+- [ ] SQLite match telemetry (`engine/data/results.db`) — this is where a database earns its
+      place; card definitions stay as JSON in git for diffable history
+- [ ] Metrics: win rate by Harvester, card pick rate, win rate when card is in deck, game
+      length, first-player advantage
+- [ ] Card cost sweeps: vary one card's cost, measure win-rate delta
+- [ ] Feed results back into `shared/cards/` — each balance change is a commit with a reason
+
+---
+
+## Explicitly out of scope for v1
+
+- Deckbuilding outside the fixed Starter Bag
+- Multiple simultaneous factions in one deck
+- Animation polish beyond readable state changes
+- Matchmaking, accounts, persistence beyond match logs

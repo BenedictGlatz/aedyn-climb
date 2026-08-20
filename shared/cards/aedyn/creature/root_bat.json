@@ -1,0 +1,94 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [91, 92, 93].",
+  "id": "root_bat",
+  "name_key": "card.root_bat.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "valley",
+  "cost": 1,
+  "copies": 3,
+  "stats": {
+    "attack": 1,
+    "hp": 1,
+    "movement": 3
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 0,
+    "E": 1,
+    "SE": 0,
+    "S": 1,
+    "SW": 0,
+    "W": 1,
+    "NW": 0
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.root_bat.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": {
+        "compare": {
+          "left": {
+            "count_of": {
+              "select": "all",
+              "of": "card",
+              "side": "any",
+              "where": {
+                "nearby": "self",
+                "has_keyword": "SYMBIOSIS"
+              }
+            }
+          },
+          "op": "at_least",
+          "right": 1
+        }
+      },
+      "atoms": [
+        {
+          "effect": "SCOUT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": 3
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.root_bat.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": {
+              "count_of": {
+                "select": "all",
+                "of": "card",
+                "side": "any",
+                "where": {
+                  "nearby": "self",
+                  "has_keyword": "SYMBIOSIS"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/root_bat.png"
+}

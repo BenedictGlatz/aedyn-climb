@@ -1,0 +1,79 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [36]. Q52: the empty Range cell is correct as printed -- this card's range is borrowed from your Beetles rather than printed on it. Modelling the borrowing is Q47.",
+  "id": "rayguard_beetle",
+  "name_key": "card.rayguard_beetle.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "forest",
+  "cost": 7,
+  "copies": 1,
+  "stats": {
+    "attack": 4,
+    "hp": 2,
+    "movement": 0
+  },
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "keywords": [
+    "SHOOT_HIGH"
+  ],
+  "effects": [
+    {
+      "trigger": "PERMANENT",
+      "text_key": "card.rayguard_beetle.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "EXTEND_RANGE",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "range_of": {
+              "select": "all",
+              "of": "creature",
+              "side": "own",
+              "where": {
+                "tribe": "beetle"
+              }
+            },
+            "duration": "PERMANENT"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.rayguard_beetle.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GRANT_KEYWORD",
+          "target": {
+            "select": "next_acquired"
+          },
+          "params": {
+            "keyword": "MOBILIZE",
+            "duration": "END_OF_TURN"
+          }
+        },
+        {
+          "effect": "OBSERVE",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": 1
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/rayguard_beetle.png"
+}

@@ -1,0 +1,206 @@
+{
+  "$comment": "Phase 1c. The canonical expansion of every STRUCTURAL keyword into one plain effect record, proving the 1c exit criterion: Symbiosis, Lie in Wait, Conqueror, Breakthrough, Frenzy, Strike and Enter are all `{trigger, condition, cost, atoms[{effect, target, params}]}` with no bespoke field between them. Each shape is transcribed from a REAL First Set card, named in `from`, so none of it is invented. Every shape validates against card_schema.json `$defs/effect`, which a test enforces. A keyword whose registry entry declares no params (Taunt, Fly, Swift) has no shape here and needs none -- it is a flag the legality or movement code reads, and forcing it into a trigger would be a lie about when it happens.",
+  "version": 1,
+  "shapes": {
+    "ENTER": {
+      "from": "Nobb, Root-Induced -- `Enter: Heal (2)`",
+      "note": "Fires when the card enters the field, which transformation counts as (Q18). Nothing about the shape says `summon`, which is why the one real user in the set is a transformed Harvester.",
+      "effect": {
+        "trigger": "ENTER",
+        "once_per_turn": false,
+        "quick": false,
+        "cost": null,
+        "condition": null,
+        "atoms": [
+          { "effect": "HEAL", "target": { "select": "self" }, "params": { "amount": 2 } }
+        ]
+      }
+    },
+
+    "STRIKE": {
+      "from": "Coralwhipper -- `Strike: Exhaust the attacked creature.`",
+      "note": "The first user of an `event` target. Strike resolves on declaring the attack, before damage, so the defender named here is still whole.",
+      "effect": {
+        "trigger": "ON_STRIKE",
+        "once_per_turn": false,
+        "quick": false,
+        "cost": null,
+        "condition": null,
+        "atoms": [
+          { "effect": "EXHAUST", "target": { "select": "event", "role": "defender" }, "params": {} }
+        ]
+      }
+    },
+
+    "FRENZY": {
+      "from": "Razorback Boar -- `Frenzy: Let one of your drained cards decay. Draw (1).`",
+      "note": "Two atoms in order from one trigger, and the first real use of a `zone` predicate -- the drained pile is a legal place to select from, not only the field.",
+      "effect": {
+        "trigger": "ON_KILL",
+        "once_per_turn": false,
+        "quick": false,
+        "cost": null,
+        "condition": null,
+        "atoms": [
+          {
+            "effect": "DECAY",
+            "target": { "select": "one", "of": "card", "side": "own", "where": { "zone": "drained" } },
+            "params": {}
+          },
+          { "effect": "DRAW", "target": { "select": "none" }, "params": { "count": 1 } }
+        ]
+      }
+    },
+
+    "LIE_IN_WAIT": {
+      "from": "Craxolobster -- `Lie in Wait: A card in range gains -1/0/0 permanently.`",
+      "note": "The Q3 card. `in_range_of: self` is measured from CRAXOLOBSTER even when Coral Koi-Dragon is the one firing it, and `side: any` is why firing an enemy Craxolobster is a real option rather than a trap. The trigger is an addressable record precisely because something else can invoke it.",
+      "effect": {
+        "trigger": "ON_ENEMY_ENTERS_RANGE",
+        "once_per_turn": false,
+        "quick": false,
+        "cost": null,
+        "condition": null,
+        "atoms": [
+          {
+            "effect": "MODIFY_STATS",
+            "target": { "select": "one", "of": "card", "side": "any", "where": { "in_range_of": "self" } },
+            "params": { "attack": -1, "hp": 0, "movement": 0, "duration": "PERMANENT" }
+          }
+        ]
+      }
+    },
+
+    "SYMBIOSIS": {
+      "from": "Emberfox -- `Symbiosis: Scout (2)`",
+      "note": "The dual-purpose keyword, and the reason `condition` exists on an effect. The TAG half is `keywords: [\"SYMBIOSIS\"]` on the card and needs no shape at all. The CONDITIONAL half is this: an ordinary activated effect that is only available while the condition holds. `nearby` excludes the anchor, so `another Symbiosis card` falls out of the geometry instead of needing a not-self predicate.",
+      "effect": {
+        "trigger": "ACTIVATED",
+        "once_per_turn": true,
+        "quick": false,
+        "cost": null,
+        "condition": {
+          "compare": {
+            "left": {
+              "count_of": {
+                "select": "all",
+                "of": "card",
+                "side": "any",
+                "where": { "nearby": "self", "has_keyword": "SYMBIOSIS" }
+              }
+            },
+            "op": "at_least",
+            "right": 1
+          }
+        },
+        "atoms": [
+          { "effect": "SCOUT", "target": { "select": "none" }, "params": { "count": 2 } }
+        ]
+      }
+    },
+
+    "CONQUEROR": {
+      "from": "Chomper, Tharo and five others -- printed as the bare word",
+      "note": "A replacement effect written as a trigger: the drain has happened, the decay moves the card on from the drained pile, and the mover is this card. `is_active_player` carries the `during your turn` clause, which matters because a retaliation kill on the opponent's turn must NOT drag the creature forward. Needed the MOVE atom, which no existing movement keyword covered.",
+      "effect": {
+        "trigger": "ON_DRAIN",
+        "once_per_turn": false,
+        "quick": false,
+        "cost": null,
+        "condition": { "is_active_player": true },
+        "atoms": [
+          { "effect": "DECAY", "target": { "select": "event", "role": "victim" }, "params": {} },
+          {
+            "effect": "MOVE",
+            "target": { "select": "self" },
+            "params": { "destination": { "select": "vacated_tile" } }
+          }
+        ]
+      }
+    },
+
+    "BREAKTHROUGH": {
+      "from": "Mountain Imp, Granite Magora, Apex Ibex -- printed as the bare word",
+      "note": "The keyword that forced the `value_of` query. Excess is a number the damage event carries, not one readable off any card, and rules_overview.md measures it against the damaged creature's MAXIMUM HP rather than its remaining HP -- see Q37, which asks whether that is still intended. Modelling it as a trigger plus a DAMAGE atom is what keeps it out of the combat routine as a special case.",
+      "effect": {
+        "trigger": "ON_DAMAGE_DEALT",
+        "once_per_turn": false,
+        "quick": false,
+        "cost": null,
+        "condition": null,
+        "atoms": [
+          {
+            "effect": "DAMAGE",
+            "target": { "select": "one", "of": "harvester", "side": "enemy" },
+            "params": { "amount": { "value_of": "excess_damage" } }
+          }
+        ]
+      }
+    }
+  },
+
+  "transformation_conditions": {
+    "$comment": "Not part of the exit criterion, but the same proof for the other grammar 1c settled: all four printed transformation conditions are ONE `compare` shape. Only `hp_at_most_3` is exercised by a card in shared/cards/ today; 1d writes the other three Harvesters and these are what it must produce.",
+    "hp_at_most_3": {
+      "from": "Nobb, the Forest's Apprentice -- `Enter Root-Induced State when your HP is 3 or less.`",
+      "condition": {
+        "compare": {
+          "left": { "stat_of": { "stat": "hp", "of": { "select": "self" } } },
+          "op": "at_most",
+          "right": 3
+        }
+      }
+    },
+    "bought_a_seven_plus_card": {
+      "from": "Tharo, Mauler of Iron -- `Enter Root-Induced State when you get a 7+ Card from the Observation.`",
+      "condition": {
+        "compare": {
+          "left": {
+            "count_of_events": {
+              "event": "buy_card",
+              "scope": "game",
+              "where": { "cost_at_least": 7 }
+            }
+          },
+          "op": "at_least",
+          "right": 1
+        }
+      }
+    },
+    "three_symbiosis_cards_nearby": {
+      "from": "Ember, the bold Hare of Lowica -- `Enter the Root-Induced State when there are 3+ Symbiosis Cards nearby.`",
+      "condition": {
+        "compare": {
+          "left": {
+            "count_of": {
+              "select": "all",
+              "of": "card",
+              "side": "any",
+              "where": { "nearby": "self", "has_keyword": "SYMBIOSIS" }
+            }
+          },
+          "op": "at_least",
+          "right": 3
+        }
+      }
+    },
+    "enemy_harvester_transformed": {
+      "from": "Marco, Outer Ring Hunter -- `Enter Root-Induced State when the enemy Harvester does so too.`",
+      "note": "The self-referential one. Reading it off board state rather than off an event is what lets the state-based check simply re-run until stable, as CLAUDE.md requires.",
+      "condition": {
+        "compare": {
+          "left": {
+            "count_of": {
+              "select": "all",
+              "of": "harvester",
+              "side": "enemy",
+              "where": { "transformed": true }
+            }
+          },
+          "op": "at_least",
+          "right": 1
+        }
+      }
+    }
+  }
+}

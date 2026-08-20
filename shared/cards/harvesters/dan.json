@@ -1,0 +1,83 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [6].",
+  "id": "dan",
+  "name_key": "card.dan.name",
+  "source": "starter",
+  "type": "harvester",
+  "faction": "forest",
+  "cost": null,
+  "copies": 1,
+  "stats": {
+    "attack": 1,
+    "hp": 6,
+    "movement": 3
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 1,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 1,
+    "NW": 1
+  },
+  "summon_pattern": {
+    "N": 1,
+    "NE": 0,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 0
+  },
+  "keywords": [
+    "JUMP"
+  ],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.dan.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "TELEPORT",
+          "target": {
+            "select": "self"
+          }
+        },
+        {
+          "effect": "PREVENT_SUMMON",
+          "target": {
+            "select": "self"
+          },
+          "params": {
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    }
+  ],
+  "transformation": {
+    "into": "dan_root_induced",
+    "condition": {
+      "compare": {
+        "left": {
+          "stat_of": {
+            "stat": "hp",
+            "of": {
+              "select": "self"
+            }
+          }
+        },
+        "op": "at_most",
+        "right": 3
+      }
+    }
+  },
+  "art": "placeholder/dan.png"
+}

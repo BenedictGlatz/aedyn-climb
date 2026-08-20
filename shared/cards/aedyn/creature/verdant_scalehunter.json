@@ -1,0 +1,79 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [94, 95, 96].",
+  "id": "verdant_scalehunter",
+  "name_key": "card.verdant_scalehunter.name",
+  "source": "aedyn",
+  "type": "creature",
+  "faction": "valley",
+  "cost": 2,
+  "copies": 3,
+  "stats": {
+    "attack": 2,
+    "hp": 3,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 0,
+    "E": 1,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 1,
+    "NW": 0
+  },
+  "summon_pattern": null,
+  "keywords": [
+    "SYMBIOSIS"
+  ],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.verdant_scalehunter.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "all",
+            "of": "card",
+            "side": "any",
+            "where": {
+              "nearby": "self",
+              "has_keyword": "SYMBIOSIS"
+            }
+          },
+          "params": {
+            "attack": 0,
+            "hp": 1,
+            "movement": 0,
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.verdant_scalehunter.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/verdant_scalehunter.png"
+}

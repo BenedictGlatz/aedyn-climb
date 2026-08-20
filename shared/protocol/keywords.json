@@ -1,0 +1,1428 @@
+{
+  "$comment": "Keyword registry for Aedyn Climb. Source of truth for every keyword and rules term. Cards reference keywords by `id`. Holds METADATA and the PARAMETER CONTRACT only -- never behaviour. Behaviour lives in engine effect atoms (CLAUDE.md hard rule 2). Display strings live in shared/locales/*.json, referenced by name_key/text_key (CLAUDE.md i18n rule). Generated glossary: shared/docs/keywords.md -- run engine/tools/gen_keyword_doc.py, never hand-edit it. `printed` says whether PLAYERS READ THIS WORD ON A CARD. It is false only for atoms whose card-facing form is notation or a phrase rather than the name -- MODIFY_STATS prints as `0/+3/0`, MODIFY_EFFECT as `double`, EXTRA_ATTACKS as `may attack once for each...` -- plus MOVED_BY_EFFECT, which is a rules term. Q7 keeps card text hand-authored, so a test asserts every PRINTED keyword a card uses actually appears in that card's text; the unprinted ones would make that test unpassable and meaningless. Phase 2 added six vocabularies the CARDS never use -- `state_zone`, `phase`, `turn_step`, `facing`, `action_type`, `decision_kind` -- because the registry owns the project's words wherever they are spelled, and state.json and action.json are checked against them exactly as card_schema.json is.",
+  "version": 3,
+  "vocabularies": {
+    "kind": [
+      "static",
+      "trigger",
+      "activated",
+      "modifier",
+      "combat",
+      "movement",
+      "term"
+    ],
+    "trigger": [
+      "PERMANENT",
+      "ACTIVATED",
+      "ON_EXHAUST",
+      "ENTER",
+      "ON_STRIKE",
+      "ON_KILL",
+      "ON_DAMAGED",
+      "ON_ENEMY_ENTERS_RANGE",
+      "ON_DRAIN",
+      "ON_DAMAGE_DEALT",
+      "ON_SUMMON",
+      "ON_KEYWORD_TRIGGERED"
+    ],
+    "status": [
+      "v1",
+      "proposed",
+      "reserved",
+      "deferred"
+    ],
+    "defined_in": [
+      "rules",
+      "cards-only",
+      "ideas-sheet",
+      "claude-md",
+      "overview-sheet"
+    ],
+    "card_source": [
+      "starter",
+      "aedyn"
+    ],
+    "card_type": [
+      "harvester",
+      "creature",
+      "fruit",
+      "token"
+    ],
+    "faction": [
+      "forest",
+      "water",
+      "mountain",
+      "valley"
+    ],
+    "tribe": [
+      "beetle",
+      "shieldog"
+    ],
+    "direction": [
+      "N",
+      "NE",
+      "E",
+      "SE",
+      "S",
+      "SW",
+      "W",
+      "NW"
+    ],
+    "param_type": [
+      "int",
+      "target",
+      "effect",
+      "location",
+      "keyword_id",
+      "duration",
+      "card_ref"
+    ],
+    "query": [
+      "count_of",
+      "count_of_events",
+      "stat_of",
+      "value_of",
+      "choose"
+    ],
+    "select": [
+      "none",
+      "self",
+      "consumer",
+      "event",
+      "one",
+      "all",
+      "exactly",
+      "up_to",
+      "next_acquired",
+      "previous_target"
+    ],
+    "side": [
+      "own",
+      "enemy",
+      "any"
+    ],
+    "chooser": [
+      "resolver",
+      "opponent"
+    ],
+    "selector_of": [
+      "card",
+      "creature",
+      "harvester",
+      "fruit",
+      "token"
+    ],
+    "anchor": [
+      "self",
+      "consumer",
+      "event"
+    ],
+    "event_role": [
+      "intruder",
+      "defender",
+      "victim",
+      "attacker",
+      "source"
+    ],
+    "zone": [
+      "field",
+      "hand",
+      "deck",
+      "drained",
+      "decay",
+      "observation",
+      "observation_decay"
+    ],
+    "state_zone": [
+      "field",
+      "hand",
+      "deck",
+      "drained",
+      "decay",
+      "observation",
+      "observation_decay",
+      "aedyn"
+    ],
+    "phase": [
+      "PREPARATION",
+      "ACTION",
+      "END"
+    ],
+    "turn_step": [
+      "movement",
+      "summon",
+      "strike"
+    ],
+    "facing": [
+      "N",
+      "S"
+    ],
+    "action_type": [
+      "MOVE",
+      "SUMMON",
+      "STRIKE",
+      "EAT_FRUIT",
+      "ACTIVATE",
+      "BUY",
+      "REFRESH",
+      "END_STEP",
+      "END_TURN",
+      "PASS",
+      "CHOOSE"
+    ],
+    "decision_kind": [
+      "RESPOND",
+      "ORDER_TRIGGERS",
+      "CHOOSE_TARGETS",
+      "CHOOSE_TILE",
+      "CHOOSE_NUMBER",
+      "CHOOSE_CONSUMER"
+    ],
+    "predicate": [
+      "nearby",
+      "in_range_of",
+      "has_keyword",
+      "lacks_keyword",
+      "type",
+      "type_not",
+      "faction",
+      "tribe",
+      "zone",
+      "cost_at_most",
+      "cost_at_least",
+      "exhausted",
+      "transformed",
+      "is_self",
+      "any_of"
+    ],
+    "tile_predicate": [
+      "nearby",
+      "in_range_of"
+    ],
+    "condition": [
+      "compare",
+      "is_active_player",
+      "all_of",
+      "any_of"
+    ],
+    "compare_op": [
+      "at_least",
+      "at_most",
+      "equals"
+    ],
+    "event": [
+      "buy_card",
+      "swap",
+      "keyword_triggered"
+    ],
+    "event_scope": [
+      "turn",
+      "game"
+    ],
+    "value": [
+      "excess_damage"
+    ],
+    "location": [
+      "vacated_tile",
+      "chosen_tile",
+      "in_front_of"
+    ],
+    "duration": [
+      "END_OF_TURN",
+      "UNTIL_YOUR_NEXT_TURN",
+      "PERMANENT"
+    ],
+    "stat": [
+      "attack",
+      "hp",
+      "movement"
+    ]
+  },
+  "keywords": [
+    {
+      "id": "DRAW",
+      "name_key": "keyword.draw.name",
+      "text_key": "keyword.draw.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "count",
+          "type": "int"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Beetle Matriarch",
+        "Razorback Boar",
+        "Crowngourd",
+        "Apex Ibex",
+        "Thunderhoove",
+        "Thunderstorm Behemoth",
+        "Coralwhipper",
+        "Dreadcoil Leviathan"
+      ],
+      "notes": "Apex Ibex uses Draw (X) with X bound by a later clause -- the param accepts a query, not only a literal (Q4). Resolved 1b (Q29): the query is evaluated ONCE PER RESOLUTION and bound, so both mentions of X in 'Draw (X), then X cards in your hand decay' are the same number; drawing cannot change the number that then decays."
+    },
+    {
+      "id": "ENTER",
+      "name_key": "keyword.enter.name",
+      "text_key": "keyword.enter.text",
+      "kind": "trigger",
+      "trigger": "ENTER",
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Nobb Root-Induced"
+      ],
+      "notes": "Q18 confirms the meaning: the effect triggers when the card ENTERS THE FIELD. Used by exactly one First Set row -- Nobb Root-Induced, 'Enter: Heal (2), Jump'. The word 'Enter' appears on 12 other rows as 'Enter Root-Induced State when ...', which is the TRANSFORMATION CONDITION in column P and NOT this trigger; the 1d importer must not conflate them. That the one real user is a Root-Induced form fits CLAUDE.md's rule that transformation counts as entering the field."
+    },
+    {
+      "id": "EXHAUST",
+      "name_key": "keyword.exhaust.name",
+      "text_key": "keyword.exhaust.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Coralwhipper",
+        "Marco, Outer Ring Hunter",
+        "Crimson Nightstalker"
+      ],
+      "notes": "Overview sheet gives the physical synonym: Exhaust = Tap. Exhaust is both a state and an effect that applies that state; the registry treats it as one keyword.Extended in 1b: exhausting is also a TRIGGER SOURCE. Every starter creature carries an ON_EXHAUST effect, so exhausting is both a cost the player chooses to pay and an event other effects hang off. Modelled as the ON_EXHAUST trigger rather than as an activated ability with an exhaust cost, so that all effects keep one uniform shape. Resolved 1b (Q8): EXHAUST is also a COST kind, not only an effect atom -- Inferno Phoenix pays by exhausting 3 nearby Symbiosis creatures, and being unable to pay makes the whole effect unavailable. A cost is paid out of what you control, so an exhaust cost always selects your own cards. Resolved 1b: EXHAUST may target an OPPONENT's cards -- Coralwhipper and Marco both exhaust the card they strike -- and PARALYZE was deleted rather than kept as a separate enemy-facing lockout, because tapping already marks the state with no counter on the table. The End Phase untaps only the ACTIVE player's creatures, so exhausting an enemy card costs them their next turn with it, while exhausting your own costs you the rest of this one. That asymmetry is what makes 'cannot retaliate' in the definition load-bearing. Resolved 1b (Q31): the ON_EXHAUST staple fires ONLY when the controller exhausts the card as their own action -- the frame's exhaust glyph marks a move you make, not a state you are put in. An opponent exhausting your card inflicts the state and triggers nothing. Resolved with it: becoming exhausted mid-strike does not remove the retaliation from that exchange. Settled 1c: EXHAUST declares a `target` param. Coralwhipper's `Strike: Exhaust the attacked creature` targets the event's defender, so the atom needs a target like any other -- the rule that a keyword with no target param writes `{select: none}` would otherwise have made this one unexpressible."
+    },
+    {
+      "id": "FRENZY",
+      "name_key": "keyword.frenzy.name",
+      "text_key": "keyword.frenzy.text",
+      "kind": "trigger",
+      "trigger": "ON_KILL",
+      "params": [
+        {
+          "name": "effect",
+          "type": "effect"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Tharo, Mauler of Iron",
+        "Razorback Boar",
+        "Apex Ibex"
+      ],
+      "notes": "rules_overview.md says 'kills an opponent's creature' -- explicitly not the Harvester. Interacts with CONQUEROR, which converts a drain into a decay."
+    },
+    {
+      "id": "IN_RANGE",
+      "name_key": "keyword.in_range.name",
+      "text_key": "keyword.in_range.text",
+      "kind": "term",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [],
+      "notes": "Not a card keyword -- a targeting term the effect model needs a stable id for. Covers both attack range and, for Harvesters, summon range. Resolved 1b (Q32): an EXHAUSTED card projects no range at all, so it cannot serve as the reference point for another card's effect either -- Rayguard Beetle's 'may attack in range of your Beetles' ignores an exhausted Beetle. This is what keeps tapping legible as a physical marker: a tapped card's rotated arrows never have to be read by anyone."
+    },
+    {
+      "id": "NEARBY",
+      "name_key": "keyword.nearby.name",
+      "text_key": "keyword.nearby.text",
+      "kind": "term",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Ember, the bold Hare of Lowica",
+        "Frost, Royal Guardian",
+        "Root Bat",
+        "Verdant Scalehunter",
+        "Inferno Phoenix",
+        "Thunderhoove"
+      ],
+      "notes": "Resolved 1a: Nearby is all 8 adjacent tiles. Note that MOVEMENT is only 4-directional -- the game deliberately uses two different adjacency rules, one for targeting and one for movement. The engine must not share a single neighbours() helper between them. Symbiosis depends on this reading."
+    },
+    {
+      "id": "SCOUT",
+      "name_key": "keyword.scout.name",
+      "text_key": "keyword.scout.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "count",
+          "type": "int"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Emberfox",
+        "Root Bat",
+        "Warperry",
+        "Chronowraith",
+        "Trunkswinging Prowler",
+        "Blinding Lumoth"
+      ],
+      "notes": "CLAUDE.md supersedes rules_overview.md: Scout is unambiguously about YOUR OWN Observation, and is the premium version of the refresh valve. Costing of Scout(4)/Scout(5) is flagged for review under the shared Aedyn deck."
+    },
+    {
+      "id": "STRIKE",
+      "name_key": "keyword.strike.name",
+      "text_key": "keyword.strike.text",
+      "kind": "trigger",
+      "trigger": "ON_STRIKE",
+      "params": [
+        {
+          "name": "effect",
+          "type": "effect"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Marco, Outer Ring Hunter",
+        "Coralwhipper"
+      ],
+      "notes": "rules_overview.md: 'Whenever this card attacks, chain Effect.' Fires on declaring the attack, so it resolves before damage -- and rules_overview.md's chain section notes a Strike is cancelled if HP reaches 0 in the same chain."
+    },
+    {
+      "id": "SWIFT",
+      "name_key": "keyword.swift.name",
+      "text_key": "keyword.swift.text",
+      "kind": "static",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Feastweaver",
+        "Crimson Nightstalker",
+        "Beetle Matriarch",
+        "Timid Megalodon"
+      ],
+      "notes": "The inverse of the default summon rule ('Creatures enter the field exhausted, except stated otherwise'). Beetle Matriarch grants it to all your creatures."
+    },
+    {
+      "id": "BREAKTHROUGH",
+      "name_key": "keyword.breakthrough.name",
+      "text_key": "keyword.breakthrough.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Mountain Imp",
+        "Granite Magora",
+        "Apex Ibex"
+      ],
+      "notes": "rules_overview.md defines excess against the target's MAX HP, not its remaining HP. That is unusual and deliberate -- it means a pre-damaged creature does not leak more. 1c wrote the choice into the query vocabulary as `value_of: excess_damage` and raised confirming it as Q37. The keyword is modelled as ON_DAMAGE_DEALT plus a DAMAGE atom aimed at the enemy Harvester, which keeps it out of the combat routine as a hard-coded branch."
+    },
+    {
+      "id": "CONQUEROR",
+      "name_key": "keyword.conqueror.name",
+      "text_key": "keyword.conqueror.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Tharo, Mauler of Iron",
+        "Chomper",
+        "Buffo",
+        "Thunderhoove",
+        "Ice Golem",
+        "Doralu Twinhorn",
+        "Crowngourd"
+      ],
+      "notes": "Converts drain into decay and forces a move onto the vacated tile. The move counts as MOVED_BY_EFFECT, so it can trigger the opponent's LIE_IN_WAIT."
+    },
+    {
+      "id": "DIVE",
+      "name_key": "keyword.dive.name",
+      "text_key": "keyword.dive.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "self_damage",
+          "type": "int"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Marco, Outer Ring Hunter",
+        "Timid Megalodon"
+      ],
+      "notes": "A Quick Effect: chainable in either player's turn. Timid Megalodon uses Dive (0), so the damage param genuinely reaches zero and must not be validated as positive."
+    },
+    {
+      "id": "FLY",
+      "name_key": "keyword.fly.name",
+      "text_key": "keyword.fly.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Inferno Phoenix",
+        "Coral Koi-Dragon"
+      ],
+      "notes": "Movement-only: it does not grant the ability to ATTACK over cards -- that is SHOOT_HIGH. Explicitly does not count as MOVED_BY_EFFECT."
+    },
+    {
+      "id": "JUMP",
+      "name_key": "keyword.jump.name",
+      "text_key": "keyword.jump.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Nobb, the Forest's Apprentice",
+        "Dan, Chief of the North Tribe",
+        "Feastweaver",
+        "Temporal Shifter"
+      ],
+      "notes": "Counts as MOVED_BY_EFFECT. rules_overview.md requires the jumped-on card to be untapped and the landing tile free. Interaction with occupied tiles is an open ROADMAP question. Jump's explicit 'one of your own UNEXHAUSTED cards' was the precedent Q32 generalised: an exhausted card projects no range for any effect, so Jump's wording is now an instance of the general rule rather than a special case."
+    },
+    {
+      "id": "LIE_IN_WAIT",
+      "name_key": "keyword.lie_in_wait.name",
+      "text_key": "keyword.lie_in_wait.text",
+      "kind": "trigger",
+      "trigger": "ON_ENEMY_ENTERS_RANGE",
+      "params": [
+        {
+          "name": "effect",
+          "type": "effect"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Craxolobster",
+        "Blinding Lumoth",
+        "Dreadcoil Leviathan",
+        "Timid Megalodon"
+      ],
+      "notes": "The most modified keyword in the set. Eery doubles it, Turtle Lion reacts to any trigger of it, Crimson Nightstalker suppresses it for a turn, Aquagem and Coral Koi-Dragon force it to fire. The effect model must therefore treat 'a trigger firing' as an observable event, not just an internal step."
+    },
+    {
+      "id": "MOBILIZE",
+      "name_key": "keyword.mobilize.name",
+      "text_key": "keyword.mobilize.text",
+      "kind": "static",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Feastweaver",
+        "Temporal Shifter",
+        "Crimson Nightstalker",
+        "Trunkswinging Prowler",
+        "Valorheart Berries",
+        "Rayguard Beetle"
+      ],
+      "notes": "Modifies where a bought card goes (top of deck instead of the Drained Zone). Q42 made the last three users real: Trunkswinging Prowler, Valorheart Berries and Rayguard Beetle all print 'put it on top of your deck' longhand, and all three are now GRANT_KEYWORD of this keyword onto `{select: next_acquired}`. No PUT_ON_TOP atom was added -- the keyword already said it, and two ways to say one thing is what the registry exists to prevent."
+    },
+    {
+      "id": "PUSH",
+      "name_key": "keyword.push.name",
+      "text_key": "keyword.push.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [
+        {
+          "name": "distance",
+          "type": "int"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Thunderhoove"
+      ],
+      "notes": "Direction is relative to the effect's user, so the engine needs the source tile, not just the target. 'If possible' means a blocked push is a legal no-op, not an illegal action. 1d: `target` was missing from the params although the definition above names one; the arity test caught it the moment a real card used the atom."
+    },
+    {
+      "id": "SHOOT_HIGH",
+      "name_key": "keyword.shoot_high.name",
+      "text_key": "keyword.shoot_high.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Rayguard Beetle",
+        "Coral Koi-Dragon"
+      ],
+      "notes": "Attack-only counterpart to FLY. Also lifts the SWAP restriction on cards in between."
+    },
+    {
+      "id": "SWAP",
+      "name_key": "keyword.swap.name",
+      "text_key": "keyword.swap.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Dalora the Tactician",
+        "Supersonic Beetle",
+        "Nobb, the Forest's Apprentice"
+      ],
+      "notes": "Counts as MOVED_BY_EFFECT for both cards -- which means one Swap can trigger two LIE_IN_WAIT effects. Nobb counts Swaps performed this turn, so the engine must keep a per-turn Swap counter."
+    },
+    {
+      "id": "SYMBIOSIS",
+      "name_key": "keyword.symbiosis.name",
+      "text_key": "keyword.symbiosis.text",
+      "kind": "trigger",
+      "trigger": null,
+      "params": [
+        {
+          "name": "effect",
+          "type": "effect",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Ember, the bold Hare of Lowica",
+        "Emberfox",
+        "Root Bat",
+        "Verdant Scalehunter",
+        "Chronowraith",
+        "Trunkswinging Prowler",
+        "Elemental Nectapple",
+        "Ricon, Genius Unbound",
+        "Frost, Royal Guardian",
+        "Inferno Phoenix",
+        "Thunderstorm Behemoth"
+      ],
+      "notes": "Dual-purpose: a TAG (this card counts as a Symbiosis card) and, when given an effect, a CONDITIONAL (fires while another Symbiosis card is nearby). The effect param is therefore optional -- Ember and Elemental Nectapple use the bare tag. Trigger is null because it is a continuous condition, not an event; 1c modelled both halves without a special case -- the TAG is the keyword on the card, the CONDITIONAL is an ordinary effect carrying `condition: count_of(nearby Symbiosis) at_least 1`, which is also how `nearby` excluding the anchor makes `another` fall out of the geometry. WHEN that condition is re-evaluated is a rules question, not a modelling one, and is now Q36."
+    },
+    {
+      "id": "TAUNT",
+      "name_key": "keyword.taunt.name",
+      "text_key": "keyword.taunt.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Chomper",
+        "Shieldog"
+      ],
+      "notes": "A legality constraint, not an effect: it removes attack targets from legal_actions. Two opposing Taunts in range of each other is Q38. Deliberately has no shape in effect_shapes.json: it never happens at a moment, so a trigger would be a lie about when it applies."
+    },
+    {
+      "id": "TELEPORT",
+      "name_key": "keyword.teleport.name",
+      "text_key": "keyword.teleport.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        },
+        {
+          "name": "destination",
+          "type": "location",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Dan, Chief of the North Tribe",
+        "Warperry",
+        "Temporal Shifter",
+        "Chronowraith"
+      ],
+      "notes": "Both params default when omitted: no target means self, no destination means a free tile nearby. Chronowraith supplies a destination as a relation ('in front of an opponent's creature'), so `location` must express relative positions, not just absolute tiles."
+    },
+    {
+      "id": "VENOMOUS",
+      "name_key": "keyword.venomous.name",
+      "text_key": "keyword.venomous.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Venomplum"
+      ],
+      "notes": "Creatures only -- rules_overview.md says 'combat damage to creatures', and the Harvester is not a creature. Only granted, never printed on a creature."
+    },
+    {
+      "id": "WHIRL",
+      "name_key": "keyword.whirl.name",
+      "text_key": "keyword.whirl.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "rules",
+      "printed": true,
+      "used_by": [
+        "Butch, Executive of the Sunken",
+        "Vortex Bloom"
+      ],
+      "notes": "CLAUDE.md: implemented as rotated[i] = pattern[(i+4) % 8] over the array form of the attack pattern. This keyword is the main reason the pattern encoding is radial rather than a grid."
+    },
+    {
+      "id": "BLIND_SPOT",
+      "name_key": "keyword.blind_spot.name",
+      "text_key": "keyword.blind_spot.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "claude-md",
+      "printed": true,
+      "used_by": [],
+      "notes": "Named in Q13, replacing the working name Longshot -- which suggested the card ALSO reaches far, when the whole content of the keyword is the hole up close. Standoff and Siege read the same way. Exists because the card frame cannot draw a range GAP unambiguously (CLAUDE.md frame-legibility principle), so 'cannot attack at range 1' must be a keyword rather than a pattern. Consequence, intended: a card with Blind Spot struck from an adjacent tile cannot retaliate, because retaliation needs both creatures in range of each other."
+    },
+    {
+      "id": "HEAL",
+      "name_key": "keyword.heal.name",
+      "text_key": "keyword.heal.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "amount",
+          "type": "int"
+        },
+        {
+          "name": "target",
+          "type": "target",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Tharo, Mauler of Iron",
+        "Aquagem"
+      ],
+      "notes": "Ratified 1a. Phrased as REMOVING DAMAGE, not raising current HP, because Harvester transformation tracks damage rather than current HP. rules_overview.md states creatures regenerate and Harvesters do not, so Aquagem healing a Harvester is a deliberate exception."
+    },
+    {
+      "id": "DRAIN",
+      "name_key": "keyword.drain.name",
+      "text_key": "keyword.drain.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Dreadcoil Leviathan",
+        "Abyssal Tempora",
+        "Timid Megalodon",
+        "Apex Ibex",
+        "Ricon, Genius Unbound",
+        "Royal Sovereign",
+        "Inferno Phoenix"
+      ],
+      "notes": "Ratified 1a. rules_overview.md defined the Drained Zone and the Preparation-Phase drain but never the verb applied to cards on the field; it now means the same thing in both places -- put the target into its owner's Drained Zone. A soft removal, since drained cards return on the next reshuffle. DISCARD was deleted as an exact synonym for draining from hand, so Ricon and Royal Sovereign are Drain now and the importer must rewrite their text in 1d. Extended 1b: DRAIN is also a COST kind. Inferno Phoenix drains 3 nearby Symbiosis creatures to drain the enemy board, and unlike an exhaust cost it may be paid with EITHER side's creatures -- draining an enemy Symbiosis creature both pays the price and removes a card before the wipe resolves."
+    },
+    {
+      "id": "DECAY",
+      "name_key": "keyword.decay.name",
+      "text_key": "keyword.decay.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Mountain Imp",
+        "Buffo",
+        "Razorback Boar",
+        "Thunderhoove",
+        "Apex Ibex",
+        "Turtle Lion",
+        "Venomplum",
+        "Enigma Berries",
+        "Aquagem",
+        "Dreadcoil Leviathan",
+        "Bronn Houndmaster"
+      ],
+      "notes": "Ratified 1a. Move the target to the Decay Zone, permanently out of the game. The '(Decay):' prefix on several cards is a self-decay COST paid to activate -- a different shape from decaying a target, and 1c must model it as such. SACRIFICE was deleted as an exact synonym for decaying your own card, which is why Bronn Houndmaster is here. Still open: whether a Token decays or simply ceases to exist -- tracked with the Token card-type question."
+    },
+    {
+      "id": "UNTAP",
+      "name_key": "keyword.untap.name",
+      "text_key": "keyword.untap.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Zenzon"
+      ],
+      "notes": "Ratified 1a. The inverse of EXHAUST. Naming settled as the pair EXHAUST / UNTAP, since both words already appear in rules_overview.md (the End Phase untaps each creature). 'Tap' stays a physical-play synonym for Exhaust and is not used in the schema."
+    },
+    {
+      "id": "ABSORB",
+      "name_key": "keyword.absorb.name",
+      "text_key": "keyword.absorb.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "amount",
+          "type": "int",
+          "optional": true
+        },
+        {
+          "name": "duration",
+          "type": "duration",
+          "optional": true
+        },
+        {
+          "name": "times",
+          "type": "int",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Bulwark Shieldfruit",
+        "Granite Magora"
+      ],
+      "notes": "Ratified 1a. Prevention with an optional cap -- an omitted amount means unlimited, which is how Bulwark Shieldfruit and Granite Magora both read. Settled: absorbed damage does NOT count as damage taken, so it will not fire a HURT trigger if HURT is ever implemented. 1d: `target` was missing from the params although the definition above names one; the arity test caught it the moment a real card used the atom. Q41 added `duration`: Granite Magora shields every creature you control for the whole turn, so the prevention has an extent in time and not only a cap. Left optional because Bulwark Shieldfruit prints something narrower -- 'the NEXT damage taken this turn', one event rather than all of them -- which the atom still cannot tell apart from Magora's. Q55 closed that gap with `times`: omitted means every instance for the duration, `1` is Bulwark's single hit. Two optional caps on different axes -- `amount` on the size of one prevention, `times` on how many of them -- both defaulting to unlimited."
+    },
+    {
+      "id": "PREVENT_SUMMON",
+      "name_key": "keyword.prevent_summon.name",
+      "text_key": "keyword.prevent_summon.text",
+      "kind": "modifier",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "duration",
+          "type": "duration"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [
+        "Dan, Chief of the North Tribe"
+      ],
+      "notes": "Added by Q41, the only one of that question's three prohibitions that needed anything new. Dan's Teleport costs him the rest of his summon step: 'Can't summon until end of turn after using this effect.' Deliberately NOT a general RESTRICT atom -- the other two prohibitions turned out to be ABSORB and a legality rule, and Crimson Nightstalker's was MODIFY_EFFECT at `repeat: 0`, so there is no evidence a catch-all is wanted. Targets a card rather than a player because the summon step belongs to the Harvester: `{select: self}` says THIS Harvester cannot summon, which is what the card means. Generalise when a second card prohibits a second thing, not before."
+    },
+    {
+      "id": "SUMMON",
+      "name_key": "keyword.summon.name",
+      "text_key": "keyword.summon.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "card",
+          "type": "card_ref"
+        },
+        {
+          "name": "destination",
+          "type": "location",
+          "optional": true
+        },
+        {
+          "name": "duration",
+          "type": "duration",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Bronn Houndmaster",
+        "Bronn Root-Induced"
+      ],
+      "notes": "Ratified 1a as an EFFECT, distinct from the Summon Step. Q51 settled the rest. `duration` was added there for a TEMPORARY summon: Bronn's Shieldog lasts the opponent's turn and no longer, which is 'sacrifice it at the end of this turn' written as the summon's lifetime rather than as a second, delayed effect -- so no end-of-turn trigger was needed. `destination` is the effect's own, and it does NOT consult the summoning card's summon pattern: an effect that names where a card goes defines its own legality, and only the tile being occupied can stop it. Bronn's printed summon arrow points west while the effect summons in front, and both are true -- the arrow governs his ordinary Summon Step. Still open: whether a card summoned this way enters exhausted (the default for the Summon Step). Bronn's Shieldog has 0 attack and lasts one turn, so it may not matter for this card, but it will for the next one."
+    },
+    {
+      "id": "OBSERVE",
+      "name_key": "keyword.observe.name",
+      "text_key": "keyword.observe.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "count",
+          "type": "int"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Rayguard Beetle"
+      ],
+      "notes": "Ratified 1a: take X cards from the Observation without paying their Root cost. Kept as a keyword rather than deleted like DISCARD and SACRIFICE, because buying is a core ACTION and there is no existing keyword to fold it into -- OBSERVE names the effect atom that grants a free buy. Rayguard Beetle's top-of-deck clause is MOBILIZE, written as such since Q42: the grant is placed BEFORE the Observe in the atom list, so it lands on the card the Observe acquires without any atom having to read what the atom before it did."
+    },
+    {
+      "id": "MOVE_DIAGONALLY",
+      "name_key": "keyword.move_diagonally.name",
+      "text_key": "keyword.move_diagonally.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Royal Sovereign"
+      ],
+      "notes": "Ratified 1a, and it closed the movement-geometry hole it exposed. DEFAULT movement is orthogonal only, like a rook. This keyword adds diagonal steps at a cost of 1 movement point each, NOT 2 -- so a diagonal is one step, not a decomposed pair. It also ignores occupancy of the two orthogonal tiles that share the corner: the card may step diagonally even when both are blocked. That second clause is the load-bearing one for pathfinding -- a naive 'orthogonal moves with diagonal shortcuts' implementation gets it wrong, because the diagonal is not a shortcut through those tiles. Default movement geometry now lives in rules_overview.md under Movement."
+    },
+    {
+      "id": "MOVE",
+      "name_key": "keyword.move.name",
+      "text_key": "keyword.move.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "destination",
+          "type": "location"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [],
+      "notes": "Added 1c. The bare relocation atom, extracted while writing CONQUEROR's canonical shape: 'you must then move this creature onto the vacated tile' is a move with a named destination and no distance, which none of JUMP / FLY / TELEPORT / PUSH / SWAP expresses. `used_by` is empty on purpose -- no card prints the word, it is what a keyword expansion resolves to. Counts as MOVED_BY_EFFECT, so it can trip the opponent's LIE_IN_WAIT."
+    },
+    {
+      "id": "MOVED_BY_EFFECT",
+      "name_key": "keyword.moved_by_effect.name",
+      "text_key": "keyword.moved_by_effect.text",
+      "kind": "term",
+      "trigger": null,
+      "params": [],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [],
+      "notes": "Ratified 1a. It distinguishes movement that did not consume the Movement Step, and it is what LIE_IN_WAIT means by 'moves/is moved'. Before this the label appeared on four keywords with no stated consequence."
+    },
+    {
+      "id": "MODIFY_STATS",
+      "name_key": "keyword.modify_stats.name",
+      "text_key": "keyword.modify_stats.text",
+      "kind": "modifier",
+      "trigger": null,
+      "params": [
+        {
+          "name": "attack",
+          "type": "int"
+        },
+        {
+          "name": "hp",
+          "type": "int"
+        },
+        {
+          "name": "movement",
+          "type": "int"
+        },
+        {
+          "name": "duration",
+          "type": "duration"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [
+        "Fire Berries",
+        "Adamant Pear",
+        "Verdant Scalehunter",
+        "Buffo",
+        "Ice Golem",
+        "Royal Sovereign",
+        "Granite Magora",
+        "Craxolobster",
+        "Frost, Royal Guardian"
+      ],
+      "notes": "Ratified 1a. rules_overview.md defines the +X/+Y/+Z notation but not the effect that applies it. Cards use four distinct durations -- 'until end of turn', 'until your next turn' (Royal Sovereign), 'permanently' (Granite Magora, Craxolobster), and an untimed continuous aura (Ice Golem, Frost) -- so `duration` is an ENUM, not a turn count. Values are SIGNED: Craxolobster applies a negative permanent modifier. Resolved 1b (Q9): losing a temporary +HP never kills. If the loss would leave damage at or above the new maximum, marked damage is reduced to leave the card at 1 HP. Applies to any loss of a bonus, including moving out of an aura mid-turn, not only to expiry in the End Phase."
+    },
+    {
+      "id": "IMMOVABLE",
+      "name_key": "keyword.immovable.name",
+      "text_key": "keyword.immovable.text",
+      "kind": "static",
+      "trigger": null,
+      "params": [],
+      "status": "reserved",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "RESERVED: slot exists, no engine handler until a card needs it. A boolean flag that PUSH, SWAP and TELEPORT check. Cheapest of the idea keywords."
+    },
+    {
+      "id": "HURT",
+      "name_key": "keyword.hurt.name",
+      "text_key": "keyword.hurt.text",
+      "kind": "trigger",
+      "trigger": "ON_DAMAGED",
+      "params": [
+        {
+          "name": "effect",
+          "type": "effect"
+        }
+      ],
+      "status": "reserved",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "RESERVED. One more value in the trigger enum. The Ideas sheet is explicit that it fires even when the damage is lethal, which matters for ordering against death state-based checks. Interacts with ABSORB -- see that entry's open question."
+    },
+    {
+      "id": "DOUBLE_STRIKE",
+      "name_key": "keyword.double_strike.name",
+      "text_key": "keyword.double_strike.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "reserved",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "RESERVED. A repeat count on strike resolution. Open when implemented: does the defender retaliate against both strikes? Inferno Phoenix already needs a variable strike count ('may attack once for each nearby Symbiosis card'), so the mechanism largely exists."
+    },
+    {
+      "id": "AMBUSH",
+      "name_key": "keyword.ambush.name",
+      "text_key": "keyword.ambush.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "reserved",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "RESERVED. Conditional retaliation suppression: no damage back if this card kills. The Ideas sheet already resolves the mirror case -- two Ambush cards fight normally. Listed on the Overview sheet as a mechanic of Tenagu, the Forest place."
+    },
+    {
+      "id": "CHARM",
+      "name_key": "keyword.charm.name",
+      "text_key": "keyword.charm.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "reserved",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "RESERVED. Unconditional retaliation suppression -- the strictly stronger sibling of AMBUSH. Same combat hook; if AMBUSH is implemented this is nearly free."
+    },
+    {
+      "id": "LEAP",
+      "name_key": "keyword.leap.name",
+      "text_key": "keyword.leap.text",
+      "kind": "movement",
+      "trigger": null,
+      "params": [],
+      "status": "reserved",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "RESERVED. A movement-geometry variant beside JUMP and FLY: over an OPPONENT's card onto the tile behind. Presumably counts as MOVED_BY_EFFECT, like JUMP -- unstated on the Ideas sheet."
+    },
+    {
+      "id": "SWEEPING_BLOW",
+      "name_key": "keyword.sweeping_blow.name",
+      "text_key": "keyword.sweeping_blow.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [],
+      "status": "reserved",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "RESERVED. Multi-target strike plus retaliation from every target. The most structurally demanding of the seven -- combat stops being one attacker against one defender. Reserved rather than deferred because that generalisation is worth knowing about while 1c designs strike resolution."
+    },
+    {
+      "id": "HIDE",
+      "name_key": "keyword.hide.name",
+      "text_key": "keyword.hide.text",
+      "kind": "static",
+      "trigger": null,
+      "params": [],
+      "status": "deferred",
+      "defined_in": "ideas-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "DEFERRED, deliberately, and not merely unbuilt. Face-down creatures put hidden information ON THE FIELD. REVISITED AT PHASE 2, as 1a asked: the protocol is no longer the obstacle. state.json redacts per ENTRY rather than per zone, so a face-down card on the field is expressible today -- an instance with a null card_id and a tile. What remains is a rules and RL cost, not a schema one: Hide would add a hidden-information plane to the Phase 6 observation and a second kind of unknown for a player to track at the table. No card in the First Set uses it, so it stays deferred on those merits."
+    },
+    {
+      "id": "BOND",
+      "name_key": "keyword.bond.name",
+      "text_key": "keyword.bond.text",
+      "kind": "static",
+      "trigger": null,
+      "params": [],
+      "status": "deferred",
+      "defined_in": "overview-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "DEFERRED. Named on the Overview sheet as a mechanic of Lowica, the Valley place, beside Symbiosis and Formation. No definition and no card anywhere. Recorded so the name is not silently reused for something else."
+    },
+    {
+      "id": "FORMATION",
+      "name_key": "keyword.formation.name",
+      "text_key": "keyword.formation.text",
+      "kind": "static",
+      "trigger": null,
+      "params": [],
+      "status": "deferred",
+      "defined_in": "overview-sheet",
+      "printed": true,
+      "used_by": [],
+      "notes": "DEFERRED. Named on the Overview sheet as a mechanic of Lowica, the Valley place. No definition and no card. Likely a positional adjacency mechanic given the name, but that is a guess -- recorded, not designed."
+    },
+    {
+      "id": "GAIN_ROOT",
+      "name_key": "keyword.gain_root.name",
+      "text_key": "keyword.gain_root.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "amount",
+          "type": "int"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Provisions",
+        "Chomper",
+        "Supersonic Beetle",
+        "Emberfox",
+        "Craxolobster",
+        "Nobb, the Forest's Apprentice",
+        "Inferno Phoenix",
+        "Adamant Pear",
+        "Venomplum",
+        "Zenzon",
+        "Enigma Berries",
+        "Crowngourd",
+        "Elemental Nectapple",
+        "Vortex Bloom",
+        "Valorheart Berries",
+        "Abyssal Tempora"
+      ],
+      "notes": "Added in 1b. The single most common effect in the game had no registry entry, because rules_overview.md never names it -- the sheet writes it as a bare '(N Mana)'. Resolved 1b: a positive (N Mana) is always a GAIN. Costs, when needed, get their own notation and must gate the atoms after them."
+    },
+    {
+      "id": "TRIGGER_EFFECT",
+      "name_key": "keyword.trigger_effect.name",
+      "text_key": "keyword.trigger_effect.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "keyword",
+          "type": "keyword_id",
+          "optional": true
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Coral Koi-Dragon",
+        "Aquagem"
+      ],
+      "notes": "Firing another card's effect on demand means a trigger cannot be an internal step of the code that owns it; it has to be an addressable object that something else can invoke. This is the single constraint that shapes the whole effect model. Resolved 1b (Q3): the fired effect may belong to EITHER side, and the player who triggered it chooses its targets -- but those targets are measured from the range of the card that OWNS the effect, not from the triggering card. Ownership and control therefore separate: an effect resolves with its owner's geometry under someone else's choice. RATIFIED 1c: modelled without a bespoke field. A trigger is addressable because every effect is a `{trigger, condition, cost, atoms}` record hanging off its owning card, so `TRIGGER_EFFECT` names one by (target card, keyword) and resolves it in place -- with the owner's card as the selector anchor and the triggering player as the chooser, which is the two-context rule card_schema.json calls out."
+    },
+    {
+      "id": "MODIFY_EFFECT",
+      "name_key": "keyword.modify_effect.name",
+      "text_key": "keyword.modify_effect.text",
+      "kind": "modifier",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "keyword",
+          "type": "keyword_id"
+        },
+        {
+          "name": "repeat",
+          "type": "int"
+        },
+        {
+          "name": "duration",
+          "type": "duration"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [
+        "Thunderstorm Behemoth"
+      ],
+      "notes": "PROPOSED. Takes effects as OPERANDS. Resolved 1b (Q2): to modify an effect is to RESOLVE IT N TIMES, never to multiply the numbers inside it -- so a doubled Scout (2) is two separate Scout (2) resolutions, not Scout (4), and a doubled static grant resolves twice and is simply still the grant. That is why the param is `repeat` and not `multiplier`. RATIFIED 1c. Whose effects is per card and not a property of the keyword -- the `target` selector says so, and Q3 pointed the other way on Coral Koi-Dragon, so no default may be inferred. OVERRULED, and this is the correction: `repeat` is a STATE the effect asserts, not a multiplier that composes. Thunderstorm Behemoth says Symbiosis effects trigger twice, so with two Behemoths on the field they still trigger twice -- doubling is idempotent. The earlier note here claimed two doublers make four resolutions; the owner ruled otherwise, and it is the reading the card's own sentence supports. Undecided because no card needs it: what happens when a SUPPRESSOR and a doubler name the same keyword. Nothing in the set does -- Crimson Nightstalker suppresses Lie in Wait, Behemoth doubles Symbiosis -- so no rule is invented for it. `duration` was added late, and the gap it closed was a card that did not work: Crimson Nightstalker's `repeat: 0` said Lie in Wait resolves zero times and said nothing about when that stops, so as modelled one exhaust turned the keyword off for the rest of the game, for both players. It went unnoticed because the only other user is a PERMANENT aura, where the effect's own permanence carries the duration. Required rather than optional, exactly as on MODIFY_STATS and GRANT_KEYWORD: a change with an unstated end is the bug, not the default."
+    },
+    {
+      "id": "EXTRA_ATTACKS",
+      "name_key": "keyword.extra_attacks.name",
+      "text_key": "keyword.extra_attacks.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "count",
+          "type": "int"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [
+        "Inferno Phoenix",
+        "Doralu Twinhorn",
+        "Doralu Root-Induced"
+      ],
+      "notes": "PROPOSED. Inferno Phoenix attacks once per nearby Symbiosis card, so the count is read off the board at resolution rather than printed. Resolved 1b (Q4): dynamic values are GENERAL -- any param declared `int` accepts either a literal or one query object from the closed `query` vocabulary. That is why this param is plain `int` again and not a bespoke `int_or_dynamic`: the alternative reading, that the other 14 int params forbid queries, is false. RATIFIED 1c. The `target` param was missing and Inferno Phoenix wrote one anyway (`{select: self}`); the registry now declares it, which is what the 1c arity test checks. Grants N extra attacks this turn to the targeted card. Q40 added the second and third users: both Doralu forms grant ONE extra attack to the creature that just triggered Conqueror, which is the first time the target is an event participant rather than the card the effect is printed on."
+    },
+    {
+      "id": "EXTEND_RANGE",
+      "name_key": "keyword.extend_range.name",
+      "text_key": "keyword.extend_range.text",
+      "kind": "combat",
+      "trigger": null,
+      "params": [
+        {
+          "name": "target",
+          "type": "target"
+        },
+        {
+          "name": "range_of",
+          "type": "target"
+        },
+        {
+          "name": "duration",
+          "type": "duration"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [
+        "Rayguard Beetle"
+      ],
+      "notes": "Added by Q47. Rayguard Beetle 'may attack in range of your Beetles', and its own Range cell is blank on purpose (Q52) -- so its entire reach is BORROWED, and its geometry is a function of the board rather than a printed pattern. `range_of` is the selector whose cards lend their range; the union ADDS to the card's own pattern rather than replacing it, which is why a card with no pattern ends up with exactly the lent one. Q32 applies per lender: an exhausted Beetle projects no range and so lends none. `printed` is false -- the card-facing form is the sentence, never the atom's name."
+    },
+    {
+      "id": "DAMAGE",
+      "name_key": "keyword.damage.name",
+      "text_key": "keyword.damage.text",
+      "kind": "activated",
+      "trigger": null,
+      "params": [
+        {
+          "name": "amount",
+          "type": "int"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": true,
+      "used_by": [
+        "Nobb, the Forest's Apprentice",
+        "Turtle Lion"
+      ],
+      "notes": "Added in 1b. Damage dealt by an EFFECT rather than by combat. rules_overview.md only ever describes damage as a strike outcome, which is why the 1a extraction never saw it. Marks damage, never reduces current HP -- Harvester transformation depends on the distinction. Resolved 1b (Q10): CREATURE damage clears at the end of every turn; HARVESTER damage is permanent. So damage that does not kill a creature within the turn is undone, and chip damage only ever matters against a Harvester."
+    },
+    {
+      "id": "GRANT_KEYWORD",
+      "name_key": "keyword.grant_keyword.name",
+      "text_key": "keyword.grant_keyword.text",
+      "kind": "modifier",
+      "trigger": null,
+      "params": [
+        {
+          "name": "keyword",
+          "type": "keyword_id"
+        },
+        {
+          "name": "duration",
+          "type": "duration"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [
+        "Venomplum",
+        "Elemental Nectapple",
+        "Ice Golem",
+        "Beetle Matriarch",
+        "Apex Ibex",
+        "Trunkswinging Prowler",
+        "Valorheart Berries",
+        "Rayguard Beetle"
+      ],
+      "notes": "Added in 1d. The exact twin of MODIFY_STATS for the other thing a card can hand out: five cards print 'gains <Keyword>' where nine print 'gains +X/+Y/+Z', and before this there was no atom for the first half of that pair. `printed` is false for the same reason MODIFY_STATS' is -- the card-facing form is the granted keyword's own name inside a sentence, never the words 'grant keyword', so requiring them in the text would only teach people to disable the drift test. Deliberately NOT extended to granting an EFFECT: Dan Root-Induced's 'your Forest-creatures gain: Strike: +1/0/0' hands out a whole triggered effect rather than a flag, which is a different shape and is left as a stub."
+    },
+    {
+      "id": "GRANT_EFFECT",
+      "name_key": "keyword.grant_effect.name",
+      "text_key": "keyword.grant_effect.text",
+      "kind": "modifier",
+      "trigger": null,
+      "params": [
+        {
+          "name": "effect",
+          "type": "effect"
+        },
+        {
+          "name": "duration",
+          "type": "duration"
+        },
+        {
+          "name": "target",
+          "type": "target"
+        }
+      ],
+      "status": "v1",
+      "defined_in": "cards-only",
+      "printed": false,
+      "used_by": [
+        "Dan Root-Induced"
+      ],
+      "notes": "Added by Q45, one level up from GRANT_KEYWORD: that hands out a flag, this hands out a whole triggered effect with a trigger, a target and params of its own. Dan Root-Induced gives his Forest creatures `Strike: +1/0/0`, and it is his entire payload -- a Harvester that does nothing after transforming cannot be balanced in Phase 4. The granted record is an `effect_shape`, the effect record WITHOUT a text_key: it is not a printed row of its own, it is part of the granting card's row. 1c made effects addressable operands for MODIFY_EFFECT and TRIGGER_EFFECT, so the pieces were already there."
+    }
+  ]
+}

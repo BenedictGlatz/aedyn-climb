@@ -1,0 +1,37 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [81, 82, 83, 84, 85, 86, 87].",
+  "id": "provisions_valley",
+  "name_key": "card.provisions_valley.name",
+  "source": "starter",
+  "type": "fruit",
+  "faction": "valley",
+  "cost": null,
+  "copies": 7,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.provisions_valley.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 1
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/provisions_valley.png"
+}

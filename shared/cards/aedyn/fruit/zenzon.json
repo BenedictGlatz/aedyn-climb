@@ -1,0 +1,43 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [32, 33].",
+  "id": "zenzon",
+  "name_key": "card.zenzon.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "forest",
+  "cost": 5,
+  "copies": 2,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.zenzon.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 1
+          }
+        },
+        {
+          "effect": "UNTAP",
+          "target": {
+            "select": "consumer"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/zenzon.png"
+}

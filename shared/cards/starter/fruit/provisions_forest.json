@@ -1,0 +1,37 @@
+{
+  "$comment": "Hand-written Phase 1b example. The minimal card: the only starter Fruit, and the only card with no combat stats at all. Every faction's bag holds 7. Confirmed (Q11): once_per_turn is PER CARD INSTANCE, not per player -- you may eat as many Provisions as you hold. The engine must scope the limiter to the instance or the whole economy breaks: a per-player counter would cap a 7-Provisions bag at 1 Root a turn. 1c models the Consumer as a selector mode of its own, `{select: \"consumer\"}`, rather than as a predicate -- there is exactly one and it is never chosen, so a filtered selector would have implied a choice that does not exist. Confirmed (Q11): a Fruit ALWAYS needs a Consumer, even one that never reads it. Provisions is still set on a card, and on turn 1 the only legal Consumer is your own Harvester. Deliberately not modelled as a per-card field -- it is a property of `type: fruit`, so there is one rule rather than a rule plus an exception. Settled in 1d: four faction variants, four ids. `provisions_forest`, `provisions_mountain`, `provisions_valley` and `provisions_water`, seven copies each. The symmetric scheme won over keeping this one as bare `provisions` -- all four print the same name, so the faction is the only thing that can tell the ids apart, and an asymmetric set would have made the Forest one look like the real card and the other three like variants of it. It matters because a Forest bag is mostly Provisions, so 'your Forest cards' counts them.",
+  "id": "provisions_forest",
+  "name_key": "card.provisions_forest.name",
+  "source": "starter",
+  "type": "fruit",
+  "faction": "forest",
+  "cost": null,
+  "copies": 7,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.provisions_forest.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 1
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/provisions_forest.png"
+}

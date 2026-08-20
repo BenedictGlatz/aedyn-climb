@@ -1,0 +1,76 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [124, 125, 126]. Rebalanced from the sheet's (1 Root) to 2, applying the rule commit 6d7eca6 set on Chomper to every starter creature: a creature pays 2 where Provisions pays 1, because a creature only pays at all once it is summoned and only by exhausting, forfeiting its attack and its movement for the turn. That payback period is the reason a bag holds creatures rather than seven more Provisions. The spreadsheet still says (1 Root) and the importer must not overwrite this back.",
+  "id": "craxolobster",
+  "name_key": "card.craxolobster.name",
+  "source": "starter",
+  "type": "creature",
+  "faction": "water",
+  "cost": null,
+  "copies": 3,
+  "stats": {
+    "attack": 0,
+    "hp": 2,
+    "movement": 1
+  },
+  "attack_pattern": {
+    "N": 1,
+    "NE": 1,
+    "E": 0,
+    "SE": 1,
+    "S": 1,
+    "SW": 1,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ON_ENEMY_ENTERS_RANGE",
+      "text_key": "card.craxolobster.effect.1.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "one",
+            "of": "card",
+            "side": "any",
+            "where": {
+              "in_range_of": "self"
+            }
+          },
+          "params": {
+            "attack": -1,
+            "hp": 0,
+            "movement": 0,
+            "duration": "PERMANENT"
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.craxolobster.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/craxolobster.png"
+}

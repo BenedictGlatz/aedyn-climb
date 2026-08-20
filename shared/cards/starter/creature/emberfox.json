@@ -1,0 +1,84 @@
+{
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [88, 89, 90]. Rebalanced from the sheet's (1 Root) to 2, applying the rule commit 6d7eca6 set on Chomper to every starter creature: a creature pays 2 where Provisions pays 1, because a creature only pays at all once it is summoned and only by exhausting, forfeiting its attack and its movement for the turn. That payback period is the reason a bag holds creatures rather than seven more Provisions. The spreadsheet still says (1 Root) and the importer must not overwrite this back.",
+  "id": "emberfox",
+  "name_key": "card.emberfox.name",
+  "source": "starter",
+  "type": "creature",
+  "faction": "valley",
+  "cost": null,
+  "copies": 3,
+  "stats": {
+    "attack": 1,
+    "hp": 1,
+    "movement": 2
+  },
+  "attack_pattern": {
+    "N": 0,
+    "NE": 1,
+    "E": 0,
+    "SE": 0,
+    "S": 0,
+    "SW": 0,
+    "W": 0,
+    "NW": 1
+  },
+  "summon_pattern": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.emberfox.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": {
+        "compare": {
+          "left": {
+            "count_of": {
+              "select": "all",
+              "of": "card",
+              "side": "any",
+              "where": {
+                "nearby": "self",
+                "has_keyword": "SYMBIOSIS"
+              }
+            }
+          },
+          "op": "at_least",
+          "right": 1
+        }
+      },
+      "atoms": [
+        {
+          "effect": "SCOUT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "trigger": "ON_EXHAUST",
+      "text_key": "card.emberfox.effect.2.text",
+      "once_per_turn": false,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/emberfox.png"
+}

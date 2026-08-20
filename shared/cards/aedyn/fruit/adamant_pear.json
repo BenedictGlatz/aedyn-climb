@@ -1,0 +1,49 @@
+{
+  "$comment": "Hand-written Phase 1b example. An Aedyn Fruit: no stats, targets a Consumer, and is the first card whose single activation resolves TWO atoms in order. Pairs a Root gain with a buff in one activation, so `atoms` has to be an ordered list rather than a single effect. This is why the shape is {trigger, condition, cost, atoms[]} and not {trigger, effect}. The (2 Root) is a GAIN, so eating the Pear is free and profitable once bought. The 4-Root buy price is the whole cost. Answered (Q9): losing the +3 HP never kills. The End Phase resolves as one instant, so a card that survived the turn survives the turn ending; if the loss would leave damage at or above the new maximum, marked damage is reduced to leave the card at 1 HP. On a creature the clause barely matters -- its damage clears anyway (Q10) -- but the Pear can be eaten by a Harvester, which keeps its damage forever. Answered (Q11): a Fruit ALWAYS needs a Consumer, so `{select: \"consumer\"}` is a selector mode of its own rather than a predicate -- there is exactly one and it is never chosen. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
+  "id": "adamant_pear",
+  "name_key": "card.adamant_pear.name",
+  "source": "aedyn",
+  "type": "fruit",
+  "faction": "valley",
+  "cost": 4,
+  "copies": 1,
+  "stats": null,
+  "attack_pattern": null,
+  "summon_pattern": null,
+  "eaten_by": null,
+  "keywords": [],
+  "effects": [
+    {
+      "trigger": "ACTIVATED",
+      "text_key": "card.adamant_pear.effect.1.text",
+      "once_per_turn": true,
+      "quick": false,
+      "cost": null,
+      "condition": null,
+      "atoms": [
+        {
+          "effect": "GAIN_ROOT",
+          "target": {
+            "select": "none"
+          },
+          "params": {
+            "amount": 2
+          }
+        },
+        {
+          "effect": "MODIFY_STATS",
+          "target": {
+            "select": "consumer"
+          },
+          "params": {
+            "attack": 0,
+            "hp": 3,
+            "movement": 0,
+            "duration": "END_OF_TURN"
+          }
+        }
+      ]
+    }
+  ],
+  "art": "placeholder/adamant_pear.png"
+}
