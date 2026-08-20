@@ -1,6 +1,6 @@
 {
   "$comment": "Keyword registry for Aedyn Climb. Source of truth for every keyword and rules term. Cards reference keywords by `id`. Holds METADATA and the PARAMETER CONTRACT only -- never behaviour. Behaviour lives in engine effect atoms (CLAUDE.md hard rule 2). Display strings live in shared/locales/*.json, referenced by name_key/text_key (CLAUDE.md i18n rule). Generated glossary: shared/docs/keywords.md -- run engine/tools/gen_keyword_doc.py, never hand-edit it. `printed` says whether PLAYERS READ THIS WORD ON A CARD. It is false only for atoms whose card-facing form is notation or a phrase rather than the name -- MODIFY_STATS prints as `0/+3/0`, MODIFY_EFFECT as `double`, EXTRA_ATTACKS as `may attack once for each...` -- plus MOVED_BY_EFFECT, which is a rules term. Q7 keeps card text hand-authored, so a test asserts every PRINTED keyword a card uses actually appears in that card's text; the unprinted ones would make that test unpassable and meaningless. Phase 2 added six vocabularies the CARDS never use -- `state_zone`, `phase`, `turn_step`, `facing`, `action_type`, `decision_kind` -- because the registry owns the project's words wherever they are spelled, and state.json and action.json are checked against them exactly as card_schema.json is.",
-  "version": 3,
+  "version": 4,
   "vocabularies": {
     "kind": [
       "static",
@@ -437,7 +437,7 @@
         "Granite Magora",
         "Apex Ibex"
       ],
-      "notes": "rules_overview.md defines excess against the target's MAX HP, not its remaining HP. That is unusual and deliberate -- it means a pre-damaged creature does not leak more. 1c wrote the choice into the query vocabulary as `value_of: excess_damage` and raised confirming it as Q37. The keyword is modelled as ON_DAMAGE_DEALT plus a DAMAGE atom aimed at the enemy Harvester, which keeps it out of the combat routine as a hard-coded branch."
+      "notes": "Q37 REVERSED THE ORIGINAL READING: excess is measured against the target's REMAINING HP, not its maximum. So softening a wall makes it a worse wall, where the old rule made it a better one. The combo is bounded by the End Phase rather than by the arithmetic -- creature damage clears every turn, so the softening and the breakthrough must happen in the SAME turn and cost two attackers. Flagged for Phase 4 all the same. The keyword is modelled as ON_DAMAGE_DEALT plus a DAMAGE atom aimed at the enemy Harvester, which keeps it out of the combat routine as a hard-coded branch."
     },
     {
       "id": "CONQUEROR",
@@ -666,7 +666,7 @@
         "Chomper",
         "Shieldog"
       ],
-      "notes": "A legality constraint, not an effect: it removes attack targets from legal_actions. Two opposing Taunts in range of each other is Q38. Deliberately has no shape in effect_shapes.json: it never happens at a moment, so a trigger would be a lie about when it applies."
+      "notes": "A legality constraint, not an effect: it removes attack targets from legal_actions. Q38: it is computed over the attacker's LEGAL targets, not over raw geometry -- so a Taunt card standing behind another card constrains nobody, and two legal Taunt targets at once leave the attacker unable to strike at all rather than free to pick. Deliberately has no shape in effect_shapes.json: it never happens at a moment, so a trigger would be a lie about when it applies."
     },
     {
       "id": "TELEPORT",

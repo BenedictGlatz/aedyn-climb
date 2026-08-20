@@ -17,7 +17,7 @@ numbers ascend within a group but not across the file.
 |---|---|---|
 | A. Effect model | *(none — all answered in 1b)* | Nothing. 1c models the answers. |
 | B. Import | *(none — all answered)* | Nothing. Every 1d stub is modelled. |
-| C. Engine rules | Q36 – Q38 | Phase 3. Q19 – Q23 and Q35 all closed in Phase 2 — the first four because the state schema had to hold the answer, the chain because Phase 3 cannot start without it. |
+| C. Engine rules | *(none — all answered)* | Nothing. Q19 – Q23 and Q35 – Q38 all closed before the engine was written. |
 | D. Balance | Q26 – Q27, Q33 | Phase 4, and most want data rather than a decision. |
 | E. Housekeeping | Q54 | Nothing yet. Q54 is tooling, and wants a schema change before Phase 5. |
 
@@ -42,70 +42,19 @@ the same missing primitive as each other (Q47), which one change then served.
 
 ---
 
-## C. Engine rules — answer before Phase 3
+## C. Engine rules — all answered
 
-The chain is no longer here. **Q22 and Q23 closed together** at the end of Phase 2, and the
-model is in [`rules_in_depth.md`](../shared/docs/rules_in_depth.md); the reasoning — including
-what was taken from Yu-Gi-Oh's chain and what was refused — is in
-[`closed-questions.md`](closed-questions.md). What is left below are three rulings that shape
-effects rather than the order they happen in.
+**Empty, and deliberately so.** Every rule the engine needs was answered before
+`legal_actions` was written rather than discovered while writing it — Q19 to Q23 and Q35 to Q38.
+The rules are in [`rules_overview.md`](../shared/docs/rules_overview.md) and
+[`rules_in_depth.md`](../shared/docs/rules_in_depth.md); the reasoning for each, including what
+was taken from Yu-Gi-Oh's chain and what was refused, is in
+[`closed-questions.md`](closed-questions.md).
+
+A new question here would mean the engine met a case the rules do not cover, which is exactly what
+Phase 4's 10,000 random games exist to find.
 
 ---
-
-- [ ] **Q36 — When is a Symbiosis condition re-evaluated?**
-
-      Flagged in the registry since 1a and handed to 1c, which modelled it without answering it:
-      a Symbiosis effect carries `condition: count_of(nearby Symbiosis) at_least 1`, and the
-      condition is checked — but the rules never say *when*. Continuously, so walking a second
-      Symbiosis creature next door mid-turn switches the effect on immediately? Or at defined
-      checkpoints only?
-
-      It matters most for `PERMANENT` effects that grant something, and for whether an effect
-      that was available when a chain started is still available when it resolves.
-
-      > **Recommendation:** continuously true for anything static (a grant is on while the
-      > condition holds, off when it stops), and evaluated at activation time for anything a
-      > player activates — with the state-based check after a chain resolves as the one point
-      > where the board is reconciled, the same checkpoint transformation already uses. That is
-      > one rule a physical table can actually follow: you look at the board when you use the
-      > card.
-
-      **Q51 gave it a second card and a sharper case.** Bronn's Shieldog is a `PERMANENT` effect
-      conditioned on `is_active_player: false`, and it can only place the token if the tile in
-      front is free. So: the tile is occupied when the opponent's turn begins, and the occupant
-      moves away mid-turn — does the Shieldog appear then? "Continuously true for anything
-      static" says yes, which means an opponent must remember not to vacate that tile. That is
-      exactly the bookkeeping the physical-playability constraint exists to catch, and it is a
-      better test of the recommendation than Symbiosis is, because here the *board* changes
-      rather than the effect's own availability.
-
-- [ ] **Q37 — Breakthrough excess is measured against MAX HP. Still intended?**
-
-      `rules_overview.md` defines the spill-over as damage beyond the target's **maximum** HP, not beyond
-      its remaining HP. That is unusual enough that 1a flagged it for confirmation and 1c is
-      where it came due, since `value_of: excess_damage` now writes the choice into the query
-      vocabulary.
-
-      The consequence is that a pre-damaged creature leaks **less** than a fresh one: a 5-attack
-      Breakthrough creature killing a 3 HP creature that already had 2 damage spills 2, not 4.
-      Chipping a wall first makes it a better wall.
-
-      > **Recommendation:** keep max HP. It stops Breakthrough from being an every-turn Harvester
-      > clock once a creature is softened up, and it is the reading already written down.
-
-- [ ] **Q38 — Two opposing Taunts in range of each other**
-
-      Taunt is a legality constraint: while this card is in another card's range, that card must
-      attack this one. Two Taunt creatures in range of each other therefore each compel the
-      other, and either both attacks are illegal or the rule has to yield.
-
-      Not hypothetical — Chomper is a starter, and Bronn's Shieldog token also has Taunt, so a
-      Chomper walking up to a Shieldog is an ordinary board state.
-
-      > **Recommendation:** Taunt constrains the *attacker's choice among legal targets* and
-      > never removes the option not to attack. With two, each player may attack the other's
-      > Taunt card or not attack at all — the constraint is on *which* target, never on whether
-      > to swing. That resolves the deadlock without a tie-break rule.
 
 ## D. Balance — Phase 4, mostly wants data not a decision
 

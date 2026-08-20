@@ -121,7 +121,7 @@
 
     "BREAKTHROUGH": {
       "from": "Mountain Imp, Granite Magora, Apex Ibex -- printed as the bare word",
-      "note": "The keyword that forced the `value_of` query. Excess is a number the damage event carries, not one readable off any card, and rules_overview.md measures it against the damaged creature's MAXIMUM HP rather than its remaining HP -- see Q37, which asks whether that is still intended. Modelling it as a trigger plus a DAMAGE atom is what keeps it out of the combat routine as a special case.",
+      "note": "The keyword that forced the `value_of` query. Excess is a number the damage event carries, not one readable off any card, and Q37 measures it against the damaged creature's REMAINING HP, so a softened creature leaks more rather than less. Modelling it as a trigger plus a DAMAGE atom is what keeps it out of the combat routine as a special case.",
       "effect": {
         "trigger": "ON_DAMAGE_DEALT",
         "once_per_turn": false,

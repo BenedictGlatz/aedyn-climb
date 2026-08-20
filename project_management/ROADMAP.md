@@ -429,6 +429,11 @@ the same division of labour the keyword arity tests use.
 
 Python, pure functions over plain data, no hidden mutable globals. A future C# port depends on this.
 
+**Every rule this phase needs is already decided.** Group C of the open questions is empty: Q19–Q23
+and Q35–Q38 all closed before a line of `legal_actions` was written. A new rules question arising
+here means the engine met a case the rules do not cover — record it rather than deciding it in
+code.
+
 - [ ] `legal_actions(state) -> mask`
 - [ ] `apply(state, action) -> state`
 - [ ] Seeded RNG; every game replayable from `(seed, action_log)`
@@ -451,6 +456,16 @@ Python, pure functions over plain data, no hidden mutable globals. A future C# p
 - [ ] Losing a temporary +HP never kills (Q9): cap marked damage at 1 HP remaining. Needs a
       test in both directions -- a creature that survives its turn buffed, and a Harvester that
       keeps the reduced damage afterwards
+- [ ] **Taunt over legal targets** (Q38): find legal targets first — pattern, nearest card per
+      direction, Shoot High, friendly fire off — and only then apply Taunt. One Taunt target
+      compels; **two leave the attacker unable to strike at all**. Needs a test in three
+      directions: two Taunts in a line (no lock), two in different directions (lock), and a Shoot
+      High attacker facing a line of two (lock, where an ordinary attacker has none)
+- [ ] **Breakthrough against remaining HP** (Q37), not maximum. Test that softening a creature
+      first makes it leak *more*, and that the combo dies at the End Phase when damage clears
+- [ ] **Conditions** (Q36): static ones continuously true, activated ones read at activation and
+      locked there. Test that a Symbiosis condition lapsing mid-chain does not undo the
+      activation, and that Bronn's Shieldog appears when the tile in front is vacated mid-turn
 - [ ] State-based checks after chain resolution: deaths, Harvester transformation
 - [ ] pytest coverage, including golden-file tests: `(seed, action_log)` → expected state
 

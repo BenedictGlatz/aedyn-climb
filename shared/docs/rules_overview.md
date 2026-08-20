@@ -94,10 +94,15 @@ Three steps, **in any order, each once per turn**.
   - The target must be **in range** of the attacking card's printed pattern.
   - If they are in range of *each other*, one **strikes** and the other **retaliates**.
   - Friendly fire is always off.
-  - A card with reach greater than 1 can only strike the **nearest** card, unless an effect says
-    otherwise.
+  - A card with reach greater than 1 can only strike the **nearest** card in a direction, unless
+    an effect says otherwise — a card standing behind another is not a target.
+  - **Taunt:** if a card you could attack has Taunt, you must attack that one. If **two** of your
+    legal targets have Taunt, you cannot attack with that card at all — you can never satisfy
+    both. Two Taunt creatures standing in a line do not do this, because the one behind was never
+    a legal target; two standing in different directions do.
+  - You never have to attack.
   - **An exhausted card projects no range.** It cannot strike, cannot retaliate, and cannot be
-    the reference point for another card's effect.
+    the reference point for another card's effect. It can still be attacked, and still Taunts.
 
 ### End Phase
 

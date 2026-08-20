@@ -1527,6 +1527,91 @@ does not have.
 
 ---
 
+## Closed in Phase 3 — before the engine
+
+The last three engine rules, answered before a line of `legal_actions` was written rather than
+discovered while writing it. Group C of the open list is now empty.
+
+- [x] **Q36 — A condition is read continuously if it is static, and at activation if it is not.**
+
+      As recommended. The split is by whether anybody is *choosing*: a permanent effect that
+      grants something is on while its condition holds and off the moment it stops, while an
+      activated effect is judged against the board in front of the player when they use it. The
+      state-based check after a chain resolves is the reconciliation point — the same checkpoint
+      transformation already uses, so this adds no new moment to the turn.
+
+      **Q23 landed between the recommendation and the answer, and sharpened it.** The chain locks
+      an effect's price and targets when it goes on the chain; its condition locks in the same
+      instant. So a condition that lapses mid-chain does **not** undo the activation — a stale
+      *target* is skipped, a lapsed *condition* is not rechecked. The alternative would make every
+      response a way to cancel an activation outright, which is a far bigger card than anything in
+      the set, and none of the three Quick Fruits was priced to be it.
+
+      **Bronn's Shieldog is the case that costs something**, and it was accepted with the cost
+      visible. The token needs the tile in front of Bronn free, so an opponent who vacates that
+      tile mid-turn hands Bronn a blocker at that moment. That is real bookkeeping falling on the
+      player who is not choosing — but the alternative, checking only at the start of a turn,
+      makes the same effect fire or not depending on an instant nobody can point at on the board.
+      Continuous is the rule a table can actually follow, even when it is the rule a table
+      occasionally forgets.
+
+- [x] **Q37 — Breakthrough measures excess against REMAINING HP. Recommendation rejected.**
+
+      The recommendation was to keep maximum HP, and the owner overruled it. Excess is damage
+      beyond the target's current maximum **less the damage already marked on it**.
+
+      This reverses the consequence entirely. Under the old reading a pre-damaged creature leaked
+      *less*, so chipping a wall made it a better wall — which is backwards as a piece of
+      intuition, and the reason the question was raised at all. Now softening a wall makes it a
+      worse wall: chip a 3 HP creature for 2 and a 5-attack Breakthrough creature spills 4 instead
+      of 2.
+
+      **What stops it becoming the every-turn Harvester clock the recommendation feared is the End
+      Phase, not the arithmetic.** Creature damage clears every turn, so the softening and the
+      breakthrough must happen in the *same* turn and cost two attackers — one of which spends its
+      Strike on a creature it does not kill. The combo is a turn's worth of setup for a burst, not
+      a standing threat.
+
+      Flagged for Phase 4 regardless, and the owner said so when ruling: three cards carry
+      Breakthrough, and Granite Magora grows permanently every time it reaches a Harvester, so it
+      is the one that compounds.
+
+      The query vocabulary is untouched — `value_of: excess_damage` was always the number the
+      damage event carries, and only what the event computes has changed.
+
+- [x] **Q38 — Taunt is computed over legal targets, and two of them lock the attacker.**
+
+      Modelled on Solar Flare Dragon: two of them and you cannot attack at all. Neither half of
+      the recommendation survived, and the version that replaced it is better because it makes
+      **position and reach** the counterplay rather than a tie-break rule.
+
+      The order is: work out the attacker's legal targets first — pattern, the nearest card *in
+      each direction*, Shoot High, friendly fire off — and only then apply Taunt. One Taunt among
+      them must be the target; **two or more and the attacker cannot strike at all**; none and the
+      choice is free. Taunt never makes attacking mandatory, so declining is always legal.
+
+      Everything interesting falls out of that order rather than out of further rules:
+
+      - **Two Taunt creatures in a line lock nothing**, because the far one is behind the near one
+        and was never a legal target. This is the case the owner raised, and it is the reason
+        Taunt had to be defined over legal targets rather than over range.
+      - **Two in different directions lock everything.** Left and right, or front and side.
+      - **Shoot High becomes a liability**, which is the consequence worth the whole ruling: it
+        makes the card behind a legal target too, so a line of two Taunt creatures locks a Shoot
+        High attacker that an ordinary attacker would have struck straight through. A keyword that
+        was otherwise pure upside now has a board state it is worse on.
+      - **Longer reach is easier to lock**, because it sees more legal targets. The narrow
+        attacker keeps swinging.
+
+      **An exhausted card still Taunts**, ruled here rather than left to be discovered. Q32 says an
+      exhausted card projects no *range*; being a target is not projecting anything, and a tapped
+      body is still the obvious thing to hit. One rule instead of a rule with an exception.
+
+      Not hypothetical in any sense: Chomper is a starter and Bronn's Shieldog is summoned every
+      opponent turn, so a Chomper walking up to a Shieldog is an ordinary board.
+
+---
+
 ## Rebalances
 
 Card changes made for balance reasons rather than to fix an error. Each also has a

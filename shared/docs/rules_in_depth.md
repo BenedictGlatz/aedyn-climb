@@ -55,6 +55,62 @@ anyway; it exists for Harvesters, which keep theirs.
 
 ---
 
+## Striking — who you may hit, and what spills over
+
+### Work out legal targets first, then apply Taunt (Q38)
+
+Taunt is a constraint on **which** of your legal targets you must pick, and it is computed over
+targets you could actually attack — never over raw geometry. In order:
+
+1. Find the attacker's legal targets: its printed pattern, the **nearest card in each direction**
+   (a card standing behind another is not a target unless the attacker has Shoot High), friendly
+   fire off, and an exhausted attacker projecting no range at all.
+2. **One** of those has Taunt → if you attack, it must be that one.
+3. **Two or more** have Taunt → the constraints contradict each other and **the attacker cannot
+   strike at all this turn.**
+4. **None** → choose freely.
+
+Taunt never makes attacking *mandatory*. Declining to strike is always legal; case 3 is the
+stronger statement that even the Taunt cards themselves cannot be hit.
+
+**This makes reach and position matter more than stats.** Some consequences, all of which follow
+from the order above rather than from extra rules:
+
+- **Two Taunt creatures in a line lock nothing.** The far one is behind the near one, so it is not
+  a legal target and never constrained anybody. A reach-2 attacker walks into that pair and hits
+  the front card.
+- **Two Taunt creatures in different directions lock everything.** Left and right, or front and
+  side: both are legal targets, both demand the attack, and the attacker stands there.
+- **Shoot High is a liability here.** It makes the card *behind* a legal target too, so a line of
+  two Taunt creatures locks a Shoot High attacker that an ordinary one would have struck through.
+  A keyword that is otherwise pure upside has a real cost against a Taunt board.
+- **Longer reach is easier to lock**, because it sees more legal targets. The narrow attacker is
+  the one that keeps swinging.
+- **Your own Taunt creatures never constrain you** — friendly fire is off, so they were never
+  legal targets.
+- **Retaliation is not a choice**, so Taunt does not touch it. A locked attacker still strikes
+  back when it is attacked.
+
+**An exhausted card still Taunts.** Q32 says an exhausted card projects no *range*; being a target
+is not projecting anything, and a tapped body is still the obvious thing on the board to hit. One
+rule rather than a rule with an exception.
+
+### Breakthrough spills over remaining HP, not maximum (Q37)
+
+Damage beyond the target's **remaining** HP — its current maximum less the damage already marked
+on it — goes to the enemy Harvester.
+
+So **softening a wall makes it a worse wall.** Chip a 3 HP creature for 2 and a 5-attack
+Breakthrough creature now spills 4 rather than 2.
+
+The thing that keeps this from being a free Harvester clock is the End Phase rather than the
+arithmetic: **creature damage clears every turn**, so the softening and the breakthrough have to
+happen in the *same* turn and cost two attackers, one of which spends its Strike on a creature it
+does not kill. Watch it in Phase 4 anyway — three cards carry Breakthrough, and Granite Magora
+grows permanently every time it reaches a Harvester.
+
+---
+
 ## Exhaustion
 
 The basics are in the overview. Four rulings keep exhaustion from being oppressive, and all four
@@ -275,6 +331,39 @@ Two Fruits changing the same stat both apply, and the changes **add**. There is 
   acquiring a decision point after every single move.
 - **A new link means a new window**, including for a player who just passed in the previous one.
   Passing declines the current board, not the rest of the chain.
+
+---
+
+## When a condition is read (Q36)
+
+Symbiosis carries `while another Symbiosis card is nearby`; Bronn's Shieldog carries `while it is
+not your turn`. The rules said a condition is *checked* and never said *when*.
+
+**Two rules, split by whether anybody is choosing:**
+
+- **A static effect is continuously true.** A permanent effect that grants something is on while
+  its condition holds and off the moment it stops. Walk a second Symbiosis creature next door and
+  the grant is live immediately; walk it away and the grant is gone.
+- **An activated effect is checked when it is activated**, and not again. The board you look at
+  is the board in front of you when you use the card.
+
+The **state-based check after a chain resolves** is where the board is reconciled — the same
+checkpoint transformation already uses. That is one rule a physical table can follow: things that
+are simply true are true continuously, and things you *do* are judged when you do them.
+
+**A condition that lapses mid-chain does not un-do the activation.** Q23 locks an effect's price
+and targets when it goes on the chain, and its condition is locked in the same instant. If the
+Symbiosis creature next door dies before the link resolves, the effect still resolves — a stale
+*target* is skipped, but a lapsed *condition* is not rechecked. Otherwise every response would be
+a way to cancel an activation, which is a much bigger card than any Fruit in the set.
+
+**Bronn's Shieldog appears mid-turn**, and this is the case worth stating because the bookkeeping
+falls on the player who is *not* choosing. The token needs the tile in front of Bronn free. If
+that tile is occupied when the opponent's turn begins and the occupant moves away, the Shieldog
+appears at that moment — so an opponent has to remember that vacating the tile hands Bronn a
+blocker. That is real bookkeeping, and it is accepted here because the alternative is worse: a
+"checked only at the start of the turn" rule would make the same effect fire or not depending on a
+moment nobody can see on the board.
 
 ---
 

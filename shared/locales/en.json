@@ -29,7 +29,7 @@
   "keyword.swift.text": "This card enters the field unexhausted.",
 
   "keyword.breakthrough.name": "Breakthrough",
-  "keyword.breakthrough.text": "If this creature deals more damage to an opponent's creature than that creature's maximum HP, deal the excess damage to the opponent's Harvester.",
+  "keyword.breakthrough.text": "If this creature deals more damage to an opponent's creature than that creature's remaining HP, deal the excess damage to the opponent's Harvester.",
 
   "keyword.conqueror.name": "Conqueror",
   "keyword.conqueror.text": "If this creature drains an enemy creature during your turn, that creature decays instead. You must then move this creature onto the vacated tile. Counts as Moved by Effect.",
@@ -62,7 +62,7 @@
   "keyword.symbiosis.text": "This card counts as a card with Symbiosis. If an effect is given, it triggers while another card with Symbiosis is nearby.",
 
   "keyword.taunt.name": "Taunt",
-  "keyword.taunt.text": "While this card is in another card's range, that card must attack this one.",
+  "keyword.taunt.text": "While this card is a legal target for another card's attack, that card must attack this one. A card facing two of them cannot attack at all.",
 
   "keyword.teleport.name": "Teleport",
   "keyword.teleport.text": "Move the target card to the given location. With no target, this card teleports itself; with no location, the card moves to a free tile nearby.",
