@@ -238,7 +238,14 @@
       "UNTIL_YOUR_NEXT_TURN",
       "PERMANENT"
     ],
-    "stat": [
+    "message_type": [
+    "JOIN",
+    "STATE",
+    "ACT",
+    "ERROR"
+  ],
+
+  "stat": [
       "attack",
       "hp",
       "movement"

@@ -669,17 +669,46 @@ running it.** A renderer built before the client, and a bot that sees only what 
 
 ---
 
-## Phase 5 — Client `[ ]`
+## Phase 5 — Client `[~]`
 
 Only now. Building the view earlier leaks rules into the UI layer.
 
-- [ ] WebSocket server wrapping the engine (FastAPI or plain `websockets`)
+- [x] WebSocket server wrapping the engine (plain `websockets`)
 - [ ] Godot: board grid, card rendering, border attack arrows
 - [ ] Targeting highlights driven by `legal_actions`, never computed client-side
 - [ ] Chain / priority window UI — the part players will find confusing
 - [ ] Hotseat first, then network
 - [ ] Web export, verify it actually runs in a browser
 - [ ] Ship to playtesters
+
+### The server, and the line through the middle of it
+
+`engine/server/` is two files with a hard line between them, and the line is the design.
+`session.py` is a whole match as a **pure message-in / messages-out function** with no socket in
+it; `app.py` is a WebSocket adapter with no rule in it. So the entire protocol is tested by
+playing games through it without opening a port, and swapping the transport touches one file.
+
+The server **restates no rule**. It checks who is talking, offers the action to `apply`, and
+reports the refusal — an illegal move is a caught `IllegalAction`, not a condition written twice.
+
+**Protocol 2.2 gained a third schema**, [`message.json`](../shared/protocol/message.json), and it
+is deliberately the thinnest: four message types, no free text, and error reasons that are
+**locale keys** rather than sentences, so the server owns no prose. One version number names all
+three contracts, checked by a test — a client that can read a state and not an action is broken
+in a way a second version would only hide. `message_type` went into the registry rather than
+being declared by the schema, per the Phase 2 rule, so `protocol.gd` gained it by regeneration.
+
+Two decisions worth writing down:
+
+- **A STATE carries the view *and* the legal actions together.** Asking for them separately would
+  let a client render one board and offer actions computed against another. The seat that may not
+  act gets an empty list, and that emptiness is information — it is how a client knows to wait
+  without deducing it from `active_player` and the chain.
+- **The speaking seat comes from the connection, never from the frame.** A client that could name
+  its own seat in the message body could act for its opponent. The one exception is a hotseat
+  connection holding both seats, where the body decides only because both seats are the same
+  person — which is also why **hotseat is not a mode**: two JOINs down one socket and one down
+  each of two are the same thing to a `Session`.
 
 ---
 

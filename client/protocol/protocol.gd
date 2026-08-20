@@ -42,3 +42,6 @@ const DECISION_KIND_NAMES: PackedStringArray = ["RESPOND", "ORDER_TRIGGERS", "CH
 
 enum FrameKind { EFFECT, MOVE, SUMMON, STRIKE }
 const FRAME_KIND_NAMES: PackedStringArray = ["EFFECT", "MOVE", "SUMMON", "STRIKE"]
+
+enum MessageType { JOIN, STATE, ACT, ERROR }
+const MESSAGE_TYPE_NAMES: PackedStringArray = ["JOIN", "STATE", "ACT", "ERROR"]

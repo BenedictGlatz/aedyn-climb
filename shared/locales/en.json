@@ -514,5 +514,13 @@
   "ui.short.drained": "Drained",
   "ui.short.decay": "Decay",
   "ui.short.observation_decay": "Obs Decay",
-  "ui.short.root": "Root"
+  "ui.short.root": "Root",
+
+  "error.bad_message": "That message made no sense.",
+
+  "error.unknown_seat": "There is no such seat in this game.",
+
+  "error.not_your_turn": "It is not your turn.",
+
+  "error.illegal_action": "That move is not legal right now."
 }

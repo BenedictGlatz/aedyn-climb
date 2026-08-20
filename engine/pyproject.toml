@@ -9,6 +9,10 @@ dependencies = []
 # openpyxl is a TOOL dependency, not an engine one: only engine/tools/ reads or
 # writes the spreadsheet, and the engine itself must never touch it.
 dev = ["pytest>=8", "jsonschema>=4", "openpyxl>=3.1"]
+# websockets is a SERVER dependency, not an engine one. `engine/server/session.py` -- the whole
+# protocol -- imports nothing outside the standard library, so the tests never need this and the
+# engine core keeps its empty dependency list.
+server = ["websockets>=13"]
 
 [build-system]
 requires = ["hatchling"]
