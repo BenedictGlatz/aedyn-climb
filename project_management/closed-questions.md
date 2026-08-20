@@ -1426,6 +1426,107 @@ be left open by a document whose job is to say what a game looks like at a momen
 
 ---
 
+## Closed in Phase 2 — the chain
+
+The two questions Phase 3 could not start without. Both were answered together because the second
+turned out to be a special case of the first, and the recommendation was built from Yu-Gi-Oh's
+chain — taking its structure, and rejecting the parts that exist to support a card pool this game
+does not have.
+
+- [x] **Q23 — Chain priority windows.** Yu-Gi-Oh's chain, sized to the cards that use it.
+
+      **What the set actually asks for, counted before anything was decided:** three effects in
+      the whole First Set can respond to anything — Bulwark Shieldfruit, Fire Berries and Vortex
+      Bloom, all Fruits, all `(Quick)` — and **all three are answers to a Strike.** Seventeen more
+      effects fire off a board event. That is the entire job. Every ruling below is sized to it,
+      and the sizing is the decision: a chain built for a game with a face-down trap zone would
+      have cost the same to design and far more to play.
+
+      **The structure is Yu-Gi-Oh's, and most of it was already here.** Resolve from the back;
+      links; costs and targets locked at activation (Q5 had already gone further than YGO, since
+      an effect with no legal target is not activatable at all); two speeds, which is exactly
+      Spell Speed 1 versus 2; triggers forming a new chain after the current one resolves, which
+      is the checkpoint transformation already used. What was missing was only the window rule and
+      what happens when the board moves under a locked target.
+
+      **What was deliberately not taken from Yu-Gi-Oh:**
+
+      - **A third speed.** No card responds to a response. Skipped permanently rather than
+        reserved, because a tier nobody needs still has to be explained to every player.
+      - **Face-down responses.** There is no set zone, so the only unknown is whether the opponent
+        holds one of three Fruits — and after Phase 2 their hand is a count, not a mystery. The
+        chain here is a timing rule, not a bluffing game, and the priority machinery YGO needs to
+        support bluffing would be pure overhead.
+
+      **The rulings**, all of which are now in
+      [`rules_in_depth.md`](../shared/docs/rules_in_depth.md):
+
+      1. **Only Quick effects may join a chain.** A normal effect starts one and never joins one.
+         Without this, `(Quick)` would mean only "in the opponent's turn" while every other effect
+         kept full response rights in your own — three cards pay for that word on their frame. It
+         costs the turn player something real: you cannot hold a normal effect back to see the
+         answer and then commit. You could always have activated it first.
+      2. **A window per link.** Adding a link opens a window; the **active player** is asked
+         first, then the other; adding another link opens a new window on top. The chain resolves
+         when a window completes with nobody adding.
+      3. **Either player may chain, including to their own link.** Taken from YGO against the
+         original recommendation, which had proposed offering only the opponent. It is what makes
+         eating Fire Berries and then chaining Bulwark Shieldfruit onto it legal, and that is the
+         intended way to stack answers.
+      4. **The active player is asked first**, which is the same rule as the trigger ordering
+         below. One principle used twice rather than two rules — and it is the half of ruling 2
+         that only became a question once 3 was answered, since "the offered player declines"
+         stops naming anybody once both are offered.
+      5. **Buying is not a link.** It is not an effect, so nothing responds to it and it cannot
+         happen while a chain is open.
+      6. **Locked targets can go stale.** At resolution, missing targets are skipped; if every
+         target is gone the link does nothing; the price is never refunded. This is what makes
+         Vortex Bloom worth 1 Root — whirl the defender and the attacker's printed pattern no
+         longer reaches it.
+      7. **Triggers wait for the chain to empty**, then go on together as a new chain with its
+         own windows, then the state-based checks run, then the whole cycle repeats until nothing
+         changes. The loop is load-bearing rather than defensive: Turtle Lion watches Lie in Wait
+         fire and both Doralu forms watch Conqueror, so a trigger firing is routinely what fires
+         the next one.
+      8. **Simultaneous triggers: the active player's go on first, and each player orders their
+         own.** Two Lie in Wait creatures seeing the same enemy step into range is an ordinary
+         board state, and which fires first can decide whether the second still has a target.
+      9. **A window with no legal response is not a window.** Engine-side and invisible at a
+         table — nobody offers a response to an opponent holding no Quick Fruit. It is what stops
+         Phase 6 from acquiring a decision point after every single move.
+
+      **It cost the protocol exactly one addition**, which is the useful measurement. Phase 2 had
+      reserved `pending.chain`, `pending.decision` and `pending.priority` without knowing the
+      answer, and the window rule needed none of them changed: `priority` next to `active_player`
+      already says which half of a window is open, and a link arriving is what opens the next.
+      What was **not** foreseen is ruling 8 — ordering simultaneous triggers is a *player
+      decision*, so the pool has to exist in the state while they decide. Hence `pending.triggers`
+      and the `ORDER_TRIGGERS` decision kind, answered by `CHOOSE` with an `order` in one shot
+      rather than one pick at a time.
+
+- [x] **Q22 — Chaining several Fruits onto one Consumer.**
+
+      Answered by Q23 rather than beside it, which is why it was worth waiting: **each Fruit is
+      its own link**, so the ordinary rule applies and the last one eaten resolves first. No Fruit
+      exception and no second ordering rule.
+
+      The consequence is the part to sign off on, because it surprises people: a Fruit added later
+      **cannot** see what an earlier one did, while the earlier one sees the later one's result.
+      If Fire Berries' +2 attack is to be counted by something, that something goes on the chain
+      *before* the Berries. That is LIFO doing what LIFO does, and the alternative — Fruits
+      resolving in the order they were eaten — would have been a second ordering rule that
+      contradicts the one printed in the overview.
+
+      Two Fruits changing the same stat both apply and the changes **add**. No cap, no "most
+      recent wins"; `modifiers` on an instance is a list for this reason.
+
+      The other two halves closed earlier, in Phase 2: a Fruit may be eaten in response to its
+      Consumer dying (the chain resolving from the back already gives it), and a Fruit on the
+      opponent's card was ruled in `rules_overview.md`. Ruling 1 above narrows the first of those
+      — only a `(Quick)` Fruit can actually make that response.
+
+---
+
 ## Rebalances
 
 Card changes made for balance reasons rather than to fix an error. Each also has a

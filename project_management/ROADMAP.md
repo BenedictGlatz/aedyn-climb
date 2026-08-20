@@ -339,7 +339,7 @@ both the schema-agreement test and the generated-GDScript test.
 **Artefacts:** the two schemas, five worked examples in `shared/protocol/examples/`,
 `engine/tools/gen_protocol_gd.py` → `client/protocol/protocol.gd`, and 59 tests across
 `test_protocol_state.py`, `test_protocol_action.py` and `test_protocol_vocabulary.py` — one of
-them skips unless Godot is on PATH. 194 across the project.
+them skips unless Godot is on PATH. 199 across the project.
 
 **The question this phase existed to answer.** 1c settled how a card names a **target**; 2 had to
 be the document that can answer it. So the exit criterion is not "the schema validates" but a
@@ -402,6 +402,22 @@ card set), **Q21** Jump, Swap and Teleport are Moved by Effect and Fly is not, a
 rule already gives without a rule of its own. **Q35** closed alongside them: Inferno Phoenix
 drains creatures, not cards.
 
+**The chain was designed here, not deferred to Phase 3.** Q22 and Q23 closed at the end of the
+phase: Yu-Gi-Oh's structure — LIFO links, costs and targets locked at activation, triggers forming
+a new chain after resolution — with only Quick effects able to join a chain, one window per link,
+the active player asked first, either player able to chain to any link including their own, and
+stale targets skipped rather than refunded. The model is in
+[`rules_in_depth.md`](../shared/docs/rules_in_depth.md).
+
+It is worth recording what that cost the protocol, because it is the measurement of whether
+reserving the shape was the right call: **the window rule needed nothing new.** `priority` beside
+`active_player` already says which half of a window is open, and a link arriving opens the next
+one. The one thing not foreseen was that *ordering* simultaneous triggers is a player decision, so
+the pool must exist in the state while they decide — hence `pending.triggers`, the
+`ORDER_TRIGGERS` decision kind, and `CHOOSE.order`. Two fixtures cover the two windows that
+matter: `state_strike_response.json`, because all three Quick effects in the set answer a Strike,
+and `state_order_triggers.json`.
+
 **One thing the schema could not enforce** and a test does instead: Q20's field-only rule for
 tokens. An instance carries a `card_id`, not a card type, and copying the type onto the instance
 would be a second record that could disagree with the card — so the check reads `shared/cards/`,
@@ -419,8 +435,11 @@ Python, pure functions over plain data, no hidden mutable globals. A future C# p
 - [ ] Board geometry: 6×5, card-local → world orientation, `Whirl` as `(i+4) % 8`
 - [ ] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
       → End
-- [ ] **The chain.** Hardest piece. Every priority window is one decision point, with `pass`
-      as an action. Design before writing any effect.
+- [ ] **The chain.** Still the hardest piece, but no longer a design question: Q23 settled the
+      model at the end of Phase 2 and `rules_in_depth.md` has it. What is left is implementation —
+      one window per link, active player asked first, stale targets skipped, triggers pooled until
+      the chain empties. **Skip any window whose only legal action is `PASS`**, or the action
+      space acquires a decision point after every move.
 - [ ] Damage tracked as damage, not current HP (transformation depends on this)
 - [ ] End Phase clears all creature damage and no Harvester damage (Q10)
 - [ ] `once_per_turn` scoped to the card INSTANCE, not the player (Q11) -- test that a hand of

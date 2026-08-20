@@ -29,7 +29,8 @@ PROTOCOL_DIR = REPO_ROOT / "shared" / "protocol"
 EXAMPLES_DIR = PROTOCOL_DIR / "examples"
 CARDS_DIR = REPO_ROOT / "shared" / "cards"
 
-STATE_EXAMPLES = ["state_opening", "state_opening_p0", "state_opening_p1", "state_chain"]
+STATE_EXAMPLES = ["state_opening", "state_opening_p0", "state_opening_p1", "state_chain",
+                  "state_strike_response", "state_order_triggers"]
 
 
 @pytest.fixture(scope="module")
@@ -223,3 +224,56 @@ def test_the_god_view_hides_nothing(
     redacted = json.loads(json.dumps(examples["state_opening"]))
     redacted["aedyn"] = {"hidden": True, "count": 74}
     assert not validator.is_valid(redacted)
+
+
+# --- the chain windows (Q23) ---------------------------------------------------------------
+
+
+def test_a_respond_window_has_something_to_respond_to(
+    validator: Draft202012Validator, examples: dict[str, dict[str, Any]]
+) -> None:
+    """Q23: a window opens when a link is added, so a RESPOND decision over an empty chain is the
+    engine asking a player to answer nothing. Caught here rather than as a client rendering an
+    empty prompt."""
+    state = examples["state_strike_response"]
+    assert state["pending"]["decision"]["kind"] == "RESPOND"
+    assert state["pending"]["priority"] != state["active_player"], (
+        "the active player is asked first, so priority on the other half means they passed"
+    )
+
+    empty = json.loads(json.dumps(state))
+    empty["pending"]["chain"] = []
+    assert not validator.is_valid(empty)
+
+
+def test_ordering_triggers_needs_more_than_one_trigger(
+    validator: Draft202012Validator, examples: dict[str, dict[str, Any]]
+) -> None:
+    """Q23: the active player's triggers go on first and each player orders their own -- but one
+    trigger has no order, and asking would be a decision point Phase 6 pays for and nobody uses."""
+    state = examples["state_order_triggers"]
+    assert state["pending"]["decision"]["kind"] == "ORDER_TRIGGERS"
+    assert state["pending"]["chain"] == [], "triggers wait for the chain to empty before going on"
+    assert len(state["pending"]["triggers"]) >= 2
+
+    lonely = json.loads(json.dumps(state))
+    lonely["pending"]["triggers"] = lonely["pending"]["triggers"][:1]
+    assert not validator.is_valid(lonely)
+
+
+def test_a_quick_effect_is_the_only_thing_that_can_respond(
+    examples: dict[str, dict[str, Any]], cards: dict[str, dict[str, Any]]
+) -> None:
+    """Q23 ruled that a normal effect may START a chain and never JOIN one, which is the whole
+    difference the printed `(Quick)` buys. Three cards in the set carry it, and the fixture's
+    responder must be one of them -- otherwise the example teaches a rule the game does not have."""
+    state = examples["state_strike_response"]
+    responder = state["pending"]["decision"]["player"]
+    hand = state["players"][responder]["hand"]
+    quick_in_hand = [
+        iid for iid in hand
+        if any(effect["quick"] for effect in cards[state["instances"][iid]["card_id"]]["effects"])
+    ]
+    assert quick_in_hand, (
+        "a RESPOND window is only worth opening for a player holding something Quick"
+    )

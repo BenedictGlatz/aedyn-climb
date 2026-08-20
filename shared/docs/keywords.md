@@ -7,7 +7,7 @@ This is the glossary. [`rules_overview.md`](rules_overview.md) holds the game pr
 zones, turn structure, the chain, Fruits — and [`rules_in_depth.md`](rules_in_depth.md) the
 edge cases. Neither duplicates a keyword definition.
 
-Registry version 2 · 55 entries.
+Registry version 3 · 55 entries.
 
 | Status | Count | Meaning |
 |---|---|---|

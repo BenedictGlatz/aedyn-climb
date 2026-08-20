@@ -17,7 +17,7 @@ numbers ascend within a group but not across the file.
 |---|---|---|
 | A. Effect model | *(none — all answered in 1b)* | Nothing. 1c models the answers. |
 | B. Import | *(none — all answered)* | Nothing. Every 1d stub is modelled. |
-| C. Engine rules | Q22, Q23, Q36 – Q38 | Phase 3. Q19 – Q21 and Q35 closed in Phase 2, because the state schema had to hold the answer. |
+| C. Engine rules | Q36 – Q38 | Phase 3. Q19 – Q23 and Q35 all closed in Phase 2 — the first four because the state schema had to hold the answer, the chain because Phase 3 cannot start without it. |
 | D. Balance | Q26 – Q27, Q33 | Phase 4, and most want data rather than a decision. |
 | E. Housekeeping | Q54 | Nothing yet. Q54 is tooling, and wants a schema change before Phase 5. |
 
@@ -44,32 +44,11 @@ the same missing primitive as each other (Q47), which one change then served.
 
 ## C. Engine rules — answer before Phase 3
 
-- [ ] **Q22 — Chaining several Fruits onto one Consumer**
-
-      Two of the three halves are answered and live in
-      [`rules_in_depth.md`](../shared/docs/rules_in_depth.md): a Fruit **may** be eaten in
-      response to its Consumer dying, which the chain's resolve-from-the-back rule already gives
-      for free, and a Fruit on the opponent's card was ruled in `rules_overview.md`.
-
-      What is left is several Fruits eaten onto **one** Consumer in the same window: the order
-      they resolve in, whether a later one can see what an earlier one did, and what happens when
-      two of them modify the same stat. That is a question about simultaneity rather than
-      legality, so it waits on Q23's priority windows rather than being answered beside them.
-
-- [ ] **Q23 — Chain priority windows**
-
-      The hardest engine piece, and this file is now its only home — it used to be listed in
-      `CLAUDE.md` too, which is the wrong place for a question.
-
-      Every window where a player could respond is a decision point with "pass" as an action, so
-      the design decides both the rules (who may respond to what, and when a chain closes) and
-      the size of Phase 6's action space. Needs designing before effects are written, not after.
-
-      **Phase 2 reserved the shape without answering the question.** `state.json` carries
-      `pending.chain` (an ordered stack of resolution frames), `pending.decision` (whose decision
-      it is and what kind), and `action.json` carries `PASS` and `CHOOSE`. So the semantics can
-      be settled in Phase 3 without a protocol change — but the *rules* here are still entirely
-      open, and the reserved fields say nothing about them.
+The chain is no longer here. **Q22 and Q23 closed together** at the end of Phase 2, and the
+model is in [`rules_in_depth.md`](../shared/docs/rules_in_depth.md); the reasoning — including
+what was taken from Yu-Gi-Oh's chain and what was refused — is in
+[`closed-questions.md`](closed-questions.md). What is left below are three rulings that shape
+effects rather than the order they happen in.
 
 ---
 

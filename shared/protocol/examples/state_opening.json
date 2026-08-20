@@ -783,6 +783,7 @@
   ],
   "pending": {
     "chain": [],
+    "triggers": [],
     "decision": null,
     "priority": null
   },

@@ -173,6 +173,111 @@ like a transcription error and is not one (Q16) — an upgrade with a real downs
 
 ---
 
+## The chain (Q23)
+
+The overview is enough to play. This is the exact model, because the chain is the one part of the
+game where a vague rule and a precise implementation come apart quietly.
+
+**What the set actually asks for.** Three cards in the whole First Set can respond to anything —
+Bulwark Shieldfruit, Fire Berries and Vortex Bloom, all Fruits, all `(Quick)` — and all three are
+answers to a Strike. Seventeen more effects fire off a board event. That is the entire job. The
+model below is sized to it, and deliberately does not build the priority machinery a game with a
+face-down trap zone needs, because Aedyn Climb has no face-down anything and every response comes
+from a hand whose size both players can see.
+
+### A link is added, then everyone gets a say
+
+A chain is a stack of **links**. Adding one opens a **window**: the **active player** is asked
+first, then the other. Adding another link opens a new window on top of it. When a window
+completes with neither player adding anything, the chain resolves **from the back**.
+
+**You may chain to your own link.** Eating Fire Berries and then chaining Bulwark Shieldfruit onto
+it is legal and is the intended way to stack answers.
+
+Asking the active player first is the same rule as the trigger ordering below, on purpose: where
+two players want the same moment, the turn's owner goes first. One principle, used twice.
+
+### Only Quick effects respond
+
+A normal effect may **start** a chain and may never **join** one. This is what the printed
+`(Quick)` buys, and without the restriction the word would mean only "in the opponent's turn"
+while every other effect kept full response rights in your own.
+
+It costs the turn player something real: you cannot hold a normal effect back to see whether the
+opponent answers, then commit. You could always have activated it first, and that is the trade.
+
+### Buying is not a link
+
+You may buy at any time in your turn, but buying is not an effect and starts no chain, so nobody
+responds to it and it cannot be done while a chain is open.
+
+### Prices and targets are locked when the link is added
+
+Q5 already made the cost part of the activation. The same instant fixes the targets. At
+resolution the board may have moved on, and then:
+
+- targets that are gone are **skipped**;
+- if **every** target is gone, the link does nothing at all;
+- **the price is never refunded.**
+
+This is what makes Vortex Bloom worth its 1 Root. Whirl the defender in response to a Strike and
+the attacker's printed pattern no longer reaches it, so the Strike resolves against nothing. The
+Root and the Fruit are spent either way.
+
+### Triggers wait for the chain to empty
+
+An effect that triggers **while a chain is resolving does not interrupt it.** Triggers are
+collected as they fire; when the chain is empty they go on together as a **new chain**, which has
+its own windows and can therefore be responded to. Then the state-based checks run — deaths,
+Harvester transformation — and the whole cycle repeats until a pass changes nothing.
+
+The loop is not decoration: Turtle Lion watches Lie in Wait fire, and both Doralu forms watch
+Conqueror, so one trigger firing is routinely the thing that fires the next.
+
+### Several triggers at once
+
+The **active player's triggers go on the chain first**, then the other player's. Each player
+**orders their own** — two Lie in Wait creatures both seeing the same enemy step into range is an
+ordinary board state, and which fires first can decide whether the second still has a target.
+
+Whether a trigger happens at all is not part of this: the frame's glyph already decides it (Q51).
+A permanent row happens; a once-per-turn row is an offer the player may decline.
+
+### Inside a Strike
+
+A Strike is one link, and resolving it runs in a fixed order:
+
+1. `ON_STRIKE` effects resolve — this is why `Strike: +1/0/0` reaches the damage step in time.
+2. Damage and retaliation apply **simultaneously**, which is why a creature exhausted or pushed by
+   the very attack it is defending against still strikes back.
+3. `ON_KILL` and `ON_DAMAGE_DEALT` fire, and go onto the **new** chain with every other trigger.
+
+A Strike is cancelled if the striker's HP reaches 0 in the same chain.
+
+### Several Fruits on one Consumer (Q22)
+
+Each Fruit is its own link, so the ordinary rule applies and **the last one eaten resolves
+first.** No Fruit exception, and no second ordering rule to remember.
+
+The consequence is worth stating because it surprises people: a Fruit added later **cannot** see
+what an earlier one did, while the earlier one sees the later one's result. If you want Fire
+Berries' +2 attack to be counted by something, that something must be added to the chain *before*
+the Berries.
+
+Two Fruits changing the same stat both apply, and the changes **add**. There is no cap and no
+"most recent wins".
+
+### What an implementation gets wrong by default
+
+- **A window with no legal response is not a window.** Where a player has nothing they could
+  legally add, the engine does not ask. This is invisible at a table — nobody offers a response to
+  an opponent holding no Quick Fruit — and it is what keeps the Phase 6 action space from
+  acquiring a decision point after every single move.
+- **A new link means a new window**, including for a player who just passed in the previous one.
+  Passing declines the current board, not the rest of the chain.
+
+---
+
 ## Zones — where a card goes when it leaves play
 
 The overview lists the zones. These three rulings say which one a card lands in, and all three
@@ -275,14 +380,16 @@ on. This is a property of the board, not of any card that does the removing.
 Inferno Phoenix is where it came up: its wipe takes **enemy creatures**, not enemy cards, so it
 never targets a Fruit — and Fruits still leave the field with the creatures they were set on.
 
-### Responding to a Consumer's death (Q22, in part)
+### Responding to a Consumer's death (Q22)
 
 A Fruit **may** be eaten in response to its Consumer dying, and this needs no rule of its own: a
 chain resolves from the back, so a response added after the lethal effect resolves before it. If
 the ordering lets the response onto the chain, it works.
 
-Still open in Q22: chaining several Fruits onto one Consumer at once, which is a question about
-simultaneity rather than legality and waits on the priority windows (Q23).
+Only a `(Quick)` Fruit can actually do this, since only a Quick effect may join an open chain —
+and if the Consumer dies anyway, the Fruit's own effect finds no target and does nothing, with
+nothing refunded. Several Fruits on one Consumer are covered by
+[the chain](#the-chain-q23): each is its own link, so the last eaten resolves first.
 
 ---
 

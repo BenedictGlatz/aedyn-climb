@@ -351,12 +351,17 @@
     },
 
     "pending": {
-      "$comment": "RESERVED SHAPE, NOT SETTLED RULES. Q23 -- who may respond to what, and when a chain closes -- is open and is Phase 3's hardest piece. What Phase 2 fixes is only WHERE the answer lives, so that the first chain effect does not break the protocol in the same commit it needs it. A chain resolves from the back, so `chain` is a stack: the last frame resolves first.",
+      "$comment": "Q23 SETTLED. A chain resolves from the back, so `chain` is a stack: the last frame resolves first. Adding a link opens a WINDOW -- the active player is asked, then the other -- and the chain resolves when a window completes with nobody adding. That whole rule needs no field of its own: `priority` plus `active_player` says which half of the window we are in, and a link arriving is what opens the next one. The one thing Q23 did add is `triggers`, because ordering simultaneous triggers is a player decision and the pool has to be somewhere while they decide.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["chain", "decision", "priority"],
+      "required": ["chain", "triggers", "decision", "priority"],
       "properties": {
         "chain": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/frame" }
+        },
+        "triggers": {
+          "$comment": "Effects that fired while the chain was resolving. They do NOT interrupt it: they wait here until the chain empties and then go on together as a new chain, which is what lets a Lie in Wait that fires mid-resolution be responded to like anything else. The pool is state rather than a local variable because emptying it is a DECISION -- the active player's go on first and each player orders their own (Q23), so a player with two triggers is asked, and an ORDER_TRIGGERS decision answered by CHOOSE `order` indexes into this array.",
           "type": "array",
           "items": { "$ref": "#/$defs/frame" }
         },
@@ -370,8 +375,8 @@
               "properties": {
                 "player": { "$ref": "#/$defs/player_id" },
                 "kind": {
-                  "enum": ["RESPOND", "CHOOSE_TARGETS", "CHOOSE_TILE", "CHOOSE_NUMBER",
-                           "CHOOSE_CONSUMER"]
+                  "enum": ["RESPOND", "ORDER_TRIGGERS", "CHOOSE_TARGETS", "CHOOSE_TILE",
+                           "CHOOSE_NUMBER", "CHOOSE_CONSUMER"]
                 },
                 "frame": {
                   "$comment": "Which chain frame is waiting on the answer. Absent for a RESPOND window, which belongs to the chain as a whole rather than to one frame in it.",
@@ -386,9 +391,32 @@
           ]
         },
         "priority": {
+          "$comment": "Whose answer the engine is waiting for. Together with `active_player` this is the whole window rule: the active player is asked first, so priority sitting with the OTHER player means the window is on its second half and their pass closes it. A link arriving opens a fresh window and priority returns to the active player -- which is why passing declines the current board rather than the rest of the chain.",
           "oneOf": [{ "$ref": "#/$defs/player_id" }, { "type": "null" }]
         }
-      }
+      },
+      "allOf": [
+        {
+          "$comment": "You respond TO something. A RESPOND window over an empty chain would be the engine asking a player to answer nothing, which is a bug that otherwise only shows up as a client rendering a prompt with no card in it.",
+          "if": {
+            "properties": { "decision": { "type": "object",
+                                          "properties": { "kind": { "const": "RESPOND" } },
+                                          "required": ["kind"] } },
+            "required": ["decision"]
+          },
+          "then": { "properties": { "chain": { "minItems": 1 } } }
+        },
+        {
+          "$comment": "The same rule for the other pool: nothing to order means nobody should have been asked. Two triggers are what makes the decision real -- one has no order.",
+          "if": {
+            "properties": { "decision": { "type": "object",
+                                          "properties": { "kind": { "const": "ORDER_TRIGGERS" } },
+                                          "required": ["kind"] } },
+            "required": ["decision"]
+          },
+          "then": { "properties": { "triggers": { "minItems": 2 } } }
+        }
+      ]
     },
 
     "frame": {

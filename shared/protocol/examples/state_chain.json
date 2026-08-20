@@ -808,6 +808,7 @@
         "bindings": {}
       }
     ],
+    "triggers": [],
     "decision": {
       "player": 0,
       "kind": "CHOOSE_NUMBER",

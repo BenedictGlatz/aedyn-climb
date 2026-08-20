@@ -1,5 +1,5 @@
 {
-  "$comment": "One envelope per action type, plus the variants worth pinning: a cross-buy is the same BUY with the other row, an ACTIVATE with a price carries `cost_choices`, and CHOOSE answers four different questions with one shape. The instance ids are illustrative -- these envelopes are checked for SHAPE, and whether any of them is legal is `legal_actions`' business, never this file's.",
+  "$comment": "One envelope per action type, plus the variants worth pinning: a cross-buy is the same BUY with the other row, an ACTIVATE with a price carries `cost_choices`, and CHOOSE answers five different questions with one shape -- including `order`, which puts a player's simultaneous triggers on the chain in one decision rather than three. The instance ids are illustrative -- these envelopes are checked for SHAPE, and whether any of them is legal is `legal_actions`' business, never this file's.",
   "envelopes": [
     {
       "protocol_version": "2.0",
@@ -158,6 +158,17 @@
       "action": {
         "type": "CHOOSE",
         "consumer": "p0_harvester"
+      }
+    },
+    {
+      "protocol_version": "2.0",
+      "player": 0,
+      "action": {
+        "type": "CHOOSE",
+        "order": [
+          1,
+          0
+        ]
       }
     }
   ]

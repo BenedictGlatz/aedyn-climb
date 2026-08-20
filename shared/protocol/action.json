@@ -174,7 +174,7 @@
     },
 
     "choose": {
-      "$comment": "Answers the open `pending.decision`. One action for all five kinds of question rather than five, because the state already says which was asked -- an answer whose shape does not fit the question is an illegality, and illegality is not this file's business. `number` is Q49's `choose`, where the player names X instead of the board doing it.",
+      "$comment": "Answers the open `pending.decision`. One action for all six kinds of question rather than six, because the state already says which was asked -- an answer whose shape does not fit the question is an illegality, and illegality is not this file's business. `number` is Q49's `choose`, where the player names X instead of the board doing it; `order` answers ORDER_TRIGGERS in one shot rather than one pick at a time, so a player with three simultaneous triggers costs the chain one decision instead of three.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type"],
@@ -183,7 +183,12 @@
         "targets": { "type": "array", "items": { "$ref": "#/$defs/instance_id" } },
         "tile": { "$ref": "#/$defs/tile" },
         "number": { "type": "integer" },
-        "consumer": { "$ref": "#/$defs/instance_id" }
+        "consumer": { "$ref": "#/$defs/instance_id" },
+        "order": {
+          "$comment": "A permutation of indices into `pending.triggers` -- the order this player's simultaneous triggers go onto the chain. Indices rather than instance ids, because one card can hold two rows that fire at once and an id could not tell them apart.",
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        }
       }
     }
   }

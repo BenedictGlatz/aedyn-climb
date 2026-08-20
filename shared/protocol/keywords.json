@@ -1,6 +1,6 @@
 {
   "$comment": "Keyword registry for Aedyn Climb. Source of truth for every keyword and rules term. Cards reference keywords by `id`. Holds METADATA and the PARAMETER CONTRACT only -- never behaviour. Behaviour lives in engine effect atoms (CLAUDE.md hard rule 2). Display strings live in shared/locales/*.json, referenced by name_key/text_key (CLAUDE.md i18n rule). Generated glossary: shared/docs/keywords.md -- run engine/tools/gen_keyword_doc.py, never hand-edit it. `printed` says whether PLAYERS READ THIS WORD ON A CARD. It is false only for atoms whose card-facing form is notation or a phrase rather than the name -- MODIFY_STATS prints as `0/+3/0`, MODIFY_EFFECT as `double`, EXTRA_ATTACKS as `may attack once for each...` -- plus MOVED_BY_EFFECT, which is a rules term. Q7 keeps card text hand-authored, so a test asserts every PRINTED keyword a card uses actually appears in that card's text; the unprinted ones would make that test unpassable and meaningless. Phase 2 added six vocabularies the CARDS never use -- `state_zone`, `phase`, `turn_step`, `facing`, `action_type`, `decision_kind` -- because the registry owns the project's words wherever they are spelled, and state.json and action.json are checked against them exactly as card_schema.json is.",
-  "version": 2,
+  "version": 3,
   "vocabularies": {
     "kind": [
       "static",
@@ -172,6 +172,7 @@
     ],
     "decision_kind": [
       "RESPOND",
+      "ORDER_TRIGGERS",
       "CHOOSE_TARGETS",
       "CHOOSE_TILE",
       "CHOOSE_NUMBER",
