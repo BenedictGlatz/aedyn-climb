@@ -1527,6 +1527,254 @@ does not have.
 
 ---
 
+## Closed in Phase 3 — before the engine
+
+The last three engine rules, answered before a line of `legal_actions` was written rather than
+discovered while writing it. Group C of the open list is now empty.
+
+- [x] **Q36 — A condition is read continuously if it is static, and at activation if it is not.**
+
+      As recommended. The split is by whether anybody is *choosing*: a permanent effect that
+      grants something is on while its condition holds and off the moment it stops, while an
+      activated effect is judged against the board in front of the player when they use it. The
+      state-based check after a chain resolves is the reconciliation point — the same checkpoint
+      transformation already uses, so this adds no new moment to the turn.
+
+      **Q23 landed between the recommendation and the answer, and sharpened it.** The chain locks
+      an effect's price and targets when it goes on the chain; its condition locks in the same
+      instant. So a condition that lapses mid-chain does **not** undo the activation — a stale
+      *target* is skipped, a lapsed *condition* is not rechecked. The alternative would make every
+      response a way to cancel an activation outright, which is a far bigger card than anything in
+      the set, and none of the three Quick Fruits was priced to be it.
+
+      **Bronn's Shieldog is the case that costs something**, and it was accepted with the cost
+      visible. The token needs the tile in front of Bronn free, so an opponent who vacates that
+      tile mid-turn hands Bronn a blocker at that moment. That is real bookkeeping falling on the
+      player who is not choosing — but the alternative, checking only at the start of a turn,
+      makes the same effect fire or not depending on an instant nobody can point at on the board.
+      Continuous is the rule a table can actually follow, even when it is the rule a table
+      occasionally forgets.
+
+- [x] **Q37 — Breakthrough measures excess against REMAINING HP. Recommendation rejected.**
+
+      The recommendation was to keep maximum HP, and the owner overruled it. Excess is damage
+      beyond the target's current maximum **less the damage already marked on it**.
+
+      This reverses the consequence entirely. Under the old reading a pre-damaged creature leaked
+      *less*, so chipping a wall made it a better wall — which is backwards as a piece of
+      intuition, and the reason the question was raised at all. Now softening a wall makes it a
+      worse wall: chip a 3 HP creature for 2 and a 5-attack Breakthrough creature spills 4 instead
+      of 2.
+
+      **What stops it becoming the every-turn Harvester clock the recommendation feared is the End
+      Phase, not the arithmetic.** Creature damage clears every turn, so the softening and the
+      breakthrough must happen in the *same* turn and cost two attackers — one of which spends its
+      Strike on a creature it does not kill. The combo is a turn's worth of setup for a burst, not
+      a standing threat.
+
+      Flagged for Phase 4 regardless, and the owner said so when ruling: three cards carry
+      Breakthrough, and Granite Magora grows permanently every time it reaches a Harvester, so it
+      is the one that compounds.
+
+      The query vocabulary is untouched — `value_of: excess_damage` was always the number the
+      damage event carries, and only what the event computes has changed.
+
+- [x] **Q38 — Taunt is computed over legal targets, and two of them lock the attacker.**
+
+      Modelled on Solar Flare Dragon: two of them and you cannot attack at all. Neither half of
+      the recommendation survived, and the version that replaced it is better because it makes
+      **position and reach** the counterplay rather than a tie-break rule.
+
+      The order is: work out the attacker's legal targets first — pattern, the nearest card *in
+      each direction*, Shoot High, friendly fire off — and only then apply Taunt. One Taunt among
+      them must be the target; **two or more and the attacker cannot strike at all**; none and the
+      choice is free. Taunt never makes attacking mandatory, so declining is always legal.
+
+      Everything interesting falls out of that order rather than out of further rules:
+
+      - **Two Taunt creatures in a line lock nothing**, because the far one is behind the near one
+        and was never a legal target. This is the case the owner raised, and it is the reason
+        Taunt had to be defined over legal targets rather than over range.
+      - **Two in different directions lock everything.** Left and right, or front and side.
+      - **Shoot High becomes a liability**, which is the consequence worth the whole ruling: it
+        makes the card behind a legal target too, so a line of two Taunt creatures locks a Shoot
+        High attacker that an ordinary attacker would have struck straight through. A keyword that
+        was otherwise pure upside now has a board state it is worse on.
+      - **Longer reach is easier to lock**, because it sees more legal targets. The narrow
+        attacker keeps swinging.
+
+      **An exhausted card still Taunts**, ruled here rather than left to be discovered. Q32 says an
+      exhausted card projects no *range*; being a target is not projecting anything, and a tapped
+      body is still the obvious thing to hit. One rule instead of a rule with an exception.
+
+      Not hypothetical in any sense: Chomper is a starter and Bronn's Shieldog is summoned every
+      opponent turn, so a Chomper walking up to a Shieldog is an ordinary board.
+
+---
+
+## Closed in Phase 3 — while writing the engine
+
+- [x] **Q56 — Protocol 2.1. Three things the state could not write down.**
+
+      Not a rules question. Every rule Phase 3 needed was already answered, exactly as the roadmap
+      claimed — what was missing was somewhere in `state.json` to *record* three of the answers.
+      Found by reading the schema against the card set before writing `legal_actions`, which is
+      where they were cheapest to find.
+
+      **1. A chain link could only be an effect.** `$defs/frame` was `{source, effect_index}`, and
+      `rules_overview.md` lists moving, summoning and striking as chain starters beside effects
+      while `rules_in_depth.md` says in as many words that *a Strike is one link*. So the one link
+      the set's three Quick Fruits exist to answer — all three respond to a Strike — was the one
+      link the schema could not hold. `state_strike_response.json` had papered over it with
+      `effect_index: 0`, which is the Supersonic Beetle's SWAP activation; the fixture's own
+      comment called it the Strike.
+
+      **A frame therefore carries a `kind`:** `EFFECT`, `MOVE`, `SUMMON` or `STRIKE`, with
+      `effect_index` on the first, `path` on the second and `tile` on the third — the same rule
+      the card schema applies to `role` and `count`, that a field meaning something on one member
+      of a union may appear only on that member. A Strike needs no field of its own: its defender
+      is a locked target, so it rides in `chosen_targets` and goes stale like any other (Q23
+      ruling 6), which is precisely how Vortex Bloom is meant to beat it.
+
+      **The alternative considered and rejected** was a second field, `pending.action`, holding
+      the action beneath an effects-only chain. It is sound — only a Quick effect may join a
+      chain, so an action link is always the bottom and there is never more than one — and it
+      would have been purely additive. It was rejected because it makes *resolve from the back*
+      into two rules, one for the chain and one for what sits under it, to save a discriminator
+      on a record that already has five optional fields.
+
+      **2. Four atoms with a duration had nowhere to live.** `$defs/modifier` had slots for
+      stats, a keyword, an effect and an extended range. It had none for `ABSORB` (Granite
+      Magora's damage shield, Bulwark Shieldfruit's one-shot), `EXTRA_ATTACKS` (Doralu handing a
+      second swing to the creature that just triggered Conqueror), `PREVENT_SUMMON` (Dan) or
+      `MODIFY_EFFECT` (Crimson Nightstalker's `repeat: 0`) — all four of which the cards print
+      with a duration, and all four of which an engine has to write down somewhere.
+
+      The reason the gap survived Phase 2 is worth recording, because it is the same reason it is
+      now small: **a `PERMANENT` effect is not stored at all.** Q36 made a static effect
+      continuously true, so Apex Ibex's Breakthrough grant, Thunderstorm Behemoth's doubling,
+      Rayguard Beetle's borrowed range and Inferno Phoenix's extra attacks are *derived* every
+      time the board is read, and never become modifiers. Only the activated and triggered ones
+      persist — which is four atoms, not fourteen.
+
+      `absorb` is the one that needed a record rather than a value: a one-shot shield has to
+      remember it has been spent, so it carries `used` beside the optional `amount` and `times`.
+      An omitted `amount` still means all of it, which is what Q41 already decided.
+
+      **3. Nothing said whether a card had moved or struck.** `steps_used` is per *player* — it
+      says the Movement Step has been taken, not which cards took it — so the state as written let
+      a creature walk its full movement and then walk it again, and strike as many times as its
+      controller cared to. That the `EXTRA_ATTACKS` keyword exists is what says the base is one
+      strike rather than unlimited. So an instance on the field now carries `moved_this_turn` and
+      `attacks_used`, alongside the other field-only properties and forbidden off the field like
+      the rest of them.
+
+      **Two more fields joined 2.1 while the engine was being written**, and both are the same
+      kind of gap — somewhere to keep an answer:
+
+      - **`frame.choices` and `frame.repeats_left`.** Q23 locks a link's targets when it is
+        added, so the answers have to live on the frame; and Q2 makes a doubled effect **two
+        resolutions** whose second reads the board again, which cannot be one frame run twice
+        with one set of answers. So a link that still owes a repetition creates the next frame as
+        it finishes, and that one is asked its own questions against the board the first left
+        behind. Q2's re-read then falls out instead of being arranged.
+      - **`frame.event`.** A triggered effect waits in `pending.triggers` until the chain empties,
+        so what the trigger was *about* has to survive in the state rather than in a local
+        variable. Coralwhipper's `Strike: Exhaust the attacked creature` names a defender that was
+        decided a chain ago.
+
+      **And one clarification with no field behind it:** `pending.priority` now says in the schema
+      what the engine relies on — null with a non-empty `chain` means the chain is *resolving*.
+      Only a player's own action ever sets priority, so a link the engine adds during a resolution
+      opens no window, and that one sentence is what removes the need for a `resolving` flag.
+
+      **The version moved to `2.1`**, and `action.json` moved with it despite nothing in it
+      changing: the eleven action types were already complete, because this was a gap in how the
+      state records what an action *did*, not in what a player may *do*. One number naming two
+      contracts is the failure the `const` exists to prevent, so both files carry the new one and
+      `protocol.gd` was regenerated — hard rule 5's Python test and GDScript type check, in one
+      commit.
+
+- [x] **A keyword printed as a bare word had no effect behind it, and a printed row did not
+      count as having its keyword.** Two halves of one sentence in `effect-model.md`, and the
+      engine had implemented neither.
+
+      *“`keywords: [...]` — the bare word. The card gains the keyword's canonical effect from
+      `effect_shapes.json`.”* Nothing read that file. So Chomper's printed **Conqueror** was a
+      word on a frame with nothing behind it, Mountain Imp's **Breakthrough** spilled nothing, and
+      the seven shapes 1c wrote to prove its exit criterion were proving it to nobody. Found by
+      the Breakthrough test rather than by reading, which is the argument for writing the tests
+      the roadmap named rather than the tests the code suggests.
+
+      The other half is the same sentence read backwards. *“A keyword printed **with** an effect
+      after it is written out as an effect record carrying that keyword's trigger”* — and the card
+      does not repeat the word in `keywords`, because the row **is** the keyword. So Craxolobster
+      answered `has_keyword: LIE_IN_WAIT` with *no*, and Coral Koi-Dragon, whose entire printed
+      text is firing somebody else's Lie in Wait, had nothing in the set to fire. Eery's doubler
+      and Crimson Nightstalker's suppressor were looking at the same empty board.
+
+      **Fixed by giving a card one effect list and one keyword set, each with one owner.**
+      `effective.all_effects` numbers printed rows, then the canonical shapes of bare keywords,
+      then granted effects; `effective.keywords` unions printed words, words implied by a printed
+      row's trigger, stored grants and live auras. Three call sites had been building the first of
+      those by hand and disagreeing about the second.
+
+      Recorded here rather than as a fresh question because nothing was decided: the effect model
+      already said both things, in one paragraph, and the engine simply had not done them.
+
+- [x] **Q57 — Jump is one move, and the landing is free.** Owner's ruling.
+
+      The printed sentence is *“this card can move onto one of your own unexhausted cards and then
+      into that card's attack range, landing only on a free tile. It may move over other cards.”*
+      The registry had flagged the occupied-tile half as open since 1a, and the engine met it
+      immediately: read as a walk plus a hop, both paid for, Jump is **unusable on the only
+      Harvester that prints it** — Nobb has one movement point and would need two.
+
+      **Three rulings, and the third is the one that shapes the other two:**
+
+      1. **Moving onto the friendly card is the whole permission.** An occupied tile is otherwise
+         closed; Jump opens exactly one, your own side's and unexhausted. Reaching it costs
+         movement points like any other move.
+      2. **The hop into that card's range is free.** No second cost, no second point.
+      3. **It is one move in the Movement Step, never two.** *“A two-step movement would be too
+         complicated, since you would also have to be able to undo it if you can't jump”* — a
+         player who moved onto a friendly card and found every tile in its range occupied would
+         need the move back, and a rule that needs an undo is not a rule a table follows. So the
+         engine only ever offers a jump that can complete.
+
+      **Why it is cheap rather than expensive**, which is where the earlier recommendation had it
+      backwards: *“Jump should be a mobile frog-like attribute to move freely on the board.”* The
+      keyword is mobility, not a manoeuvre saved up for. Phase 4 measuring “is Jump taken too
+      often” was the wrong question — being taken often is the point.
+
+      **For Phase 5:** the client should draw a jump differently from an ordinary move, since one
+      is Moved by Effect and the other is not, and a player needs to see which they are about to
+      take before a Lie in Wait tells them.
+
+- [x] **Q58 — A token is a sub-category of creature.** Owner's ruling.
+
+      Raised by the engine, which had implemented the opposite. `of` and the `type` predicate
+      share one flat vocabulary in which `creature` and `token` are different words, and the
+      literal reading of a flat enum is that they are siblings — so Inferno Phoenix's wipe over
+      *enemy creatures* left a Shieldog standing, Venomous could not kill one, and Lie in Wait
+      did not see one step into range. Flagged for Phase 4 as “watch this” rather than fixed,
+      which was the wrong call: it was a rules question wearing a vocabulary's clothes.
+
+      **A token is a creature.** Everything that asks about creatures means tokens too.
+
+      The `type` field still keeps `token` as its own word, and that is not a contradiction. A
+      token really is different — created rather than drawn, never bought, never in a bag, and it
+      enters no zone at all when it leaves the field (Q20). The difference is in **where it comes
+      from and where it goes**, not in what it is standing on a tile. `of: token` remains the
+      narrower word for a card that means only tokens; nothing in the set currently does.
+
+      **Sharpest consequence:** Bronn's Shieldog is now caught by board wipes. Given that Bronn
+      makes one every opponent turn for the whole game, a wipe that could not touch it was
+      quietly making Bronn the best Harvester against exactly the cards meant to punish a wide
+      board.
+
+---
+
 ## Rebalances
 
 Card changes made for balance reasons rather than to fix an error. Each also has a
@@ -1582,3 +1830,44 @@ Card changes made for balance reasons rather than to fix an error. Each also has
       **Narrowed by Q35 in Phase 2** to *all enemy creatures*, which is what "cards" had been
       standing in for: tokens and attached Fruits were never meant to be in the sweep. The
       balance argument above is unaffected — it was always about the enemy board.
+
+
+## Closed in Phase 4 — tooling
+
+- [x] **Q54 — Where does the card renderer live?** **A Godot scene, built from the card
+      JSON.**
+
+      The deciding argument is not reuse, it is that the client has to draw a card anyway. The
+      choice was never "a Godot scene or a build-time tool"; it was **one implementation or two**,
+      because a build-time renderer gets rebuilt in Godot at Phase 5 regardless. The frame is the
+      owner's own artwork, and rebuilding it twice in two languages is the expensive outcome.
+
+      This looks like a violation of hard rule 1 and is not: laying out a card record is
+      *presentation*. The scene reads a card and decides nothing.
+
+      **One part of it is derived, and that is the part to be careful with.** Which of the three
+      frame rows an effect prints in is not stored -- it is derived from the effect's trigger and
+      its price (Q30, with Q39's decay glyph in the third row beside exhaust), and
+      `engine/tools/export_cards.py` already derives it in Python. A second derivation in GDScript
+      is the same hazard `protocol.gd` exists to remove, and it takes the same answer: **generate
+      it, or pin the two against each other with a test.** Precomputing the row into the card JSON
+      was rejected -- it would store something derived, which is the rule the board already keeps
+      ("the board is derived, not stored").
+
+      **The locale needs a build step.** The scene resolves `name_key` and `text_key`, and Godot
+      has its own translation format -- already in `.gitignore` as `*.translation`. So
+      `shared/locales/*.json` gains a generator into Godot resources: one source, two consumers,
+      the same shape as `keywords.md` and `protocol.gd`.
+
+      **What it costs:** the renderer cannot exist before Phase 5, so a card face is still edited
+      by hand until then. That was accepted with the decision. If a Phase 7 balance pass makes
+      reprinting urgent first, the fallback is compositing the owner's exported PNG layers -- the
+      cheapest of the three options and the one that keeps the artwork exactly as drawn.
+
+      **What was already ready:** cost, faction, type, name, the border arrows, stats, keywords,
+      art filename, the glyph per effect row, and since the text split one string per printed row.
+      A card that still carries a card-level `text_key` is not print-ready, which gives the
+      renderer an exact filter for free.
+
+      Two details for whoever builds it: the third row needs **two glyphs**, turn arrow and decay,
+      and `(Quick)` is still printed as a word where it probably wants a symbol.

@@ -17,9 +17,9 @@ numbers ascend within a group but not across the file.
 |---|---|---|
 | A. Effect model | *(none — all answered in 1b)* | Nothing. 1c models the answers. |
 | B. Import | *(none — all answered)* | Nothing. Every 1d stub is modelled. |
-| C. Engine rules | Q36 – Q38 | Phase 3. Q19 – Q23 and Q35 all closed in Phase 2 — the first four because the state schema had to hold the answer, the chain because Phase 3 cannot start without it. |
-| D. Balance | Q26 – Q27, Q33 | Phase 4, and most want data rather than a decision. |
-| E. Housekeeping | Q54 | Nothing yet. Q54 is tooling, and wants a schema change before Phase 5. |
+| C. Engine rules | *(none — all answered)* | Nothing. Q56 – Q58 closed as the engine met them. |
+| D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
+| E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 
 ---
 
@@ -42,72 +42,22 @@ the same missing primitive as each other (Q47), which one change then served.
 
 ---
 
-## C. Engine rules — answer before Phase 3
+## C. Engine rules — all answered
 
-The chain is no longer here. **Q22 and Q23 closed together** at the end of Phase 2, and the
-model is in [`rules_in_depth.md`](../shared/docs/rules_in_depth.md); the reasoning — including
-what was taken from Yu-Gi-Oh's chain and what was refused — is in
-[`closed-questions.md`](closed-questions.md). What is left below are three rulings that shape
-effects rather than the order they happen in.
+**Empty, and it held.** Every rule the engine needs was answered before `legal_actions`
+was written rather than discovered while writing it — Q19 to Q23 and Q35 to Q38. Phase 3 raised
+three questions in five thousand lines and all three are [closed](closed-questions.md). **Q56**
+was a protocol one — three answers the state schema had nowhere to write down. **Q57** was the
+real thing, a keyword whose printed sentence did not say how far it reached: Jump. **Q58** came
+out of it — whether a token is a creature.
 
----
+## D. Balance — Phase 7, because each one needs a player
 
-- [ ] **Q36 — When is a Symbiosis condition re-evaluated?**
-
-      Flagged in the registry since 1a and handed to 1c, which modelled it without answering it:
-      a Symbiosis effect carries `condition: count_of(nearby Symbiosis) at_least 1`, and the
-      condition is checked — but the rules never say *when*. Continuously, so walking a second
-      Symbiosis creature next door mid-turn switches the effect on immediately? Or at defined
-      checkpoints only?
-
-      It matters most for `PERMANENT` effects that grant something, and for whether an effect
-      that was available when a chain started is still available when it resolves.
-
-      > **Recommendation:** continuously true for anything static (a grant is on while the
-      > condition holds, off when it stops), and evaluated at activation time for anything a
-      > player activates — with the state-based check after a chain resolves as the one point
-      > where the board is reconciled, the same checkpoint transformation already uses. That is
-      > one rule a physical table can actually follow: you look at the board when you use the
-      > card.
-
-      **Q51 gave it a second card and a sharper case.** Bronn's Shieldog is a `PERMANENT` effect
-      conditioned on `is_active_player: false`, and it can only place the token if the tile in
-      front is free. So: the tile is occupied when the opponent's turn begins, and the occupant
-      moves away mid-turn — does the Shieldog appear then? "Continuously true for anything
-      static" says yes, which means an opponent must remember not to vacate that tile. That is
-      exactly the bookkeeping the physical-playability constraint exists to catch, and it is a
-      better test of the recommendation than Symbiosis is, because here the *board* changes
-      rather than the effect's own availability.
-
-- [ ] **Q37 — Breakthrough excess is measured against MAX HP. Still intended?**
-
-      `rules_overview.md` defines the spill-over as damage beyond the target's **maximum** HP, not beyond
-      its remaining HP. That is unusual enough that 1a flagged it for confirmation and 1c is
-      where it came due, since `value_of: excess_damage` now writes the choice into the query
-      vocabulary.
-
-      The consequence is that a pre-damaged creature leaks **less** than a fresh one: a 5-attack
-      Breakthrough creature killing a 3 HP creature that already had 2 damage spills 2, not 4.
-      Chipping a wall first makes it a better wall.
-
-      > **Recommendation:** keep max HP. It stops Breakthrough from being an every-turn Harvester
-      > clock once a creature is softened up, and it is the reading already written down.
-
-- [ ] **Q38 — Two opposing Taunts in range of each other**
-
-      Taunt is a legality constraint: while this card is in another card's range, that card must
-      attack this one. Two Taunt creatures in range of each other therefore each compel the
-      other, and either both attacks are illegal or the rule has to yield.
-
-      Not hypothetical — Chomper is a starter, and Bronn's Shieldog token also has Taunt, so a
-      Chomper walking up to a Shieldog is an ordinary board state.
-
-      > **Recommendation:** Taunt constrains the *attacker's choice among legal targets* and
-      > never removes the option not to attack. With two, each player may attack the other's
-      > Taunt card or not attack at all — the constraint is on *which* target, never on whether
-      > to swing. That resolves the deadlock without a tie-break rule.
-
-## D. Balance — Phase 4, mostly wants data not a decision
+**Moved out of Phase 4 after the first runs.** A bot can only answer questions about the kind of
+player it is. The random bot has no preferences, and the greedy bot buys the dearest card it can
+reach *by definition* -- so handing it a discount and watching it buy the discounted card measures
+the heuristic and not the rule. All three of these are questions about what a player **chooses**,
+so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4 baseline.
 
 - [ ] **Q26 — Starter bag composition, now that 7/3 is not a rule**
 
@@ -116,6 +66,21 @@ effects rather than the order they happen in.
       payback is short enough: run **7/3 against 9/1 and 5/5**, over full games rather than
       opening hands — summon capacity grows during a game, so creature-heavy bags improve as the
       board fills.
+
+      **Owner's answer (Phase 4 entry): 7/3 is the constant the dumb bots hold, and the bag
+      stops being a derivation.** Two separate things, and only the first is a balance ruling:
+
+      - The random and greedy bots run **7/3**, so every Phase 4 number is measured against one
+        bag. 9/1 and 5/5 are sweeps run deliberately, never the default.
+      - **The bag becomes an input to `new_game`, not something read off each card's `copies`.**
+        A smarter bot chooses its bag, and so does a human player — that is the point of the
+        Starter Bag in the design frame, and hardcoding the composition into the card data means
+        the choice can only be expressed by editing the card set. The default stays 7/3, so
+        nothing changes for a caller that does not ask.
+
+      This does **not** open Q27. The starter *pool* is still five cards, so a customised bag is
+      today a choice of ratio and nothing else; widening the pool still waits on the Aedyn being
+      tuned.
 
 - [ ] **Q27 — There is no bag construction space yet**
 
@@ -156,6 +121,28 @@ effects rather than the order they happen in.
       > precisely the kind of rule that is obviously good on paper and measurably warping in
       > 10,000 games.
 
+      **Owner's answer (Phase 4 entry): test the narrow version first, and widen only if the
+      data asks for it.** Four rule variants behind one flag, measured in this order:
+
+      | Variant | Own row | Opponent's row, your faction | Opponent's row, other faction |
+      |---|---|---|---|
+      | **0** baseline, today | printed | +1 | +1 |
+      | **1** *test first* | printed | **printed** | +1 |
+      | **2** widen to your own row | **-1**, floor 1 | printed | +1 |
+      | **3** drop the surcharge | printed | printed | printed |
+
+      Variant 1 is the recommendation's cross-buy half on its own, and it is better stated as
+      *the cross-buy surcharge does not apply to a card of your own faction* than as a discount
+      that cancels a surcharge — one number instead of two, and it is what a table would say. It
+      also makes the floor question moot, since nothing drops below its printed price. The floor
+      of 1 only bites in variant 2.
+
+      Order matters because variant 1 changes nothing about the *cheapest* line of play — your
+      own row is untouched — so it isolates the intended effect: your colour is what you reach
+      across the table for. Only if that turns out to be too weak to change buying behaviour
+      does variant 2 (regressive, and a second balance variable per `CLAUDE.md`) get its run, and
+      variant 3 is the control that says whether the +1 is carrying its weight at all.
+
       Non-economic alternatives, if the discount does warp: give each Harvester a faction-keyed
       ability instead (a Water Harvester's cards Swim, a Mountain Harvester's summon range is
       wider), which makes the colour matter without touching the Root economy at all.
@@ -169,38 +156,10 @@ exempted data files from the 300-line limit, and Q53 cut `CLAUDE.md` to architec
 split the rules into [`rules_overview.md`](../shared/docs/rules_overview.md) and
 [`rules_in_depth.md`](../shared/docs/rules_in_depth.md).
 
-- [ ] **Q54 — Where does the card renderer live: a Godot scene, or a build-time tool?**
+**Q54 is answered** and lives in [`closed-questions.md`](closed-questions.md): the card renderer
+is a **Godot scene built from the card JSON**, because the client must draw a card anyway and the
+real choice was one implementation or two. It carries two obligations into Phase 5 — the frame-row
+derivation must not be written a second time in GDScript without a test pinning it to the Python
+one, and the locale files need a generator into Godot's own translation format.
 
-      Today a balance change is two edits: the card JSON, and the card face by hand in Photoshop.
-      That is the standing cost of every `balance(cards)` commit, and it grows with the set — 71
-      cards, 145 copies, and every cost tweak in Phase 4 wants the physical deck reprinted. The
-      goal is that the owner supplies the background art and the frame is built in front of it.
-
-      **The data is ready.** Cost, faction, type, name, attack and summon patterns (the border
-      arrows), stats, keywords, art filename, the glyph beside each effect row (Q30, and the
-      three-row mapping in [`effect-model.md`](../shared/docs/effect-model.md)), and — since the
-      text split — one string per printed row. A card that still carries a card-level `text_key`
-      is not print-ready, which gives the renderer an exact filter. Nothing further is needed
-      from the schema.
-
-      **What is open is where the drawing code lives.** Three shapes, and they are not equal:
-
-      - **A Godot scene.** The client has to draw a card anyway, so one implementation serves the
-        screen and the printer. Worth stating explicitly, since it looks like a violation and is
-        not: drawing a card is *presentation*, not game logic, so hard rule 1 is untouched — the
-        scene reads a card record and lays it out, it decides nothing. Cost: it cannot run before
-        Phase 5, and exporting print-resolution PNGs from Godot is a viewport dance.
-      - **A build-time tool** (SVG or HTML filled from the JSON, rasterised). Available today and
-        scriptable into a print sheet, but the frame is the owner's own artwork and would be
-        rebuilt in a language it was not designed in — and then rebuilt again in Godot later.
-      - **Compositing the owner's exported PNG layers** with generated text and numbers. Keeps
-        the artwork exactly as drawn and is the cheapest of the three, but pins row heights to
-        whatever the exported frame assumes.
-
-      > **Owner's lean: a Godot scene**, so the client and the print sheet share one
-      > implementation rather than the frame being reimplemented twice. That defers the work to
-      > Phase 5, which is a real cost — the Photoshop editing continues until then — so the
-      > question is worth revisiting if a Phase 4 balance pass makes reprinting urgent.
-
-      Two details for whichever it is: the third row needs **two glyphs**, turn arrow and decay
-      (Q39), and `(Quick)` is still printed as a word where it probably wants a symbol.
+**Group E is now empty.**

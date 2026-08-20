@@ -4,7 +4,7 @@ Build order for the Aedyn Climb digital prototype. See `CLAUDE.md` for architect
 rules decisions.
 
 Design and rules questions are **not** tracked here. Open ones live in
-[`open-questions.md`](open-questions.md), numbered Q1–Q55 so they can be answered by reference;
+[`open-questions.md`](open-questions.md), numbered Q1–Q58 so they can be answered by reference;
 answered ones move to [`closed-questions.md`](closed-questions.md) with the reasoning. This file
 tracks only *work*.
 
@@ -372,7 +372,7 @@ of them would have been guessed from the rules alone:
   an instance with `card_id: null` — so the per-player view is no longer the reason Hide cannot
   exist. 1a deferred Hide because "Phase 2's per-player view covers hands and decks only"; it no
   longer does. The keyword stays `deferred` on its own merits, not on the protocol's.
-- **The board is derived, not stored.** An instance carries its tile; there is no second 6×5 grid
+- **The board is derived, not stored.** An instance carries its tile; there is no second 5×6 grid
   that could disagree with it.
 - **`MOVE` carries the path, not the destination.** Two routes to the same tile can cost different
   amounts and one of them can be illegal, since a card cannot move through an occupied tile and a
@@ -425,70 +425,247 @@ the same division of labour the keyword arity tests use.
 
 ---
 
-## Phase 3 — Engine core `[ ]`
+## Phase 3 — Engine core `[x]`
 
 Python, pure functions over plain data, no hidden mutable globals. A future C# port depends on this.
 
-- [ ] `legal_actions(state) -> mask`
-- [ ] `apply(state, action) -> state`
-- [ ] Seeded RNG; every game replayable from `(seed, action_log)`
-- [ ] Board geometry: 6×5, card-local → world orientation, `Whirl` as `(i+4) % 8`
-- [ ] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
-      → End
-- [ ] **The chain.** Still the hardest piece, but no longer a design question: Q23 settled the
-      model at the end of Phase 2 and `rules_in_depth.md` has it. What is left is implementation —
-      one window per link, active player asked first, stale targets skipped, triggers pooled until
-      the chain empties. **Skip any window whose only legal action is `PASS`**, or the action
-      space acquires a decision point after every move.
-- [ ] Damage tracked as damage, not current HP (transformation depends on this)
-- [ ] End Phase clears all creature damage and no Harvester damage (Q10)
-- [ ] `once_per_turn` scoped to the card INSTANCE, not the player (Q11) -- test that a hand of
-      several Provisions pays out for each
-- [ ] Eating a Fruit requires choosing a Consumer even when the Fruit ignores it (Q11)
-- [ ] A query binds once per resolution (Q29): test `Draw (X), then X cards decay` against a
-      hand whose size the draw changes, and test that a doubled effect re-reads between its two
-      resolutions
-- [ ] Losing a temporary +HP never kills (Q9): cap marked damage at 1 HP remaining. Needs a
-      test in both directions -- a creature that survives its turn buffed, and a Harvester that
-      keeps the reduced damage afterwards
-- [ ] State-based checks after chain resolution: deaths, Harvester transformation
-- [ ] pytest coverage, including golden-file tests: `(seed, action_log)` → expected state
+**Every rule this phase needed was already decided**, and that held: Group C of the open questions
+stayed empty. Q19–Q23 and Q35–Q38 were all closed before a line of `legal_actions` was written,
+and no ruling had to be invented while writing it. What the engine *did* raise was one **protocol**
+question and one **keyword** question, and both are recorded rather than settled in code —
+[**Q56**](closed-questions.md) and [**Q57**](open-questions.md).
 
-**Rules to implement from `CLAUDE.md`:** shared Aedyn deck, per-player refill-on-demand
-Observation (cross-buy, refresh valve), transformation as state-based check, and the **four
-decay piles** (Q24) — two Observation Decay, two per-player Decay Zones, with the Aedyn
-reshuffling only from the former. The reshuffle is a mid-game seeded random event, so the
-golden-file replay tests must cover a game that triggers one.
+- [x] `legal_actions(state) -> list[action]` — the roadmap called it a mask; it is the list, and
+      the mask is Phase 6 indexing it, which is what `action.json` already said.
+- [x] `apply(state, action) -> state` — pure at the boundary, mutating a deep copy inside
+- [x] Seeded RNG; every game replayable from `(seed, action_log)`, with `rng.draws` counted so a
+      mid-game snapshot resumes rather than only replaying from turn one
+- [x] Board geometry: 5 wide × 6 deep, card-local → world orientation, `Whirl` as
+      `(i+4) % 8`. **Recorded wrong as 6×5 and corrected in Phase 4** — see below.
+- [x] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
+      → End. Which Step is *under way* is read off the board rather than stored — a card that has
+      moved says the Movement Step is open — so `END_STEP` still means what it means.
+- [x] **The chain.** One window per link, active player asked first, stale targets skipped,
+      triggers pooled until the chain empties, and **no window whose only legal action is
+      `PASS`**. `pending.priority` carries the whole rule: null with a non-empty chain means the
+      chain is resolving, and only a player's own action ever sets it, so a link the engine adds
+      mid-resolution opens no window.
+- [x] Damage tracked as damage, not current HP
+- [x] End Phase clears all creature damage and no Harvester damage (Q10)
+- [x] `once_per_turn` scoped to the card INSTANCE (Q11) — tested against a hand of Provisions
+- [x] Eating a Fruit requires choosing a Consumer even when the Fruit ignores it (Q11)
+- [x] A query binds once per resolution (Q29), and a doubled effect re-reads between its two
+      resolutions (Q2) — the second is a fresh *frame*, which is what makes the re-read fall out
+      rather than be arranged
+- [x] Losing a temporary +HP never kills (Q9), tested in both directions
+- [x] **Taunt over legal targets** (Q38), tested in all three directions the phase named
+- [x] **Breakthrough against remaining HP** (Q37): softening a wall makes it leak more, and the
+      combo dies at the End Phase
+- [x] **Conditions** (Q36): static ones continuous, activated ones locked at activation. A
+      Symbiosis condition lapsing mid-chain does not undo the activation, and Bronn's Shieldog
+      appears the moment the tile in front is vacated.
+- [x] State-based checks after chain resolution: deaths, Harvester transformation re-run until
+      stable, the continuous Shieldog, and the winner
+- [x] pytest coverage, including golden-file tests: `(seed, action_log)` → expected state.
+      Regenerate with `engine/tools/record_golden.py`, deliberately and never to make a test pass.
 
----
+**Rules implemented from `CLAUDE.md`:** shared Aedyn deck, per-player refill-on-demand Observation
+(cross-buy, refresh valve), transformation as a state-based check, and the **four decay piles**
+(Q24). The long golden replay is chosen to trigger two Aedyn reshuffles, because that is the only
+mid-game seeded random event in the game and therefore the one place a replay could diverge in
+silence.
 
-## Phase 4 — Text renderer + random bot `[ ]`
+### What the engine found that the rules had not
+
+Four things, and it is worth separating them: two were **schema** gaps, one was a **card-model**
+gap, and one is a **rules** question left open.
+
+- **The protocol could not write three things down** (Q56, closed). A chain link could only be an
+  effect, so the one link the set's three Quick Fruits exist to answer could not go on the chain;
+  four atoms with a duration had no modifier slot; and nothing said whether a card had already
+  moved or struck. Protocol **2.1**.
+- **A keyword printed as a bare word never ran.** `effect_shapes.json` holds the canonical
+  expansion and nothing read it, so Chomper's printed `Conqueror` was a word with no effect
+  behind it. Found by the Breakthrough test. `effective.all_effects` now owns one numbering:
+  printed rows, then bare-keyword shapes, then granted effects.
+- **A card printing a keyword's row *has* that keyword.** Craxolobster prints `Lie in Wait: …`
+  and does not repeat the word in `keywords`, so `has_keyword: LIE_IN_WAIT` found nothing and
+  Coral Koi-Dragon — whose entire text is firing somebody's Lie in Wait — had nothing to fire.
+- **Jump's exact movement rule was unsettled** (Q57, closed by the owner). Read as a walk plus a
+  paid hop it is unusable on the only Harvester that prints it, so: moving onto the friendly card
+  is the whole permission, the landing is free, and it is **one** move rather than two — because
+  a rule that needs an undo is not a rule a table follows.
+- **A token turned out to be a creature** (Q58, closed by the owner). The engine had read the
+  flat `creature | token` vocabulary as siblings, which left a Shieldog standing through a board
+  wipe. It is a sub-category: everything that asks about creatures means tokens too.
+
+### One thing Phase 4 should watch, and it is not a bug
+
+- **`count_of_events` counts the asking side's events only.** The query can say *what* and *by
+  which card* and cannot say *whose*, so Tharo's *when you get a 7+ card from the Observation*
+  would otherwise transform him on the opponent's purchase. Every user of the query prints a
+  "you", so own-side is the reading rather than a default chosen for want of one — but it is a
+  reading, and a card that wants the other one would need the query to grow a `side`.
+
+## Phase 4 — Text renderer + bots `[x]`
 
 The cheapest bug-finding in the whole project. **Most rules holes surface here, not in the UI.**
 
-- [ ] ASCII board renderer + action log dump
-- [ ] Random-legal-action bot
-- [ ] 10,000 self-play games; every crash and infinite loop is a rules hole
-- [ ] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24: the Aedyn reshuffles from
-      both Observation Decay piles), so the question is now how often that reshuffle fires —
-      and whether an agent can farm it. If a mill loop turns out to be worth doing, the
-      fallback is to allow the reshuffle once and then hard stop
-- [ ] Check **first-player advantage**: does the starting player win 55%+? The 3/2 opening
-      split is gone (now 3/3), so opening reveal count is one of the few knobs left if so
-- [ ] Measure variance from 6 face-up cards / private per-player rows — don't assume the
-      refresh valve absorbs it
-- [ ] Check the refresh valve (1 Root) and cross-buy (+1 Root) actually compete for the same
-      marginal Root rather than one dominating
-- [ ] Greedy heuristic bot (attack if profitable, buy highest cost affordable); check it doesn't
-      reliably afford 6-cost Aedyn cards by turn four — if it does, the Root economy isn't
-      constraining bag construction hard enough
-- [ ] First balance pass: win rate by Harvester, game length distribution, first-player advantage
-- [ ] Watch **Ricon** specifically (Q34): his Root-Induced form summons twice a turn with no
-      drawback, where every other Harvester manages one. Measure his win rate and his board
-      size after transforming — the card is kept as printed on the understanding that this
-      gets playtested rather than argued about
+### Method, settled at phase entry
 
-**Exit criteria:** 10k games with zero crashes and no unresolvable states.
+Group C is empty, so this phase asked the owner nothing about the rules. What it did need was
+method, because a measurement taken with the wrong thing held constant is worse than none:
+
+- **The Starter Bag is 7/3 and is now an input** (Q26). Every Phase 4 number is measured against
+  one bag; 9/1 and 5/5 are deliberate sweeps. The composition moved out of each card's `copies`
+  and into an argument, because a bag a bot or a player *chooses* cannot be expressed by editing
+  the card set.
+- **200 turns is a hard cap, and a capped game is `unfinished`, not a draw.** Random players may
+  simply never walk at the enemy Harvester, so an unfinished game is not automatically a rules
+  hole — it is only a signal, and it is excluded from win rate rather than counted as half.
+- **Round-robin over ordered Harvester pairs**, not uniform random pairing. 12 Harvesters is 144
+  ordered cells, and random pairing spreads 10k games too thin to call any Harvester over- or
+  under-powered. It also means first-player advantage falls out of the same run.
+- **Q33 is a flag with four variants**, run in the owner's order — variant 1 (own faction is
+  exempt from the cross-buy surcharge) first, on its own.
+- **Renderer and bot are separate functions, deliberately.** Rendering a state, and choosing an
+  action, never intertwine. The interactive `play()` loop is *not* built now; the split is what
+  keeps it a thin addition later rather than a rewrite.
+- Telemetry lands as **JSONL**. SQLite stays in Phase 7 where the roadmap put it.
+- **The bots read the per-player view, not full state**, so 10k games double as a redaction test.
+
+### Work
+
+- [x] ASCII board renderer + action log dump
+- [x] Random-legal-action bot
+- [x] Greedy heuristic bot (attack if profitable, buy highest cost affordable)
+- [x] 10,000 self-play games; every crash and infinite loop is a rules hole
+
+### The board was transposed, and the renderer is what showed it
+
+Found by the owner, on the first rendered board anyone had ever looked at — which is the whole
+argument for building the renderer before the client, arriving three commits early.
+
+`rules.md`, the *Rules V.5* PDF and `CLAUDE.md` all said "6×5" and none of them said which number
+was which. The engine read it as 6 wide by 5 deep. It is **5 wide by 6 deep**, and the rules
+already said so in a word nobody weighed: Harvesters are placed *in the centre of their first
+row*, and a row of six has no centre. The tell was in the engine's own source — `setup.py` had a
+comment explaining that "there is no exact centre, so the two are mirrors of each other rather
+than the same column", which is an invented rule papering over a contradiction rather than a
+ruling anybody made.
+
+What it cost: protocol **2.2** (the tile bounds swap), regenerated `protocol.gd`, six moved
+Harvesters in the protocol fixtures, and both golden replays. The `reshuffle` golden also needed
+a **new seed** — on the corrected board the old game ended before the Aedyn ever cycled, and a
+fixture that no longer covers what it exists for is worse than none.
+
+What it did *not* cost: any card. Attack and summon patterns are stored card-local (`N` means
+forward), so no pattern was wrong — only which tiles a pattern falls off. Placement code was
+already right too: `tile(2, 0)` became the true centre on its own, and the 180° rotation lands
+player 1 on `(2, 5)` without a special case, because the two players sit at opposite ends and
+one side of the board is the other turned around.
+
+The Harvesters now start **five rows apart rather than four**, on a narrower board. That changes
+opening tempo, how long a ranged card stays safe, and very likely first-player advantage — so
+every number measured before this point is void, including the shakeout run.
+- [x] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24), so the question is how
+      often the reshuffle fires. **Whether an agent can *farm* it moves to Phase 6** — farming
+      is a strategy, and neither of these bots has one
+- [x] Check the Root economy bites: the greedy bot must not reliably afford 6-cost Aedyn cards
+      by turn four. This is the one economic question a one-ply bot **can** answer, because it
+      is about what is *affordable* rather than about what is worth buying
+- [x] Baseline numbers, recorded as a baseline and not as a balance conclusion: game length,
+      Harvester win rate, first-player advantage, buys per game and where they came from
+- [x] **Then, and only then, the input loop** — a thin addition on top of the renderer, and the
+      human plays **against the greedy bot**, not hotseat. It exists to answer "do these rules
+      feel right" while the answer is still cheap to act on, so it is worth nothing until the
+      greedy bot is good enough to be worth losing to.
+
+### What Phase 4 is not allowed to conclude
+
+Settled after the first run, and it is the most useful thing the phase produced. **A bot can only
+answer questions about the kind of player it is.**
+
+The random bot presses every button, which is exactly right for finding rules holes and worth
+nothing for anything else — it spent the refresh valve on four turns in five because the action
+was legal, not because it was worth 1 Root. The greedy bot wants Root and walks at the enemy, so
+it can say whether something is *affordable*; it buys the dearest card it can reach **by
+definition**, so it can never say whether something is *worth buying*.
+
+Three checks therefore moved to Phase 7 (**Q26**, **Q27**, **Q33** with them), and one to Phase 6:
+
+- **Variance from the six face-up cards** — measuring it needs a player whose plans the row can
+  disrupt. Random play has no plans and greedy play has one plan.
+- **The refresh valve against the cross-buy** — two costs only compete for a player deciding
+  between them. The greedy bot's answer would be a reading of its own scoring table.
+- **Q26's bag ratios and Q33's faction discount** — both are questions about what a player
+  *chooses* to buy. A greedy bot handed a discount just buys the discounted card, because the
+  discount made it the dearest one it could reach. That measures the heuristic, not the rule.
+- **Q34 (Ricon) and mill-farming** — both are about exploiting an option, which is Phase 6's
+  business: an agent that finds a degenerate loop is a bug report, and one that does not find it
+  is not evidence that it is absent.
+
+**Exit criteria:** 10k games with zero crashes and no unresolvable states, **on the engine as it
+stands** — a run that predates a rules fix does not carry over, which is why the Scout fix cost a
+re-run.
+
+### The numbers, as a baseline and not as a conclusion
+
+Both runs are 10,000 games, round-robin over all 144 ordered Harvester pairs, ~1,500 games per
+Harvester. **Zero crashes in either, no unresolvable states, no crash reports written.**
+
+| | random | greedy |
+|---|---|---|
+| decided | 8,874 (11.3% hit the 200-turn cap) | **10,000 (none capped)** |
+| turns | median 92, p10 45, p90 158 | median **16**, p10 8, p90 37 |
+| first player | 50.1% | 52.0% |
+| Aedyn reshuffles / game | 5.14 | **0.70** |
+| buys / game | 52.1 | 31.7 |
+| cross-buys | 32.8% | **16.2%** |
+| refreshes / game | ~80 | **11.5** |
+
+**The Root economy bites, and this is the one economic result Phase 4 is entitled to.** A 6-cost
+Aedyn card is bought by turn four in **0.9%** of greedy games (88 of 10,000); the median first
+6-plus purchase is **turn 12**, and 55% of games never make one at all. The buy curve peaks at
+cost 3. The roadmap's worry — a greedy bot reliably affording 6-cost cards by turn four — does
+not happen.
+
+**The two bots disagree about the economy by roughly an order of magnitude**, which is the
+clearest possible argument for having built both. A player who *wants* Root spends the refresh
+valve seven times less often and reaches across the table half as often. Every economic figure
+the random run produced was an artefact of flailing, and would have been believed if the greedy
+bot had never been written.
+
+**First-player advantage is not visible.** 50.1% random, 52.0% greedy — under the 55% the roadmap
+set as the threshold for touching the opening reveal. Held at ~1,500 games per Harvester and with
+mirrors included, so the number is not thin. It is still only true of one-ply play.
+
+**One result pointing the opposite way from the question that raised it: Ricon.** Q34 kept him as
+printed on the worry that his Root-Induced form summons twice a turn with no drawback. Random
+play puts him mid-table at 48.6%; greedy play puts him **last of twelve at 28.8%**. Not a
+conclusion — a one-ply bot is bad at using a second summon, and the measurement is as much of the
+scoring table as of the card — but the first evidence has the opposite sign from the concern, and
+Q34 now waits for Phase 6 rather than for an argument.
+
+**The Harvester spread is 32%–68% under random play and 29%–84% under greedy**, with Marco,
+Doralu and Nobb on top of both. That is a real signal about *something*, and Phase 4 is not
+allowed to say what: it is the baseline Phase 7 measures its changes against.
+
+### What Phase 4 found that the rules had not
+
+Two bugs, and neither was found by the thing built to find bugs.
+
+- **The board was transposed** — 5 wide by 6 deep, not 6 by 5. Found by the owner, reading the
+  first rendered board that had ever existed. Ten thousand random games could not have found it:
+  every one of them was played correctly on the wrong board.
+- **Scout put one card in two zones.** Found by the greedy bot on its first game, because it
+  reads the **view**, where hidden-zone instances are dropped — in the god state nothing is wrong
+  and everything resolves. Ten thousand random games had not noticed. The rule that made it
+  visible ("bots read the view, so the run doubles as a redaction test") was written down for a
+  different reason and paid off here.
+
+The lesson worth carrying to Phase 5: **the bugs were found by looking at the game, not by
+running it.** A renderer built before the client, and a bot that sees only what a player sees.
 
 ---
 
@@ -512,7 +689,7 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 - [ ] PettingZoo AEC env wrapping the engine
 - [ ] **Action masking** — mandatory. Thousands of actions, ~20 legal per step.
-- [ ] Observation: 6×5 feature planes (own/enemy, attack, damage, exhausted, movement, one per
+- [ ] Observation: 5×6 feature planes (own/enemy, attack, damage, exhausted, movement, one per
       keyword) + vectors for hand, Observation row, Root, deck counts
 - [ ] Reward: sparse ±1 on win. **No HP-differential shaping** — it biases toward aggro and
       corrupts the balance conclusions this whole exercise exists to produce.
@@ -522,14 +699,35 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 ---
 
-## Phase 7 — Balance loop `[ ]`
+## Phase 7 — Balance and enhance loop `[ ]`
 
 - [ ] SQLite match telemetry (`engine/data/results.db`) — this is where a database earns its
       place; card definitions stay as JSON in git for diffable history
 - [ ] Metrics: win rate by Harvester, card pick rate, win rate when card is in deck, game
-      length, first-player advantage
+      length, first-player advantage. Based on that, create a tier column in the card export.
 - [ ] Card cost sweeps: vary one card's cost, measure win-rate delta
 - [ ] Feed results back into `shared/cards/` — each balance change is a commit with a reason
+- [ ] The cards are allowed to change massively to enhance the experience. I want to make it
+      a high skilled game, where positioning is very relevant and you get to do combos like in
+      Yu-Gi-Oh.
+
+### Handed up from Phase 4, because they need a player rather than a bot
+
+Phase 4 could not answer these and said so rather than answering them badly. Each needs an agent
+that *chooses* -- which is what Phase 6 produces and this phase spends. The Phase 4 numbers are
+kept as the **baseline** to measure the change against, which is the only thing they are good for.
+
+- [ ] **Q26 — the bag ratios.** 7/3 against 9/1 and 5/5, over full games. A greedy bot cannot
+      answer it: it has no view about what belongs in a bag.
+- [ ] **Q27 — widening the starter pool.** After the Aedyn is tuned, one variable at a time.
+- [ ] **Q33 — the faction discount**, in the owner's four variants, variant 1 first. Measure
+      Harvester win rate before and after switching it on, or the effect cannot be attributed.
+- [ ] **Q34 — Ricon.** Win rate and board size after transforming, against an agent that will
+      actually use a second summon per turn.
+- [ ] **Variance from the six face-up cards**, and **the refresh valve against the cross-buy** —
+      both need a player with plans for the row to disrupt and a budget to spend.
+- [ ] **Mill farming.** Phase 6 finds the loop if there is one; a degenerate strategy there is a
+      bug report, not a balance result.
 
 ---
 

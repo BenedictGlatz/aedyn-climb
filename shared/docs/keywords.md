@@ -7,7 +7,7 @@ This is the glossary. [`rules_overview.md`](rules_overview.md) holds the game pr
 zones, turn structure, the chain, Fruits — and [`rules_in_depth.md`](rules_in_depth.md) the
 edge cases. Neither duplicates a keyword definition.
 
-Registry version 3 · 55 entries.
+Registry version 4 · 55 entries.
 
 | Status | Count | Meaning |
 |---|---|---|
@@ -44,13 +44,13 @@ This card cannot attack at range 1. Because retaliation requires both creatures 
 
 #### Breakthrough — `BREAKTHROUGH`
 
-If this creature deals more damage to an opponent's creature than that creature's maximum HP, deal the excess damage to the opponent's Harvester.
+If this creature deals more damage to an opponent's creature than that creature's remaining HP, deal the excess damage to the opponent's Harvester.
 
 **Kind:** combat · **Params:** — · **Source:** rules
 
 **Used by (3):** Mountain Imp, Granite Magora, Apex Ibex
 
-> rules_overview.md defines excess against the target's MAX HP, not its remaining HP. That is unusual and deliberate -- it means a pre-damaged creature does not leak more. 1c wrote the choice into the query vocabulary as `value_of: excess_damage` and raised confirming it as Q37. The keyword is modelled as ON_DAMAGE_DEALT plus a DAMAGE atom aimed at the enemy Harvester, which keeps it out of the combat routine as a hard-coded branch.
+> Q37 REVERSED THE ORIGINAL READING: excess is measured against the target's REMAINING HP, not its maximum. So softening a wall makes it a worse wall, where the old rule made it a better one. The combo is bounded by the End Phase rather than by the arithmetic -- creature damage clears every turn, so the softening and the breakthrough must happen in the SAME turn and cost two attackers. Flagged for Phase 4 all the same. The keyword is modelled as ON_DAMAGE_DEALT plus a DAMAGE atom aimed at the enemy Harvester, which keeps it out of the combat routine as a hard-coded branch.
 
 #### Conqueror — `CONQUEROR`
 
@@ -220,7 +220,7 @@ This card can move onto one of your own unexhausted cards and then into that car
 
 **Used by (4):** Nobb, the Forest's Apprentice, Dan, Chief of the North Tribe, Feastweaver, Temporal Shifter
 
-> Counts as MOVED_BY_EFFECT. rules_overview.md requires the jumped-on card to be untapped and the landing tile free. Interaction with occupied tiles is an open ROADMAP question. Jump's explicit 'one of your own UNEXHAUSTED cards' was the precedent Q32 generalised: an exhausted card projects no range for any effect, so Jump's wording is now an instance of the general rule rather than a special case.
+> Counts as MOVED_BY_EFFECT. rules_overview.md requires the jumped-on card to be untapped and the landing tile free. Q57 settled the occupied-tile half: moving ONTO the friendly card is the whole permission -- an occupied tile is otherwise closed -- and the hop into that card's range is FREE. One move in the Movement Step, never two, so a jump the board cannot complete is never offered rather than taken back. Jump's explicit 'one of your own UNEXHAUSTED cards' was the precedent Q32 generalised: an exhausted card projects no range for any effect, so Jump's wording is now an instance of the general rule rather than a special case.
 
 #### Keyword Grant — `GRANT_KEYWORD`
 
@@ -414,13 +414,13 @@ This card counts as a card with Symbiosis. If an effect is given, it triggers wh
 
 #### Taunt — `TAUNT`
 
-While this card is in another card's range, that card must attack this one.
+While this card is a legal target for another card's attack, that card must attack this one. A card facing two of them cannot attack at all.
 
 **Kind:** combat · **Params:** — · **Source:** rules
 
 **Used by (2):** Chomper, Shieldog
 
-> A legality constraint, not an effect: it removes attack targets from legal_actions. Two opposing Taunts in range of each other is Q38. Deliberately has no shape in effect_shapes.json: it never happens at a moment, so a trigger would be a lie about when it applies.
+> A legality constraint, not an effect: it removes attack targets from legal_actions. Q38: it is computed over the attacker's LEGAL targets, not over raw geometry -- so a Taunt card standing behind another card constrains nobody, and two legal Taunt targets at once leave the attacker unable to strike at all rather than free to pick. Deliberately has no shape in effect_shapes.json: it never happens at a moment, so a trigger would be a lie about when it applies.
 
 #### Teleport — `TELEPORT`
 

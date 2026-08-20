@@ -55,6 +55,62 @@ anyway; it exists for Harvesters, which keep theirs.
 
 ---
 
+## Striking — who you may hit, and what spills over
+
+### Work out legal targets first, then apply Taunt (Q38)
+
+Taunt is a constraint on **which** of your legal targets you must pick, and it is computed over
+targets you could actually attack — never over raw geometry. In order:
+
+1. Find the attacker's legal targets: its printed pattern, the **nearest card in each direction**
+   (a card standing behind another is not a target unless the attacker has Shoot High), friendly
+   fire off, and an exhausted attacker projecting no range at all.
+2. **One** of those has Taunt → if you attack, it must be that one.
+3. **Two or more** have Taunt → the constraints contradict each other and **the attacker cannot
+   strike at all this turn.**
+4. **None** → choose freely.
+
+Taunt never makes attacking *mandatory*. Declining to strike is always legal; case 3 is the
+stronger statement that even the Taunt cards themselves cannot be hit.
+
+**This makes reach and position matter more than stats.** Some consequences, all of which follow
+from the order above rather than from extra rules:
+
+- **Two Taunt creatures in a line lock nothing.** The far one is behind the near one, so it is not
+  a legal target and never constrained anybody. A reach-2 attacker walks into that pair and hits
+  the front card.
+- **Two Taunt creatures in different directions lock everything.** Left and right, or front and
+  side: both are legal targets, both demand the attack, and the attacker stands there.
+- **Shoot High is a liability here.** It makes the card *behind* a legal target too, so a line of
+  two Taunt creatures locks a Shoot High attacker that an ordinary one would have struck through.
+  A keyword that is otherwise pure upside has a real cost against a Taunt board.
+- **Longer reach is easier to lock**, because it sees more legal targets. The narrow attacker is
+  the one that keeps swinging.
+- **Your own Taunt creatures never constrain you** — friendly fire is off, so they were never
+  legal targets.
+- **Retaliation is not a choice**, so Taunt does not touch it. A locked attacker still strikes
+  back when it is attacked.
+
+**An exhausted card still Taunts.** Q32 says an exhausted card projects no *range*; being a target
+is not projecting anything, and a tapped body is still the obvious thing on the board to hit. One
+rule rather than a rule with an exception.
+
+### Breakthrough spills over remaining HP, not maximum (Q37)
+
+Damage beyond the target's **remaining** HP — its current maximum less the damage already marked
+on it — goes to the enemy Harvester.
+
+So **softening a wall makes it a worse wall.** Chip a 3 HP creature for 2 and a 5-attack
+Breakthrough creature now spills 4 rather than 2.
+
+The thing that keeps this from being a free Harvester clock is the End Phase rather than the
+arithmetic: **creature damage clears every turn**, so the softening and the breakthrough have to
+happen in the *same* turn and cost two attackers, one of which spends its Strike on a creature it
+does not kill. Watch it in Phase 4 anyway — three cards carry Breakthrough, and Granite Magora
+grows permanently every time it reaches a Harvester.
+
+---
+
 ## Exhaustion
 
 The basics are in the overview. Four rulings keep exhaustion from being oppressive, and all four
@@ -278,6 +334,39 @@ Two Fruits changing the same stat both apply, and the changes **add**. There is 
 
 ---
 
+## When a condition is read (Q36)
+
+Symbiosis carries `while another Symbiosis card is nearby`; Bronn's Shieldog carries `while it is
+not your turn`. The rules said a condition is *checked* and never said *when*.
+
+**Two rules, split by whether anybody is choosing:**
+
+- **A static effect is continuously true.** A permanent effect that grants something is on while
+  its condition holds and off the moment it stops. Walk a second Symbiosis creature next door and
+  the grant is live immediately; walk it away and the grant is gone.
+- **An activated effect is checked when it is activated**, and not again. The board you look at
+  is the board in front of you when you use the card.
+
+The **state-based check after a chain resolves** is where the board is reconciled — the same
+checkpoint transformation already uses. That is one rule a physical table can follow: things that
+are simply true are true continuously, and things you *do* are judged when you do them.
+
+**A condition that lapses mid-chain does not un-do the activation.** Q23 locks an effect's price
+and targets when it goes on the chain, and its condition is locked in the same instant. If the
+Symbiosis creature next door dies before the link resolves, the effect still resolves — a stale
+*target* is skipped, but a lapsed *condition* is not rechecked. Otherwise every response would be
+a way to cancel an activation, which is a much bigger card than any Fruit in the set.
+
+**Bronn's Shieldog appears mid-turn**, and this is the case worth stating because the bookkeeping
+falls on the player who is *not* choosing. The token needs the tile in front of Bronn free. If
+that tile is occupied when the opponent's turn begins and the occupant moves away, the Shieldog
+appears at that moment — so an opponent has to remember that vacating the tile hands Bronn a
+blocker. That is real bookkeeping, and it is accepted here because the alternative is worse: a
+"checked only at the start of the turn" rule would make the same effect fire or not depending on a
+moment nobody can see on the board.
+
+---
+
 ## Zones — where a card goes when it leaves play
 
 The overview lists the zones. These three rulings say which one a card lands in, and all three
@@ -292,6 +381,22 @@ The `(Decay):` clause that Venomplum, Aquagem and Enigma Berries print is an **o
 payoff bought by giving the card up for good. If decaying were the default, those clauses would
 be charging for something the player was going to get anyway.
 
+### A token is a creature (Q58)
+
+**A token is a sub-category of creature, not a sibling of one.** Anything that asks about
+creatures means tokens too: a board wipe over *enemy creatures* takes a Shieldog, Venomous kills
+one, Lie in Wait fires when one steps into range, and creature damage clears off one at the End
+Phase.
+
+The `type` field keeps `token` as its own word, and that is not a contradiction — a token really
+is different, but the difference is in **where it comes from and where it goes**, not in what it
+is on the board. It is created rather than drawn, it is never bought and never in a bag, and it
+enters no zone at all when it leaves the field (Q20). None of that makes it a different kind of
+body standing on a tile.
+
+So `of: creature` and `where: {type: creature}` both match a token, and `of: token` is the
+narrower word for the cards that mean only tokens.
+
 ### A token ceases to exist (Q20)
 
 A token that leaves the field enters **no zone at all**. It is not drained, not decayed, and not
@@ -301,6 +406,26 @@ Bronn's Shieldog is why this is a rule rather than a detail: it is summoned ever
 for the whole game (Q51), so a token that reached the Decay Zone would leave the pile full of
 cards that were never bought and never drawn, and every count over that pile would have to
 exclude them by hand.
+
+### Jump is one move, and the landing is free (Q57)
+
+*"This card can move onto one of your own unexhausted cards and then into that card's attack
+range, landing only on a free tile."* Two halves, and each needed a ruling.
+
+**Moving onto the friendly card is the whole permission.** An occupied tile is otherwise closed,
+and Jump opens exactly one: your own side's, unexhausted. Getting there costs movement points
+like any other move.
+
+**The hop into that card's range costs nothing.** Jump is a frog's mobility — a card that moves
+freely around the board — not a manoeuvre a card saves up for. Any reading that charged for the
+landing would make the keyword unusable on Nobb, who has one movement point and prints it.
+
+**It is one move in the Movement Step, never two.** A player who moved onto a friendly card and
+then found every tile in its range occupied would have to be allowed to take the move back, and a
+rule that needs an undo is not a rule a table follows. So the engine only ever offers a jump that
+can complete, and the whole thing is one action.
+
+A jump **counts as Moved by Effect**, with the two below.
 
 ### Moved by Effect: Jump, Swap and Teleport — not Fly (Q21)
 

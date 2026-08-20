@@ -29,7 +29,7 @@
   "keyword.swift.text": "This card enters the field unexhausted.",
 
   "keyword.breakthrough.name": "Breakthrough",
-  "keyword.breakthrough.text": "If this creature deals more damage to an opponent's creature than that creature's maximum HP, deal the excess damage to the opponent's Harvester.",
+  "keyword.breakthrough.text": "If this creature deals more damage to an opponent's creature than that creature's remaining HP, deal the excess damage to the opponent's Harvester.",
 
   "keyword.conqueror.name": "Conqueror",
   "keyword.conqueror.text": "If this creature drains an enemy creature during your turn, that creature decays instead. You must then move this creature onto the vacated tile. Counts as Moved by Effect.",
@@ -62,7 +62,7 @@
   "keyword.symbiosis.text": "This card counts as a card with Symbiosis. If an effect is given, it triggers while another card with Symbiosis is nearby.",
 
   "keyword.taunt.name": "Taunt",
-  "keyword.taunt.text": "While this card is in another card's range, that card must attack this one.",
+  "keyword.taunt.text": "While this card is a legal target for another card's attack, that card must attack this one. A card facing two of them cannot attack at all.",
 
   "keyword.teleport.name": "Teleport",
   "keyword.teleport.text": "Move the target card to the given location. With no target, this card teleports itself; with no location, the card moves to a free tile nearby.",
@@ -430,5 +430,89 @@
   "keyword.grant_effect.text": "The targeted cards gain the given effect for the stated duration, trigger and all.",
 
   "keyword.extend_range.name": "Extend Range",
-  "keyword.extend_range.text": "The targeted card may also attack anything inside the range projected by the named cards, in addition to its own pattern."
+  "keyword.extend_range.text": "The targeted card may also attack anything inside the range projected by the named cards, in addition to its own pattern.",
+
+  "ui.header.state": "Turn {turn} | {phase} | {player} to act",
+  "ui.header.over": "Turn {turn} | game over | {player} wins",
+  "ui.header.stuck": "Turn {turn} | {phase} | nobody to act",
+
+  "ui.player.name": "P{index} {harvester}",
+
+  "ui.phase.preparation": "Preparation Phase",
+  "ui.phase.action": "Action Phase",
+  "ui.phase.end": "End Phase",
+
+  "ui.step.movement": "Movement",
+  "ui.step.summon": "Summon",
+  "ui.step.strike": "Strike",
+
+  "ui.zone.hand": "Hand",
+  "ui.zone.deck": "Sproutbag",
+  "ui.zone.drained": "Drained Zone",
+  "ui.zone.decay": "Decay Zone",
+  "ui.zone.observation": "Observation",
+  "ui.zone.observation_decay": "Observation Decay",
+
+  "ui.label.root": "Root",
+  "ui.label.steps_used": "steps used",
+  "ui.label.steps_none": "none",
+  "ui.label.refresh_used": "refresh spent",
+  "ui.label.chain": "Chain",
+  "ui.label.triggers": "Waiting triggers",
+  "ui.label.decision": "Decision",
+  "ui.label.priority": "Priority",
+  "ui.label.resolving": "resolving",
+  "ui.label.hidden": "{count} hidden",
+  "ui.label.empty": "empty",
+  "ui.label.actions": "Legal actions",
+  "ui.label.log": "Action log",
+  "ui.label.board": "Board",
+  "ui.label.aedyn": "Aedyn: {count} left",
+  "ui.label.damage": "{damage} damage",
+  "ui.label.exhausted": "exhausted",
+  "ui.label.link": "{card}: effect {index}",
+  "ui.label.unknown": "?",
+  "ui.label.tile": "({x},{y})",
+  "ui.label.cost": "{cost} Root",
+  "ui.label.turn_of": "turn {turn}",
+
+  "ui.row.own": "your Observation",
+  "ui.row.cross": "the opponent's Observation",
+
+  "ui.action.move": "move {card} via {path}",
+  "ui.action.summon": "summon {card} onto {tile}",
+  "ui.action.strike": "{card} strikes {target}",
+  "ui.action.eat_fruit": "feed {fruit} to {consumer}",
+  "ui.action.activate": "activate {card}, effect {index}",
+  "ui.action.buy": "buy {card} from {row} for {cost}",
+  "ui.action.refresh": "refresh {card} in {row}",
+  "ui.action.end_step": "end the {step} Step",
+  "ui.action.end_turn": "end turn",
+  "ui.action.pass": "pass",
+  "ui.action.choose": "choose {what}",
+
+  "ui.choose.targets": "{cards}",
+  "ui.choose.number": "{number}",
+  "ui.choose.order": "trigger order {order}",
+  "ui.choose.tile": "tile {tile}",
+  "ui.choose.consumer": "{card} as the Consumer",
+  "ui.choose.nothing": "nothing",
+
+  "ui.panel.aedyn": "THE AEDYN",
+  "ui.panel.observation": "OBSERVATION",
+  "ui.panel.piles": "PILES",
+  "ui.panel.threatened": "threatened:",
+  "ui.panel.threat_p0": "P0",
+  "ui.panel.threat_p1": "P1",
+  "ui.panel.threat_both": "both",
+
+  "ui.label.hits": "hits {directions}",
+  "ui.label.no_range": "no range",
+
+  "ui.short.hand": "Hand",
+  "ui.short.deck": "Sproutbag",
+  "ui.short.drained": "Drained",
+  "ui.short.decay": "Decay",
+  "ui.short.observation_decay": "Obs Decay",
+  "ui.short.root": "Root"
 }
