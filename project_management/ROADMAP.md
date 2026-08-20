@@ -507,7 +507,7 @@ gap, and one is a **rules** question left open.
   "you", so own-side is the reading rather than a default chosen for want of one — but it is a
   reading, and a card that wants the other one would need the query to grow a `side`.
 
-## Phase 4 — Text renderer + random bot `[ ]`
+## Phase 4 — Text renderer + bots `[x]`
 
 The cheapest bug-finding in the whole project. **Most rules holes surface here, not in the UI.**
 
@@ -539,7 +539,7 @@ method, because a measurement taken with the wrong thing held constant is worse 
 - [x] ASCII board renderer + action log dump
 - [x] Random-legal-action bot
 - [x] Greedy heuristic bot (attack if profitable, buy highest cost affordable)
-- [ ] 10,000 self-play games; every crash and infinite loop is a rules hole
+- [x] 10,000 self-play games; every crash and infinite loop is a rules hole
 
 ### The board was transposed, and the renderer is what showed it
 
@@ -568,15 +568,15 @@ one side of the board is the other turned around.
 The Harvesters now start **five rows apart rather than four**, on a narrower board. That changes
 opening tempo, how long a ranged card stays safe, and very likely first-player advantage — so
 every number measured before this point is void, including the shakeout run.
-- [ ] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24), so the question is how
+- [x] Measure the Aedyn burn rate. Deck-out is closed by rule (Q24), so the question is how
       often the reshuffle fires. **Whether an agent can *farm* it moves to Phase 6** — farming
       is a strategy, and neither of these bots has one
-- [ ] Check the Root economy bites: the greedy bot must not reliably afford 6-cost Aedyn cards
+- [x] Check the Root economy bites: the greedy bot must not reliably afford 6-cost Aedyn cards
       by turn four. This is the one economic question a one-ply bot **can** answer, because it
       is about what is *affordable* rather than about what is worth buying
-- [ ] Baseline numbers, recorded as a baseline and not as a balance conclusion: game length,
+- [x] Baseline numbers, recorded as a baseline and not as a balance conclusion: game length,
       Harvester win rate, first-player advantage, buys per game and where they came from
-- [ ] **Then, and only then, the input loop** — a thin addition on top of the renderer, and the
+- [x] **Then, and only then, the input loop** — a thin addition on top of the renderer, and the
       human plays **against the greedy bot**, not hotseat. It exists to answer "do these rules
       feel right" while the answer is still cheap to act on, so it is worth nothing until the
       greedy bot is good enough to be worth losing to.
@@ -608,6 +608,64 @@ Three checks therefore moved to Phase 7 (**Q26**, **Q27**, **Q33** with them), a
 **Exit criteria:** 10k games with zero crashes and no unresolvable states, **on the engine as it
 stands** — a run that predates a rules fix does not carry over, which is why the Scout fix cost a
 re-run.
+
+### The numbers, as a baseline and not as a conclusion
+
+Both runs are 10,000 games, round-robin over all 144 ordered Harvester pairs, ~1,500 games per
+Harvester. **Zero crashes in either, no unresolvable states, no crash reports written.**
+
+| | random | greedy |
+|---|---|---|
+| decided | 8,874 (11.3% hit the 200-turn cap) | **10,000 (none capped)** |
+| turns | median 92, p10 45, p90 158 | median **16**, p10 8, p90 37 |
+| first player | 50.1% | 52.0% |
+| Aedyn reshuffles / game | 5.14 | **0.70** |
+| buys / game | 52.1 | 31.7 |
+| cross-buys | 32.8% | **16.2%** |
+| refreshes / game | ~80 | **11.5** |
+
+**The Root economy bites, and this is the one economic result Phase 4 is entitled to.** A 6-cost
+Aedyn card is bought by turn four in **0.9%** of greedy games (88 of 10,000); the median first
+6-plus purchase is **turn 12**, and 55% of games never make one at all. The buy curve peaks at
+cost 3. The roadmap's worry — a greedy bot reliably affording 6-cost cards by turn four — does
+not happen.
+
+**The two bots disagree about the economy by roughly an order of magnitude**, which is the
+clearest possible argument for having built both. A player who *wants* Root spends the refresh
+valve seven times less often and reaches across the table half as often. Every economic figure
+the random run produced was an artefact of flailing, and would have been believed if the greedy
+bot had never been written.
+
+**First-player advantage is not visible.** 50.1% random, 52.0% greedy — under the 55% the roadmap
+set as the threshold for touching the opening reveal. Held at ~1,500 games per Harvester and with
+mirrors included, so the number is not thin. It is still only true of one-ply play.
+
+**One result pointing the opposite way from the question that raised it: Ricon.** Q34 kept him as
+printed on the worry that his Root-Induced form summons twice a turn with no drawback. Random
+play puts him mid-table at 48.6%; greedy play puts him **last of twelve at 28.8%**. Not a
+conclusion — a one-ply bot is bad at using a second summon, and the measurement is as much of the
+scoring table as of the card — but the first evidence has the opposite sign from the concern, and
+Q34 now waits for Phase 6 rather than for an argument.
+
+**The Harvester spread is 32%–68% under random play and 29%–84% under greedy**, with Marco,
+Doralu and Nobb on top of both. That is a real signal about *something*, and Phase 4 is not
+allowed to say what: it is the baseline Phase 7 measures its changes against.
+
+### What Phase 4 found that the rules had not
+
+Two bugs, and neither was found by the thing built to find bugs.
+
+- **The board was transposed** — 5 wide by 6 deep, not 6 by 5. Found by the owner, reading the
+  first rendered board that had ever existed. Ten thousand random games could not have found it:
+  every one of them was played correctly on the wrong board.
+- **Scout put one card in two zones.** Found by the greedy bot on its first game, because it
+  reads the **view**, where hidden-zone instances are dropped — in the god state nothing is wrong
+  and everything resolves. Ten thousand random games had not noticed. The rule that made it
+  visible ("bots read the view, so the run doubles as a redaction test") was written down for a
+  different reason and paid off here.
+
+The lesson worth carrying to Phase 5: **the bugs were found by looking at the game, not by
+running it.** A renderer built before the client, and a bot that sees only what a player sees.
 
 ---
 
