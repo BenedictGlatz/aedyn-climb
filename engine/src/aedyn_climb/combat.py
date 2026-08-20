@@ -110,9 +110,7 @@ def declare(state: State, attacker: str, target: str, resolver: int) -> None:
 
 
 def _effects_of(state: State, iid: str) -> list[tuple[int, dict[str, Any]]]:
-    printed = list(enumerate(cards.effects(st.card_id(state, iid))))
-    granted = effective.granted_effects(state, iid)
-    return printed + [(len(printed) + i, effect) for i, effect in enumerate(granted)]
+    return effective.all_effects(state, iid)
 
 
 def resolve_strike(state: State, frame: dict[str, Any]) -> None:

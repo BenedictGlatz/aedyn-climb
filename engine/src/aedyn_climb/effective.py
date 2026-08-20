@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import Any, Iterator
 
-from . import board, cards, state as st
+from . import board, cards, registry, shapes, state as st
 from .context import Context
 
 State = dict[str, Any]
@@ -84,9 +84,17 @@ def _modifiers(state: State, iid: str, slot: str) -> Iterator[dict[str, Any]]:
 
 
 def keywords(state: State, iid: str, *, shallow: bool = False) -> set[str]:
-    """Every keyword this card currently has: printed, granted by a stored modifier, or granted
-    by a live aura. `shallow` reads the first two only -- see `context.Context`."""
+    """Every keyword this card currently has: printed as a bare word, **implied by a printed
+    effect row**, granted by a stored modifier, or granted by a live aura. `shallow` reads all but
+    the last -- see `context.Context`.
+
+    The implied ones matter more than they look. A card printing `Lie in Wait: …` does not repeat
+    the word in `keywords` -- the row *is* the keyword (effect-model.md) -- so without this
+    Craxolobster would not answer `has_keyword: LIE_IN_WAIT`, and Coral Koi-Dragon, whose entire
+    text is firing somebody's Lie in Wait, would find nothing to fire.
+    """
     found = set(cards.printed_keywords(st.card_id(state, iid)))
+    found |= _implied_by_effects(st.card_id(state, iid))
     found |= {m["keyword"] for m in _modifiers(state, iid, "keyword")}
     if not shallow:
         found |= {atom["params"]["keyword"]
@@ -96,6 +104,54 @@ def keywords(state: State, iid: str, *, shallow: bool = False) -> set[str]:
 
 def has_keyword(state: State, iid: str, keyword: str, *, shallow: bool = False) -> bool:
     return keyword in keywords(state, iid, shallow=shallow)
+
+
+def _implied_by_effects(card_id: str) -> set[str]:
+    return {
+        keyword
+        for effect in cards.effects(card_id)
+        for keyword in [_keyword_for_trigger(effect["trigger"])]
+        if keyword is not None
+    }
+
+
+def _keyword_for_trigger(trigger: str) -> str | None:
+    for entry in registry.registry()["keywords"]:
+        if entry["trigger"] == trigger:
+            return entry["id"]
+    return None
+
+
+def all_effects(state: State, iid: str) -> list[tuple[int, dict[str, Any]]]:
+    """Every effect this card currently runs, indexed the way a chain frame names them.
+
+    Three sources, in a fixed order so an index means one thing:
+
+    1. the card's **printed** effects, which never move;
+    2. the canonical shape of every keyword the card has as a **bare word** -- Chomper's printed
+       `Conqueror` is an effect the engine has to run, and it is not in `effects`;
+    3. effects **granted** to it by another card (Q45).
+
+    Keyword shapes are ordered by keyword id rather than by the card's list, so the index of a
+    printed keyword's effect cannot move when a granted keyword arrives beside it.
+    """
+    printed = list(enumerate(cards.effects(st.card_id(state, iid))))
+    index = len(printed)
+
+    bare = sorted(keywords(state, iid) & shapes.keywords_with_shapes())
+    implied = _implied_by_effects(st.card_id(state, iid))
+    expanded: list[tuple[int, dict[str, Any]]] = []
+    for keyword in bare:
+        if keyword in implied:
+            # The card prints the keyword's row itself, so the canonical shape would be a second
+            # copy of an effect the card already carries.
+            continue
+        expanded.append((index, shapes.shape_of(keyword)))
+        index += 1
+
+    granted = [(index + offset, effect)
+               for offset, effect in enumerate(granted_effects(state, iid))]
+    return printed + expanded + granted
 
 
 def granted_effects(state: State, iid: str) -> list[dict[str, Any]]:

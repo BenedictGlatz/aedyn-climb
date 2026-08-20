@@ -1,0 +1,166 @@
+"""Zones, the Observation, and the two rules that keep the piles apart.
+
+**There are four decay piles and they never mix** (Q24) -- two Observation Decay, one per side,
+and two Decay Zones, one per player. Which pile a card lands in depends on *where it decayed
+from*, and only the two Observation Decay piles ever feed the Aedyn back. That is what makes mill
+a tempo attack rather than a clock, and it is what stops a starter card ever entering the shared
+deck: a starter can only decay out of a hand, deck or field, and that route ends in a Decay Zone
+the Aedyn never draws from.
+"""
+
+from __future__ import annotations
+
+import boards
+import aedyn_climb as ac
+from aedyn_climb import cards, market, state as st, zones
+
+TAUNT = "chomper"
+
+
+def test_decaying_off_an_observation_goes_to_that_sides_observation_decay() -> None:
+    state = boards.scenario(observation=(("buffo", "root_bat", "ice_golem"), ()),
+                            aedyn=["warperry"])
+    card = st.pile(state, 0, "observation")[0]
+
+    zones.decay(state, card)
+    assert card in st.pile(state, 0, "observation_decay")
+    assert not st.pile(state, 0, "decay")
+
+
+def test_decaying_off_the_field_goes_to_the_owners_decay_zone() -> None:
+    state = boards.scenario(p0=[(TAUNT, (2, 1))])
+    creature = boards.find(state, TAUNT, owner=0)
+
+    zones.decay(state, creature)
+    assert creature in st.pile(state, 0, "decay")
+    assert not st.pile(state, 0, "observation_decay")
+
+
+def test_a_starter_card_can_never_reach_the_aedyn() -> None:
+    """By construction rather than by a rule saying so. The Aedyn reshuffles from the two
+    Observation Decay piles only, and a starter card cannot decay into one of those -- it is
+    never in an Observation to begin with."""
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], observation_decay=(("warperry",), ()))
+    creature = boards.find(state, TAUNT, owner=0)
+    zones.decay(state, creature)
+
+    zones.reshuffle_aedyn(state)
+    assert creature not in state["aedyn"]
+    assert creature in st.pile(state, 0, "decay")
+
+
+def test_the_aedyn_reshuffles_from_both_observation_decay_piles() -> None:
+    """Q24: the Aedyn cannot run out permanently, which is what makes deck-out impossible and
+    milling an attack on options rather than on the game."""
+    state = boards.scenario(observation_decay=(("buffo",), ("root_bat",)))
+    mine = st.pile(state, 0, "observation_decay")[0]
+    theirs = st.pile(state, 1, "observation_decay")[0]
+
+    assert state["aedyn"] == []
+    drawn = zones.draw_from_aedyn(state)
+    assert drawn in (mine, theirs), "the reshuffle happened on demand"
+    assert st.pile(state, 0, "observation_decay") == []
+    assert st.pile(state, 1, "observation_decay") == []
+
+
+def test_the_reshuffle_is_a_seeded_random_event() -> None:
+    """Which is why `rng.draws` is on the state at all: a snapshot has to resume exactly, not
+    only replay from turn one."""
+    state = boards.scenario(observation_decay=(("buffo", "root_bat"),
+                                               ("ice_golem", "warperry")))
+    before = state["rng"]["draws"]
+
+    zones.reshuffle_aedyn(state)
+    assert state["rng"]["draws"] > before
+
+
+def test_a_token_that_leaves_the_field_enters_no_zone_at_all() -> None:
+    """Q20. Bronn's Shieldog is summoned every opponent turn for a whole game, so a token that
+    reached a Decay Zone would leave the pile full of cards nobody bought or drew, and every count
+    over it would have to exclude them by hand."""
+    state = boards.scenario(harvesters=("bronn", "bronn"), harvester_tiles=((2, 0), (3, 4)),
+                            active=0)
+    settled = boards.settle(ac.apply(state, boards.action(state, type="END_TURN")))
+    tokens = [iid for iid, _inst in st.field(settled)
+              if cards.is_type(st.card_id(settled, iid), "token")]
+    assert tokens, "Bronn's Shieldog appears in the opponent's turn"
+
+    token = tokens[0]
+    zones.decay(settled, token)
+    assert token not in settled["instances"]
+    assert not st.pile(settled, 0, "decay") and not st.pile(settled, 1, "decay")
+
+
+# --- buying ---------------------------------------------------------------------------------
+
+
+def test_your_own_row_costs_the_printed_price() -> None:
+    state = boards.scenario(observation=(("buffo",), ()), root=(9, 9), aedyn=["warperry"])
+    printed = cards.card("buffo")["cost"]
+    assert market.price(state, 0, 0, 0) == printed
+
+
+def test_the_cross_buy_surcharge_is_flat_and_never_scales() -> None:
+    """Early, when 1 Root is a third of a turn, it makes your own row the safe buy and reaching
+    across a real decision. Late, when it is rounding, nothing on their side of the table is safe
+    any more. Rising threat is the intended shape, not a side effect."""
+    state = boards.scenario(observation=((), ("buffo",)), root=(9, 9), aedyn=["warperry"])
+    printed = cards.card("buffo")["cost"]
+    assert market.price(state, 0, 1, 0) == printed + market.CROSS_BUY_SURCHARGE
+    assert market.CROSS_BUY_SURCHARGE == 1
+
+
+def test_a_bought_card_goes_to_the_drained_zone_and_the_slot_refills() -> None:
+    """*You get it on your next reshuffle, not this turn.* And the Observation refills on demand
+    -- a slot fills only when a card has left it, never on a timer."""
+    state = boards.scenario(observation=(("buffo",), ()), root=(9, 9), aedyn=["warperry"])
+    bought = st.pile(state, 0, "observation")[0]
+
+    after = ac.apply(state, boards.action(state, type="BUY", row=0, slot=0))
+    assert st.zone_of(after, bought) == "drained"
+    assert st.pile(after, 0, "observation")[0] is not None, "the slot refilled from the Aedyn"
+
+
+def test_mobilize_puts_the_next_card_acquired_on_top_of_the_deck() -> None:
+    """Q42: `next_acquired` is the one selector naming a card that does not exist yet, and it
+    resolves at the acquisition -- deliberately *acquired* and not *bought*, since Rayguard
+    Beetle's Observe is free and still counts."""
+    state = boards.scenario(observation=(("buffo",), ()), root=(9, 9), aedyn=["warperry"])
+    state["pending_grants"].append({"player": 0, "source": st.harvester(state, 0),
+                                    "keyword": "MOBILIZE", "duration": "END_OF_TURN"})
+    bought = st.pile(state, 0, "observation")[0]
+
+    after = ac.apply(state, boards.action(state, type="BUY", row=0, slot=0))
+    assert st.zone_of(after, bought) == "deck"
+    assert st.pile(after, 0, "deck")[0] == bought, "on top, not shuffled in"
+    assert after["pending_grants"] == [], "the grant was consumed by the acquisition"
+
+
+def test_the_refresh_valve_is_once_a_turn_and_decays_out_of_your_own_row() -> None:
+    """It exists so a row of three unaffordable cards cannot freeze. No `row` on the action at
+    all, because it is never anybody else's row."""
+    state = boards.scenario(observation=(("buffo", "root_bat", "ice_golem"), ()),
+                            root=(2, 0), aedyn=["warperry", "razorback_boar"])
+    discarded = st.pile(state, 0, "observation")[1]
+
+    after = ac.apply(state, boards.action(state, type="REFRESH", slot=1))
+    assert st.zone_of(after, discarded) == "observation_decay"
+    assert st.root(after, 0) == 1
+    assert after["players"][0]["refresh_used"] is True
+    assert not boards.has_action(after, type="REFRESH")
+
+
+def test_buying_is_not_a_link_and_cannot_happen_while_a_chain_is_open() -> None:
+    """Q23 ruling 5. Buying is not an effect, so nothing responds to it and it cannot be done
+    mid-chain."""
+    state = boards.scenario(p0=[("supersonic_beetle", (2, 1))], p1=[(TAUNT, (2, 3))],
+                            p1_hand=["vortex_bloom"],
+                            observation=(("buffo",), ()), root=(9, 9), aedyn=["warperry"])
+    assert boards.has_action(state, type="BUY")
+
+    attacker = boards.find(state, "supersonic_beetle")
+    target = boards.find(state, TAUNT, owner=1)
+    after = ac.apply(state, boards.action(state, type="STRIKE", attacker=attacker,
+                                          target=target))
+    assert after["pending"]["chain"], "the chain is open"
+    assert not boards.has_action(after, type="BUY")

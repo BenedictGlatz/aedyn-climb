@@ -42,11 +42,7 @@ def keyword_of(effect: dict[str, Any]) -> str | None:
 
 
 def _effects_of(state: State, iid: str) -> list[tuple[int, dict[str, Any]]]:
-    """Printed effects, then granted ones, in the index order `effects.effect_record` uses."""
-    printed = list(enumerate(cards.effects(st.card_id(state, iid))))
-    granted = effective.granted_effects(state, iid)
-    offset = len(printed)
-    return printed + [(offset + i, effect) for i, effect in enumerate(granted)]
+    return effective.all_effects(state, iid)
 
 
 def fire_on(state: State, iid: str, trigger: str, event: dict[str, Any] | None = None) -> None:

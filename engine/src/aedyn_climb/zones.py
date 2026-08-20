@@ -90,7 +90,11 @@ def enter_field(state: State, iid: str, tile: board.Tile, facing: str, controlle
     inst["damage"] = 0
     inst["moved_this_turn"] = False
     inst["attacks_used"] = 0
-    inst.setdefault("summoned_this_turn", True)
+    # Q51: an effect-summon does **not** consume the Summon Step -- Bronn's fires in the
+    # opponent's turn, where there is no Step at all. So arriving on the board does not by itself
+    # mean a Step was taken; `movement.resolve_summon` is what says that, and it is the only
+    # caller that sets this.
+    inst.setdefault("summoned_this_turn", False)
     inst["moved_by_effect_this_turn"] = False
     inst.setdefault("effect_uses", {})
     inst.setdefault("modifiers", [])

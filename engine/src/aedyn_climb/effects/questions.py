@@ -7,9 +7,11 @@ twice over, which is what lets the flat `choices` list be divided back up betwee
 
 * **the number of questions an atom asks does not depend on the answers.** `up_to 2` asks one
   question whose answer may name nought, one or two cards; it never becomes two questions.
-* **a bound value is not asked again.** Apex Ibex writes the same `choose` expression in two
-  atoms, and Q29 makes them one number -- so the second atom finds it in `bindings` and is
-  silent, on the first walk and on every re-walk.
+* **a bound value is asked once per walk, by the first atom that mentions it.** Apex Ibex writes
+  the same `choose` expression in two atoms and Q29 makes them one number, so the second atom is
+  silent. Tracked *within* the walk rather than by looking for the answer in `bindings`: the
+  binding survives between walks, so reading it would make the question list shrink on the second
+  pass and every later answer would line up against the wrong question.
 
 `SCOUT` is the one atom asking more than one, and it asks them in the order its text reads them:
 which revealed card you keep, then which card in your own Observation makes room for it.
@@ -51,16 +53,22 @@ def _walk(value: Any) -> Iterator[Any]:
             yield from _walk(item)
 
 
-def atom_questions(state: dict[str, Any], atom: dict[str, Any],
-                   context: Context) -> list[Question]:
-    """The questions this one atom asks, in order. Consults `context.frame['bindings']`, so a
-    number already chosen produces nothing."""
+def atom_questions(state: dict[str, Any], atom: dict[str, Any], context: Context,
+                   already_asked: set[str] | None = None) -> list[Question]:
+    """The questions this one atom asks, in order.
+
+    `already_asked` carries the `choose` expressions an earlier atom in the same walk has put a
+    question for. It is deliberately not `bindings`: a binding outlives the walk that made it, so
+    asking against it would give a shorter list on the second pass.
+    """
+    seen = already_asked if already_asked is not None else set()
     asked: list[Question] = []
 
     for query in _choose_queries(atom):
-        bindings = (context.frame or {}).get("bindings", {})
-        if queries.binding_key(query) in bindings:
+        key = queries.binding_key(query)
+        if key in seen:
             continue
+        seen.add(key)
         spec = query["choose"]
         question: Question = {"kind": "CHOOSE_NUMBER", "player": context.resolver,
                               "min": queries.number(spec["min"], context)}
@@ -118,10 +126,11 @@ def walk(state: dict[str, Any], atoms: list[dict[str, Any]],
     answers = (context.frame or {}).get("choices", [])
     index = 0
     grouped: list[list[dict[str, Any]]] = []
+    already_asked: set[str] = set()
 
     for atom in atoms:
         mine: list[dict[str, Any]] = []
-        for question in atom_questions(state, atom, context):
+        for question in atom_questions(state, atom, context, already_asked):
             question = dict(question)
             if index < len(answers):
                 answer = answers[index]

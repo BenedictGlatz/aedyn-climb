@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .. import cards, effective, queries, selectors, state as st
+from .. import effective, queries, selectors, state as st
 from ..context import Context
 from . import cardflow, condition_atoms, lasting, placement, questions
 
@@ -67,16 +67,13 @@ def context_for(state: State, frame: dict[str, Any]) -> Context:
 
 
 def effect_record(state: State, iid: str, index: int) -> dict[str, Any] | None:
-    """The effect a frame points at. Indices past the end of a card's printed effects are the
-    ones **granted** to it (Q45), in the order `effective.granted_effects` reports them -- a
-    granted effect is not a printed row, so it has no place in the card's own list and needs a
-    convention rather than a field."""
-    printed = cards.effects(st.card_id(state, iid))
-    if index < len(printed):
-        return printed[index]
-    granted = effective.granted_effects(state, iid)
-    offset = index - len(printed)
-    return granted[offset] if offset < len(granted) else None
+    """The effect a frame points at. `effective.all_effects` owns the numbering -- printed rows,
+    then the canonical shapes of bare keywords, then granted effects -- because an index on a
+    chain frame has to mean the same thing to everything that reads it."""
+    for candidate, effect in effective.all_effects(state, iid):
+        if candidate == index:
+            return effect
+    return None
 
 
 def next_question(state: State, frame: dict[str, Any]) -> dict[str, Any] | None:

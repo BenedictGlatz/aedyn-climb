@@ -35,6 +35,12 @@ def apply(state: State, action: Action, *, check: bool = True) -> State:
     working = copy.deepcopy(state)
     player = action["player"]
     body = action["action"]
+    if body["type"] != "CHOOSE":
+        # Taking any other action answers the open question by doing something instead. A player
+        # offered a response window who eats a Quick Fruit has answered it, and leaving the
+        # decision standing would stop `advance` on a question nobody still owes an answer to.
+        # CHOOSE is the exception because it reads the decision to know which frame it belongs to.
+        working["pending"]["decision"] = None
     _HANDLERS[body["type"]](working, player, body)
     return chain.advance(working)
 

@@ -56,7 +56,7 @@ def quick_responses(state: State, player: int) -> list[Action]:
     for iid, inst in st.field(state):
         if inst["controller"] != player:
             continue
-        for index, _effect in enumerate(cards.effects(st.card_id(state, iid))):
+        for index, _effect in effective.all_effects(state, iid):
             if activation.activatable(state, iid, index, player, during_chain=True):
                 found += _activate_actions(state, iid, index, player)
     return found
@@ -77,7 +77,7 @@ def _turn_actions(state: State, player: int) -> list[Action]:
     for iid, inst in st.field(state):
         if inst["controller"] != player:
             continue
-        for index, _effect in enumerate(cards.effects(st.card_id(state, iid))):
+        for index, _effect in effective.all_effects(state, iid):
             if activation.activatable(state, iid, index, player, during_chain=chain_open):
                 actions += _activate_actions(state, iid, index, player)
 
