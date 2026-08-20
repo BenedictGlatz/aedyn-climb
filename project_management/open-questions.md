@@ -61,6 +61,21 @@ out of it — whether a token is a creature.
       opening hands — summon capacity grows during a game, so creature-heavy bags improve as the
       board fills.
 
+      **Owner's answer (Phase 4 entry): 7/3 is the constant the dumb bots hold, and the bag
+      stops being a derivation.** Two separate things, and only the first is a balance ruling:
+
+      - The random and greedy bots run **7/3**, so every Phase 4 number is measured against one
+        bag. 9/1 and 5/5 are sweeps run deliberately, never the default.
+      - **The bag becomes an input to `new_game`, not something read off each card's `copies`.**
+        A smarter bot chooses its bag, and so does a human player — that is the point of the
+        Starter Bag in the design frame, and hardcoding the composition into the card data means
+        the choice can only be expressed by editing the card set. The default stays 7/3, so
+        nothing changes for a caller that does not ask.
+
+      This does **not** open Q27. The starter *pool* is still five cards, so a customised bag is
+      today a choice of ratio and nothing else; widening the pool still waits on the Aedyn being
+      tuned.
+
 - [ ] **Q27 — There is no bag construction space yet**
 
       The starter pool is five cards: Provisions plus one creature per faction. Removing the
@@ -99,6 +114,28 @@ out of it — whether a token is a creature.
       > as described. Implement it behind a flag so Phase 4 can run both, because this is
       > precisely the kind of rule that is obviously good on paper and measurably warping in
       > 10,000 games.
+
+      **Owner's answer (Phase 4 entry): test the narrow version first, and widen only if the
+      data asks for it.** Four rule variants behind one flag, measured in this order:
+
+      | Variant | Own row | Opponent's row, your faction | Opponent's row, other faction |
+      |---|---|---|---|
+      | **0** baseline, today | printed | +1 | +1 |
+      | **1** *test first* | printed | **printed** | +1 |
+      | **2** widen to your own row | **-1**, floor 1 | printed | +1 |
+      | **3** drop the surcharge | printed | printed | printed |
+
+      Variant 1 is the recommendation's cross-buy half on its own, and it is better stated as
+      *the cross-buy surcharge does not apply to a card of your own faction* than as a discount
+      that cancels a surcharge — one number instead of two, and it is what a table would say. It
+      also makes the floor question moot, since nothing drops below its printed price. The floor
+      of 1 only bites in variant 2.
+
+      Order matters because variant 1 changes nothing about the *cheapest* line of play — your
+      own row is untouched — so it isolates the intended effect: your colour is what you reach
+      across the table for. Only if that turns out to be too weak to change buying behaviour
+      does variant 2 (regressive, and a second balance variable per `CLAUDE.md`) get its run, and
+      variant 3 is the control that says whether the +1 is carrying its weight at all.
 
       Non-economic alternatives, if the discount does warp: give each Harvester a faction-keyed
       ability instead (a Water Harvester's cards Swim, a Mountain Harvester's summon range is

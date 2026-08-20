@@ -510,6 +510,31 @@ gap, and one is a **rules** question left open.
 
 The cheapest bug-finding in the whole project. **Most rules holes surface here, not in the UI.**
 
+### Method, settled at phase entry
+
+Group C is empty, so this phase asked the owner nothing about the rules. What it did need was
+method, because a measurement taken with the wrong thing held constant is worse than none:
+
+- **The Starter Bag is 7/3 and is now an input** (Q26). Every Phase 4 number is measured against
+  one bag; 9/1 and 5/5 are deliberate sweeps. The composition moved out of each card's `copies`
+  and into an argument, because a bag a bot or a player *chooses* cannot be expressed by editing
+  the card set.
+- **200 turns is a hard cap, and a capped game is `unfinished`, not a draw.** Random players may
+  simply never walk at the enemy Harvester, so an unfinished game is not automatically a rules
+  hole — it is only a signal, and it is excluded from win rate rather than counted as half.
+- **Round-robin over ordered Harvester pairs**, not uniform random pairing. 12 Harvesters is 144
+  ordered cells, and random pairing spreads 10k games too thin to call any Harvester over- or
+  under-powered. It also means first-player advantage falls out of the same run.
+- **Q33 is a flag with four variants**, run in the owner's order — variant 1 (own faction is
+  exempt from the cross-buy surcharge) first, on its own.
+- **Renderer and bot are separate functions, deliberately.** Rendering a state, and choosing an
+  action, never intertwine. The interactive `play()` loop is *not* built now; the split is what
+  keeps it a thin addition later rather than a rewrite.
+- Telemetry lands as **JSONL**. SQLite stays in Phase 7 where the roadmap put it.
+- **The bots read the per-player view, not full state**, so 10k games double as a redaction test.
+
+### Work
+
 - [ ] ASCII board renderer + action log dump
 - [ ] Random-legal-action bot
 - [ ] 10,000 self-play games; every crash and infinite loop is a rules hole
@@ -531,6 +556,10 @@ The cheapest bug-finding in the whole project. **Most rules holes surface here, 
       drawback, where every other Harvester manages one. Measure his win rate and his board
       size after transforming — the card is kept as printed on the understanding that this
       gets playtested rather than argued about
+- [ ] **Then, and only then, the input loop** — a thin addition on top of the renderer, and the
+      human plays **against the greedy bot**, not hotseat. It exists to answer "do these rules
+      feel right" while the answer is still cheap to act on, so it is worth nothing until the
+      greedy bot is good enough to be worth losing to.
 
 **Exit criteria:** 10k games with zero crashes and no unresolvable states.
 
