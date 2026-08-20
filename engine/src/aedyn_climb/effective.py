@@ -7,70 +7,19 @@ riding on it, and the two sources of "riding on it" are deliberately different i
 * **Stored modifiers** -- `instance.modifiers`. Written by an activated or triggered effect with
   a duration, and expiring on their own schedule.
 * **Continuous auras** -- every `PERMANENT` effect on every card on the field, re-derived on
-  every read. Q36 made a static effect *continuously true*: walk a second Symbiosis creature next
-  door and the grant is live immediately; walk it away and the grant is gone. Storing them would
-  mean maintaining them, and maintaining them is exactly the bookkeeping the ruling refused.
+  every read. That derivation is `auras`, and the reasoning for it lives there.
 
 So a PERMANENT `GRANT_KEYWORD` never becomes a modifier, and an `END_OF_TURN` one always does.
-That split is why protocol 2.1 needed only four new modifier slots rather than fourteen.
 """
 
 from __future__ import annotations
 
 from typing import Any, Iterator
 
-from . import board, cards, registry, shapes, state as st
+from . import auras, board, cards, registry, shapes, state as st
 from .context import Context
 
 State = dict[str, Any]
-
-#: Atoms that describe a lasting state rather than an event. Only these are read as auras when
-#: they sit on a PERMANENT effect; everything else on a PERMANENT row happens, and happens once.
-_AURA_ATOMS = frozenset({
-    "GRANT_KEYWORD", "GRANT_EFFECT", "MODIFY_STATS", "MODIFY_EFFECT",
-    "EXTEND_RANGE", "EXTRA_ATTACKS", "ABSORB", "PREVENT_SUMMON",
-})
-
-
-def _auras(state: State, atom_effect: str, shallow: bool) -> Iterator[tuple[str, dict[str, Any]]]:
-    """Every live aura atom of one kind, as `(owning instance, atom)`.
-
-    An aura comes off a card on the field whose PERMANENT effect's condition currently holds. An
-    exhausted card keeps its auras: Q32 says an exhausted card projects no *range*, which is a
-    statement about geometry and not about everything a card does.
-    """
-    if shallow:
-        return
-    from . import queries  # deferred: queries reads effective stats for `stat_of`
-
-    for iid, _inst in list(st.field(state)):
-        for index, effect in enumerate(cards.effects(st.card_id(state, iid))):
-            if effect["trigger"] != "PERMANENT":
-                continue
-            atoms = [a for a in effect["atoms"] if a["effect"] == atom_effect]
-            if not atoms:
-                continue
-            context = Context(state=state, source=iid,
-                              resolver=st.controlled_by(state, iid)).shallowly()
-            if not queries.condition_holds(effect["condition"], context):
-                continue
-            for atom in atoms:
-                yield iid, atom
-
-
-def _aura_targets(state: State, owner: str, atom: dict[str, Any]) -> list[str]:
-    from . import selectors  # deferred: selectors reads keywords, which is defined below
-
-    context = Context(state=state, source=owner,
-                      resolver=st.controlled_by(state, owner)).shallowly()
-    return selectors.candidates(atom["target"], context)
-
-
-def _aura_hits(state: State, iid: str, atom_effect: str,
-               shallow: bool) -> Iterator[tuple[str, dict[str, Any]]]:
-    for owner, atom in _auras(state, atom_effect, shallow):
-        if iid in _aura_targets(state, owner, atom):
-            yield owner, atom
 
 
 def _modifiers(state: State, iid: str, slot: str) -> Iterator[dict[str, Any]]:
@@ -98,7 +47,7 @@ def keywords(state: State, iid: str, *, shallow: bool = False) -> set[str]:
     found |= {m["keyword"] for m in _modifiers(state, iid, "keyword")}
     if not shallow:
         found |= {atom["params"]["keyword"]
-                  for _owner, atom in _aura_hits(state, iid, "GRANT_KEYWORD", shallow)}
+                  for _owner, atom in auras.hits(state, iid, "GRANT_KEYWORD", shallow)}
     return found
 
 
@@ -159,7 +108,7 @@ def granted_effects(state: State, iid: str) -> list[dict[str, Any]]:
     creatures gain: Strike: +1/0/0`, which is his entire payload after transforming."""
     granted = [m["effect"] for m in _modifiers(state, iid, "effect")]
     granted += [atom["params"]["effect"]
-                for _owner, atom in _aura_hits(state, iid, "GRANT_EFFECT", False)]
+                for _owner, atom in auras.hits(state, iid, "GRANT_EFFECT", False)]
     return granted
 
 
@@ -174,7 +123,7 @@ def stats(state: State, iid: str) -> dict[str, int]:
     for modifier in _modifiers(state, iid, "stats"):
         for stat, delta in modifier["stats"].items():
             current[stat] += delta
-    for _owner, atom in _aura_hits(state, iid, "MODIFY_STATS", False):
+    for _owner, atom in auras.hits(state, iid, "MODIFY_STATS", False):
         for stat in current:
             current[stat] += atom["params"].get(stat, 0)
     # A stat can be pushed below zero by a debuff -- Craxolobster's -1/0/0 on a 0-attack card --
@@ -219,7 +168,7 @@ def attack_pattern(state: State, iid: str, *, borrowing: bool = True) -> board.P
     printed = cards.card(st.card_id(state, iid))["attack_pattern"] or board.empty_pattern()
     lent = [m["extend_range"] for m in _modifiers(state, iid, "extend_range")]
     if borrowing:
-        for owner, atom in _aura_hits(state, iid, "EXTEND_RANGE", False):
+        for owner, atom in auras.hits(state, iid, "EXTEND_RANGE", False):
             lent.append(_borrowed_pattern(state, owner, atom))
     return board.union_patterns([printed, *lent])
 
@@ -265,7 +214,7 @@ def extra_attacks(state: State, iid: str) -> int:
     total = sum(m["extra_attacks"] for m in _modifiers(state, iid, "extra_attacks"))
     from . import queries
 
-    for owner, atom in _aura_hits(state, iid, "EXTRA_ATTACKS", False):
+    for owner, atom in auras.hits(state, iid, "EXTRA_ATTACKS", False):
         context = Context(state=state, source=owner,
                           resolver=st.controlled_by(state, owner)).shallowly()
         total += queries.number(atom["params"]["count"], context)
@@ -279,7 +228,7 @@ def absorbers(state: State, iid: str) -> list[dict[str, Any]]:
     shields = [m for m in _modifiers(state, iid, "absorb")]
     shields += [{"source": owner, "duration": "PERMANENT",
                  "absorb": {**atom.get("params", {}), "used": 0}}
-                for owner, atom in _aura_hits(state, iid, "ABSORB", False)]
+                for owner, atom in auras.hits(state, iid, "ABSORB", False)]
     return shields
 
 
@@ -288,7 +237,7 @@ def summon_prevented(state: State, iid: str) -> bool:
     not the player, because the summon step belongs to the Harvester."""
     if any(_modifiers(state, iid, "prevent_summon")):
         return True
-    return any(True for _o, _a in _aura_hits(state, iid, "PREVENT_SUMMON", False))
+    return any(True for _o, _a in auras.hits(state, iid, "PREVENT_SUMMON", False))
 
 
 def repeat_count(state: State, iid: str, keyword: str) -> int:
@@ -299,7 +248,7 @@ def repeat_count(state: State, iid: str, keyword: str) -> int:
     asserted = [m["modify_effect"]["repeat"] for m in _modifiers(state, iid, "modify_effect")
                 if m["modify_effect"]["keyword"] == keyword]
     asserted += [atom["params"]["repeat"]
-                 for _o, atom in _aura_hits(state, iid, "MODIFY_EFFECT", False)
+                 for _o, atom in auras.hits(state, iid, "MODIFY_EFFECT", False)
                  if atom["params"]["keyword"] == keyword]
     if not asserted:
         return 1

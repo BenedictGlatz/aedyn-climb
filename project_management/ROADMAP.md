@@ -425,57 +425,84 @@ the same division of labour the keyword arity tests use.
 
 ---
 
-## Phase 3 — Engine core `[ ]`
+## Phase 3 — Engine core `[x]`
 
 Python, pure functions over plain data, no hidden mutable globals. A future C# port depends on this.
 
-**Every rule this phase needs is already decided.** Group C of the open questions is empty: Q19–Q23
-and Q35–Q38 all closed before a line of `legal_actions` was written. A new rules question arising
-here means the engine met a case the rules do not cover — record it rather than deciding it in
-code.
+**Every rule this phase needed was already decided**, and that held: Group C of the open questions
+stayed empty. Q19–Q23 and Q35–Q38 were all closed before a line of `legal_actions` was written,
+and no ruling had to be invented while writing it. What the engine *did* raise was one **protocol**
+question and one **keyword** question, and both are recorded rather than settled in code —
+[**Q56**](closed-questions.md) and [**Q57**](open-questions.md).
 
-- [ ] `legal_actions(state) -> mask`
-- [ ] `apply(state, action) -> state`
-- [ ] Seeded RNG; every game replayable from `(seed, action_log)`
-- [ ] Board geometry: 6×5, card-local → world orientation, `Whirl` as `(i+4) % 8`
-- [ ] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
-      → End
-- [ ] **The chain.** Still the hardest piece, but no longer a design question: Q23 settled the
-      model at the end of Phase 2 and `rules_in_depth.md` has it. What is left is implementation —
-      one window per link, active player asked first, stale targets skipped, triggers pooled until
-      the chain empties. **Skip any window whose only legal action is `PASS`**, or the action
-      space acquires a decision point after every move.
-- [ ] Damage tracked as damage, not current HP (transformation depends on this)
-- [ ] End Phase clears all creature damage and no Harvester damage (Q10)
-- [ ] `once_per_turn` scoped to the card INSTANCE, not the player (Q11) -- test that a hand of
-      several Provisions pays out for each
-- [ ] Eating a Fruit requires choosing a Consumer even when the Fruit ignores it (Q11)
-- [ ] A query binds once per resolution (Q29): test `Draw (X), then X cards decay` against a
-      hand whose size the draw changes, and test that a doubled effect re-reads between its two
-      resolutions
-- [ ] Losing a temporary +HP never kills (Q9): cap marked damage at 1 HP remaining. Needs a
-      test in both directions -- a creature that survives its turn buffed, and a Harvester that
-      keeps the reduced damage afterwards
-- [ ] **Taunt over legal targets** (Q38): find legal targets first — pattern, nearest card per
-      direction, Shoot High, friendly fire off — and only then apply Taunt. One Taunt target
-      compels; **two leave the attacker unable to strike at all**. Needs a test in three
-      directions: two Taunts in a line (no lock), two in different directions (lock), and a Shoot
-      High attacker facing a line of two (lock, where an ordinary attacker has none)
-- [ ] **Breakthrough against remaining HP** (Q37), not maximum. Test that softening a creature
-      first makes it leak *more*, and that the combo dies at the End Phase when damage clears
-- [ ] **Conditions** (Q36): static ones continuously true, activated ones read at activation and
-      locked there. Test that a Symbiosis condition lapsing mid-chain does not undo the
-      activation, and that Bronn's Shieldog appears when the tile in front is vacated mid-turn
-- [ ] State-based checks after chain resolution: deaths, Harvester transformation
-- [ ] pytest coverage, including golden-file tests: `(seed, action_log)` → expected state
+- [x] `legal_actions(state) -> list[action]` — the roadmap called it a mask; it is the list, and
+      the mask is Phase 6 indexing it, which is what `action.json` already said.
+- [x] `apply(state, action) -> state` — pure at the boundary, mutating a deep copy inside
+- [x] Seeded RNG; every game replayable from `(seed, action_log)`, with `rng.draws` counted so a
+      mid-game snapshot resumes rather than only replaying from turn one
+- [x] Board geometry: 6×5, card-local → world orientation, `Whirl` as `(i+4) % 8`
+- [x] Turn structure: Preparation → Action (Movement / Summon / Strike, any order, once each)
+      → End. Which Step is *under way* is read off the board rather than stored — a card that has
+      moved says the Movement Step is open — so `END_STEP` still means what it means.
+- [x] **The chain.** One window per link, active player asked first, stale targets skipped,
+      triggers pooled until the chain empties, and **no window whose only legal action is
+      `PASS`**. `pending.priority` carries the whole rule: null with a non-empty chain means the
+      chain is resolving, and only a player's own action ever sets it, so a link the engine adds
+      mid-resolution opens no window.
+- [x] Damage tracked as damage, not current HP
+- [x] End Phase clears all creature damage and no Harvester damage (Q10)
+- [x] `once_per_turn` scoped to the card INSTANCE (Q11) — tested against a hand of Provisions
+- [x] Eating a Fruit requires choosing a Consumer even when the Fruit ignores it (Q11)
+- [x] A query binds once per resolution (Q29), and a doubled effect re-reads between its two
+      resolutions (Q2) — the second is a fresh *frame*, which is what makes the re-read fall out
+      rather than be arranged
+- [x] Losing a temporary +HP never kills (Q9), tested in both directions
+- [x] **Taunt over legal targets** (Q38), tested in all three directions the phase named
+- [x] **Breakthrough against remaining HP** (Q37): softening a wall makes it leak more, and the
+      combo dies at the End Phase
+- [x] **Conditions** (Q36): static ones continuous, activated ones locked at activation. A
+      Symbiosis condition lapsing mid-chain does not undo the activation, and Bronn's Shieldog
+      appears the moment the tile in front is vacated.
+- [x] State-based checks after chain resolution: deaths, Harvester transformation re-run until
+      stable, the continuous Shieldog, and the winner
+- [x] pytest coverage, including golden-file tests: `(seed, action_log)` → expected state.
+      Regenerate with `engine/tools/record_golden.py`, deliberately and never to make a test pass.
 
-**Rules to implement from `CLAUDE.md`:** shared Aedyn deck, per-player refill-on-demand
-Observation (cross-buy, refresh valve), transformation as state-based check, and the **four
-decay piles** (Q24) — two Observation Decay, two per-player Decay Zones, with the Aedyn
-reshuffling only from the former. The reshuffle is a mid-game seeded random event, so the
-golden-file replay tests must cover a game that triggers one.
+**Rules implemented from `CLAUDE.md`:** shared Aedyn deck, per-player refill-on-demand Observation
+(cross-buy, refresh valve), transformation as a state-based check, and the **four decay piles**
+(Q24). The long golden replay is chosen to trigger two Aedyn reshuffles, because that is the only
+mid-game seeded random event in the game and therefore the one place a replay could diverge in
+silence.
 
----
+### What the engine found that the rules had not
+
+Four things, and it is worth separating them: two were **schema** gaps, one was a **card-model**
+gap, and one is a **rules** question left open.
+
+- **The protocol could not write three things down** (Q56, closed). A chain link could only be an
+  effect, so the one link the set's three Quick Fruits exist to answer could not go on the chain;
+  four atoms with a duration had no modifier slot; and nothing said whether a card had already
+  moved or struck. Protocol **2.1**.
+- **A keyword printed as a bare word never ran.** `effect_shapes.json` holds the canonical
+  expansion and nothing read it, so Chomper's printed `Conqueror` was a word with no effect
+  behind it. Found by the Breakthrough test. `effective.all_effects` now owns one numbering:
+  printed rows, then bare-keyword shapes, then granted effects.
+- **A card printing a keyword's row *has* that keyword.** Craxolobster prints `Lie in Wait: …`
+  and does not repeat the word in `keywords`, so `has_keyword: LIE_IN_WAIT` found nothing and
+  Coral Koi-Dragon — whose entire text is firing somebody's Lie in Wait — had nothing to fire.
+- **Jump's exact movement rule is genuinely unsettled** (Q57, open). The registry already flagged
+  it. The engine implements the reading that makes the printed cards work and says so out loud.
+
+### Two things Phase 4 should watch, neither of them a bug
+
+- **`of: creature` excludes tokens**, because `creature` and `token` are different words in one
+  closed vocabulary. It is the literal reading and the only self-consistent one; what it means at
+  the table is that a board wipe over *enemy creatures* leaves a Shieldog standing.
+- **`count_of_events` counts the asking side's events only.** The query can say *what* and *by
+  which card* and cannot say *whose*, so Tharo's *when you get a 7+ card from the Observation*
+  would otherwise transform him on the opponent's purchase. Every user of the query prints a
+  "you", so own-side is the reading rather than a default chosen for want of one — but it is a
+  reading, and a card that wants the other one would need the query to grow a `side`.
 
 ## Phase 4 — Text renderer + random bot `[ ]`
 

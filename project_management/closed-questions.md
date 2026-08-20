@@ -1669,12 +1669,58 @@ discovered while writing it. Group C of the open list is now empty.
       `attacks_used`, alongside the other field-only properties and forbidden off the field like
       the rest of them.
 
+      **Two more fields joined 2.1 while the engine was being written**, and both are the same
+      kind of gap — somewhere to keep an answer:
+
+      - **`frame.choices` and `frame.repeats_left`.** Q23 locks a link's targets when it is
+        added, so the answers have to live on the frame; and Q2 makes a doubled effect **two
+        resolutions** whose second reads the board again, which cannot be one frame run twice
+        with one set of answers. So a link that still owes a repetition creates the next frame as
+        it finishes, and that one is asked its own questions against the board the first left
+        behind. Q2's re-read then falls out instead of being arranged.
+      - **`frame.event`.** A triggered effect waits in `pending.triggers` until the chain empties,
+        so what the trigger was *about* has to survive in the state rather than in a local
+        variable. Coralwhipper's `Strike: Exhaust the attacked creature` names a defender that was
+        decided a chain ago.
+
+      **And one clarification with no field behind it:** `pending.priority` now says in the schema
+      what the engine relies on — null with a non-empty `chain` means the chain is *resolving*.
+      Only a player's own action ever sets priority, so a link the engine adds during a resolution
+      opens no window, and that one sentence is what removes the need for a `resolving` flag.
+
       **The version moved to `2.1`**, and `action.json` moved with it despite nothing in it
       changing: the eleven action types were already complete, because this was a gap in how the
       state records what an action *did*, not in what a player may *do*. One number naming two
       contracts is the failure the `const` exists to prevent, so both files carry the new one and
       `protocol.gd` was regenerated — hard rule 5's Python test and GDScript type check, in one
       commit.
+
+- [x] **A keyword printed as a bare word had no effect behind it, and a printed row did not
+      count as having its keyword.** Two halves of one sentence in `effect-model.md`, and the
+      engine had implemented neither.
+
+      *“`keywords: [...]` — the bare word. The card gains the keyword's canonical effect from
+      `effect_shapes.json`.”* Nothing read that file. So Chomper's printed **Conqueror** was a
+      word on a frame with nothing behind it, Mountain Imp's **Breakthrough** spilled nothing, and
+      the seven shapes 1c wrote to prove its exit criterion were proving it to nobody. Found by
+      the Breakthrough test rather than by reading, which is the argument for writing the tests
+      the roadmap named rather than the tests the code suggests.
+
+      The other half is the same sentence read backwards. *“A keyword printed **with** an effect
+      after it is written out as an effect record carrying that keyword's trigger”* — and the card
+      does not repeat the word in `keywords`, because the row **is** the keyword. So Craxolobster
+      answered `has_keyword: LIE_IN_WAIT` with *no*, and Coral Koi-Dragon, whose entire printed
+      text is firing somebody else's Lie in Wait, had nothing in the set to fire. Eery's doubler
+      and Crimson Nightstalker's suppressor were looking at the same empty board.
+
+      **Fixed by giving a card one effect list and one keyword set, each with one owner.**
+      `effective.all_effects` numbers printed rows, then the canonical shapes of bare keywords,
+      then granted effects; `effective.keywords` unions printed words, words implied by a printed
+      row's trigger, stored grants and live auras. Three call sites had been building the first of
+      those by hand and disagreeing about the second.
+
+      Recorded here rather than as a fresh question because nothing was decided: the effect model
+      already said both things, in one paragraph, and the engine simply had not done them.
 
 ---
 
