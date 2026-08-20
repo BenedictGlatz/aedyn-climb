@@ -14,9 +14,10 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable
 
-from .. import cards, effective, locale, market, state as st
+from . import panels
+from .. import cards, effective, locale, state as st
 from .actions import describe
-from .board import board_lines
+from .board import board_lines, range_text
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -41,8 +42,12 @@ def _header(state: State) -> str:
 
 
 def _legend(state: State) -> list[str]:
-    """Every card on the field, in full. The grid truncates names to seven columns; this is
-    where you find out which Trunkswinging thing `Trunks` was."""
+    """Every card on the field, in full: name, stats, **reach**, keywords and marks.
+
+    The grid truncates names to seven columns and can only say *that* a tile is threatened, not
+    by which card or how far. This is where that is answered, which is why the reach is printed
+    in world directions rather than the card-local ones the card itself is written in.
+    """
     lines = []
     for iid, inst in sorted(st.field(state)):
         card_id = inst.get("card_id")
@@ -57,19 +62,21 @@ def _legend(state: State) -> list[str]:
         keywords = sorted(effective.keywords(state, iid))
         suffix = "  (" + "; ".join(marks) + ")" if marks else ""
         lines.append(
-            f"    P{inst['controller']} {locale.card_name(card_id)}[{iid}] "
+            f"  P{inst['controller']} {locale.card_name(card_id)}[{iid}] "
             f"{stats['attack']}/{effective.remaining_hp(state, iid)}/{stats['movement']}"
+            f"  {range_text(state, iid)}"
             f"{' ' + ','.join(keywords) if keywords else ''}{suffix}"
         )
     return lines
 
 
-def _zone_summary(state: State, player: int, zone: str) -> str:
-    contents = state["players"][player][zone]
-    label = locale.text("ui.zone." + zone)
-    if isinstance(contents, dict):
-        return f"{label} {locale.text('ui.label.hidden', count=contents['count'])}"
-    return f"{label} {len(contents)}"
+def _threat_key() -> str:
+    """What the marks on the empty tiles mean. One line, because a board nobody can read is a
+    board nobody checks."""
+    return (f"  {locale.text('ui.panel.threatened')} "
+            f". {locale.text('ui.panel.threat_p0')}   "
+            f": {locale.text('ui.panel.threat_p1')}   "
+            f"* {locale.text('ui.panel.threat_both')}")
 
 
 def _card_list(state: State, iids: Iterable[str]) -> str:
@@ -77,25 +84,15 @@ def _card_list(state: State, iids: Iterable[str]) -> str:
     return ", ".join(names) if names else locale.text("ui.label.empty")
 
 
-def _observation(state: State, player: int) -> str:
-    """Prices are the owner's, which is the number that matters when reading your own row. A
-    cross-buy costs more, and the BUY description says so at the point of buying."""
-    parts = []
-    for slot, iid in enumerate(st.pile(state, player, "observation")):
-        if iid is None:
-            parts.append(f"{slot}: {locale.text('ui.label.empty')}")
-            continue
-        due = market.price(state, player, player, slot)
-        cost = locale.text("ui.label.cost", cost=due) if due is not None else ""
-        parts.append(f"{slot}: {locale.card_name(st.card_id(state, iid))}[{iid}] {cost}".strip())
-    return " | ".join(parts)
-
-
 def _player_block(state: State, player: int) -> list[str]:
+    """What the side panels cannot show: which Steps are spent, and what is actually in hand.
+
+    Counts moved out to `panels.py` when the zones were drawn beside the board -- printing them
+    twice would be two places to disagree, and the panel is the one a reader looks at.
+    """
     used = [step for step, done in st.steps_used(state, player).items() if done]
     steps = ", ".join(locale.text("ui.step." + step) for step in used)
     head = (f"  {_player_name(state, player)} | "
-            f"{st.root(state, player)} {locale.text('ui.label.root')} | "
             f"{locale.text('ui.label.steps_used')}: "
             f"{steps or locale.text('ui.label.steps_none')}")
     if state["players"][player]["refresh_used"]:
@@ -103,13 +100,7 @@ def _player_block(state: State, player: int) -> list[str]:
     hand = state["players"][player]["hand"]
     hand_text = (locale.text("ui.label.hidden", count=hand["count"])
                  if isinstance(hand, dict) else _card_list(state, hand))
-    return [
-        head,
-        f"    {locale.text('ui.zone.hand')}: {hand_text}",
-        f"    {locale.text('ui.zone.observation')}: {_observation(state, player)}",
-        "    " + " | ".join(_zone_summary(state, player, zone)
-                            for zone in ("deck", "drained", "decay", "observation_decay")),
-    ]
+    return [head, f"    {locale.text('ui.zone.hand')}: {hand_text}"]
 
 
 def _pending_block(state: State) -> list[str]:
@@ -132,17 +123,26 @@ def _pending_block(state: State) -> list[str]:
 
 
 def render_state(state: State) -> str:
-    """The whole readable state. Newline-joined, so a caller prints it and nothing else."""
-    aedyn = state["aedyn"]
-    left = aedyn["count"] if isinstance(aedyn, dict) else len(aedyn)
+    """The whole readable state, laid out the way the table is.
+
+    The Aedyn and both Observations on the left, the field in the middle, each player's own piles
+    on the right -- which is where `rules_overview.md` puts them, and the reason a cross-buy feels
+    like reaching across is that on this page it is.
+    """
+    field = board_lines(state)
+    width = max(len(line) for line in field)
+    middle = [line.ljust(width) for line in field]
+    height = len(middle)
     lines = [_header(state), ""]
-    lines += board_lines(state)
+    lines += panels.beside(panels.observation_column(state, height), middle,
+                           panels.piles_column(state, height))
+    lines.append(_threat_key())
+    lines.append("")
     lines += _legend(state)
     lines.append("")
     for player in (0, 1):
         lines += _player_block(state, player)
     lines += _pending_block(state)
-    lines.append(f"  {locale.text('ui.label.aedyn', count=left)}")
     return "\n".join(lines)
 
 

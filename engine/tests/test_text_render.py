@@ -16,8 +16,11 @@ from pathlib import Path
 
 import pytest
 
-from aedyn_climb import board, game, locale, registry
-from aedyn_climb.text import board_lines, describe, describe_all, render_action_log, render_state
+from aedyn_climb import board, effective, game, locale, market, registry
+from aedyn_climb.text import (board_lines, describe, describe_all, render_action_log,
+                              render_state)
+from aedyn_climb.text import panels
+from aedyn_climb.text.board import range_text, threatened
 from aedyn_climb.bots import RandomBot
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -227,3 +230,94 @@ def test_examples_in_the_protocol_render() -> None:
     for path in sorted((REPO_ROOT / "shared" / "protocol" / "examples").glob("state_*.json")):
         document = json.loads(path.read_text(encoding="utf-8"))
         assert render_state(document), path.name
+
+
+# --- the table around the field ---------------------------------------------------------------
+
+def test_the_left_column_holds_both_observations_and_the_aedyn_between_them() -> None:
+    """The layout is the rule: `rules_overview.md` puts the Aedyn at the middle-left, and each
+    Observation on its owner's side of it."""
+    state = game.new_game(31, ("ember", "tharo"))
+    column = panels.observation_column(state, height=20)
+    text = "\n".join(column)
+    p1_row = next(i for i, line in enumerate(column) if "P1 " in line)
+    aedyn_row = next(i for i, line in enumerate(column) if locale.text("ui.panel.aedyn") in line)
+    p0_row = next(i for i, line in enumerate(column) if "P0 " in line)
+    assert p1_row < aedyn_row < p0_row, "player 1 above, the Aedyn between, player 0 below"
+    assert "74" in text, "80 less the six revealed"
+
+
+def test_an_observation_row_shows_the_owner_price() -> None:
+    state = game.new_game(31, ("ember", "tharo"))
+    column = "\n".join(panels.observation_column(state, height=20))
+    for slot, iid in enumerate(state["players"][0]["observation"]):
+        price = market.price(state, 0, 0, slot)
+        assert f"[{price}] {locale.card_name(state['instances'][iid]['card_id'])}"[:24] in column
+
+
+def test_the_right_column_holds_every_pile_for_both_players() -> None:
+    state = game.new_game(31, ("ember", "tharo"))
+    column = "\n".join(panels.piles_column(state, height=20))
+    for zone in panels.PILES:
+        assert column.count(locale.text(f"ui.short.{zone}")) == 2, "one per player"
+    assert "10" in column, "player 1 has drawn nothing yet, so ten cards are still in the bag"
+
+
+def test_every_pile_has_a_short_label() -> None:
+    """The panel builds `ui.short.` + a zone name, so a pile with no short form would only fail
+    on the board that shows it."""
+    strings = locale.strings()
+    for zone in panels.PILES + ("observation_decay", "root"):
+        assert f"ui.short.{zone}" in strings
+
+
+def test_a_view_draws_a_hidden_pile_as_a_count() -> None:
+    """A pile drawing needs a size and nothing else, which is exactly what a view leaves."""
+    state = game.new_game(31, ("ember", "tharo"))
+    column = "\n".join(panels.piles_column(game.view(state, 1), height=20))
+    assert locale.text("ui.short.deck") in column
+    assert "10" in column
+
+
+# --- attack ranges ----------------------------------------------------------------------------
+
+def test_reach_is_reported_in_world_directions_not_card_local_ones() -> None:
+    """The card is written card-local -- `N` means forward -- and the two players face opposite
+    ways. The legend sits beside a drawn board, so it says which way is which *on the board*: the
+    same printed pattern reads `N` for player 0 and `S` for player 1."""
+    state = game.new_game(31, ("ember", "tharo"))
+    assert "N" in range_text(state, "p0_harvester")
+    assert "S" in range_text(state, "p1_harvester")
+    assert "N" not in range_text(state, "p1_harvester")
+
+
+def test_the_board_marks_the_tiles_each_side_threatens() -> None:
+    state = game.new_game(31, ("ember", "tharo"))
+    marks = threatened(state)
+    for tile in effective.covered_tiles(state, "p0_harvester"):
+        assert marks[(tile["x"], tile["y"])][0], "player 0 threatens what player 0 covers"
+    for tile in effective.covered_tiles(state, "p1_harvester"):
+        assert marks[(tile["x"], tile["y"])][1]
+
+
+def test_an_exhausted_card_threatens_nothing(fresh) -> None:
+    """Q32: an exhausted card projects no range. That is invisible in a list of stats and obvious
+    on a board that stops marking the tiles it used to cover."""
+    before = threatened(fresh)
+    covered = effective.covered_tiles(fresh, "p0_harvester")
+    assert covered, "this test needs a Harvester with a range to take away"
+    fresh["instances"]["p0_harvester"]["exhausted"] = True
+    after = threatened(fresh)
+    for tile in covered:
+        key = (tile["x"], tile["y"])
+        assert before[key][0] and not after.get(key, (False, False))[0]
+
+
+def test_a_card_with_no_range_says_so(fresh) -> None:
+    fresh["instances"]["p0_harvester"]["exhausted"] = True
+    assert range_text(fresh, "p0_harvester") == locale.text("ui.label.no_range")
+
+
+def test_the_threat_key_is_printed_with_the_board() -> None:
+    rendered = render_state(game.new_game(31, ("ember", "tharo")))
+    assert locale.text("ui.panel.threatened") in rendered

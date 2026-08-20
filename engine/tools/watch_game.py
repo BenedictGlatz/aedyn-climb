@@ -9,11 +9,21 @@ choosing, which is why nothing in `aedyn_climb.text` knows about either.
 
 `--find` searches seeds for a game that ends within a turn budget, because a random game that
 runs to the 200-turn cap is a long thing to read and says less than a decided one.
+
+`--from-run` is the other way in, and the useful one after a 10,000-game sweep: every line of
+`selfplay.jsonl` carries the seed and the Harvesters that produced it, so a game that looks odd
+in the numbers can be pulled straight back onto a board.
+
+    python engine/tools/watch_game.py --from-run engine/data/selfplay.jsonl --seed 4213
+
+This works because the engine is deterministic (hard rule 3) and the bots are seeded off the
+match seed: nothing about the game was stored, and nothing needed to be.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any, TextIO
@@ -72,6 +82,22 @@ def play(seed: int, harvesters: tuple[str, str], starting_player: int, turn_cap:
     return state
 
 
+def setup_from_run(path: Path, seed: int) -> tuple[tuple[str, str], int]:
+    """The Harvesters and starting player a recorded match used, looked up by its seed.
+
+    The run stores no board and no action log -- it does not need to. A seed and the two
+    Harvesters are the whole game, which is the property that lets ten thousand matches cost six
+    kilobytes each and still be watchable one at a time.
+    """
+    with path.open(encoding="utf-8") as lines:
+        for line in lines:
+            record = json.loads(line)
+            if record["setup"]["seed"] == seed:
+                setup = record["setup"]
+                return (setup["harvesters"][0], setup["harvesters"][1]), setup["starting_player"]
+    raise SystemExit(f"no match with seed {seed} in {path}")
+
+
 def find_short_game(harvesters: tuple[str, str], first_seed: int, seeds: int,
                     max_turns: int, turn_cap: int) -> tuple[int, int] | None:
     """The first seed that produces a decided game inside `max_turns`, and its length."""
@@ -96,10 +122,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--find", type=int, metavar="MAX_TURNS",
                         help="search seeds for a game decided within MAX_TURNS, then play it")
     parser.add_argument("--search", type=int, default=200, help="how many seeds --find may try")
+    parser.add_argument("--from-run", type=Path, metavar="JSONL",
+                        help="take the Harvesters and starting player from a selfplay run,"
+                             " matched on --seed")
     args = parser.parse_args(argv)
 
     harvesters = (args.harvesters[0], args.harvesters[1])
     seed = args.seed
+    if args.from_run:
+        harvesters, args.starting_player = setup_from_run(args.from_run, args.seed)
+        print(f"seed {seed}: {harvesters[0]} vs {harvesters[1]}, "
+              f"P{args.starting_player} starts", file=sys.stderr)
     if args.find:
         found = find_short_game(harvesters, args.seed, args.search, args.find, args.turn_cap)
         if found is None:

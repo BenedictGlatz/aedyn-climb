@@ -70,3 +70,35 @@ def test_the_seed_search_finds_the_game_it_promises() -> None:
     assert seed == 31 and turns <= 50
     final = play(seed, HARVESTERS, 0, turn_cap=60, sink=None, echo_actions=False)
     assert final["winner"] is not None and final["turn"] == turns
+
+
+def test_a_seed_from_a_run_replays_with_the_harvesters_it_used(tmp_path) -> None:
+    """The point of `--from-run`: a run stores no board and no log, so a seed and two Harvesters
+    have to be enough to put the game back on screen."""
+    import json
+
+    from watch_game import setup_from_run
+
+    path = tmp_path / "run.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in [
+        {"setup": {"seed": 11, "harvesters": ["dan", "frost"], "starting_player": 1}},
+        {"setup": {"seed": 12, "harvesters": ["ember", "tharo"], "starting_player": 0}},
+    ]), encoding="utf-8")
+
+    assert setup_from_run(path, 12) == (("ember", "tharo"), 0)
+    assert setup_from_run(path, 11) == (("dan", "frost"), 1)
+
+
+def test_a_seed_that_is_not_in_the_run_says_so(tmp_path) -> None:
+    import json
+
+    import pytest
+
+    from watch_game import setup_from_run
+
+    path = tmp_path / "run.jsonl"
+    path.write_text(json.dumps(
+        {"setup": {"seed": 11, "harvesters": ["dan", "frost"], "starting_player": 1}}),
+        encoding="utf-8")
+    with pytest.raises(SystemExit):
+        setup_from_run(path, 999)

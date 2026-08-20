@@ -496,5 +496,23 @@
   "ui.choose.order": "trigger order {order}",
   "ui.choose.tile": "tile {tile}",
   "ui.choose.consumer": "{card} as the Consumer",
-  "ui.choose.nothing": "nothing"
+  "ui.choose.nothing": "nothing",
+
+  "ui.panel.aedyn": "THE AEDYN",
+  "ui.panel.observation": "OBSERVATION",
+  "ui.panel.piles": "PILES",
+  "ui.panel.threatened": "threatened:",
+  "ui.panel.threat_p0": "P0",
+  "ui.panel.threat_p1": "P1",
+  "ui.panel.threat_both": "both",
+
+  "ui.label.hits": "hits {directions}",
+  "ui.label.no_range": "no range",
+
+  "ui.short.hand": "Hand",
+  "ui.short.deck": "Sproutbag",
+  "ui.short.drained": "Drained",
+  "ui.short.decay": "Decay",
+  "ui.short.observation_decay": "Obs Decay",
+  "ui.short.root": "Root"
 }
