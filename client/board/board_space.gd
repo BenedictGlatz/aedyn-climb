@@ -23,7 +23,7 @@ const TILE_SIZE := 1.0
 ##
 ## **Where the eye is decides how the board reads; where it looks decides what else is in frame.**
 ## Those are separate, and conflating them is what made the first two attempts at this fail. Depth
-## on the table compresses by sin(angle-of-eye), so the ~40 degrees these two make keeps 64% of
+## on the table compresses by sin(angle-of-eye), so the ~52 degrees these two make keeps 79% of
 ## true depth -- a row stays countable, which on a thirty-tile board where positioning is the skill
 ## is the thing that must not be traded away.
 ##
@@ -43,8 +43,8 @@ const TILE_SIZE := 1.0
 ## -- its aspect comes from the FOV and the tilt, and moving the backdrop nearer or further does
 ## not change it. A 3:2 painting can therefore never fill the background here; only a band of it is
 ## ever visible, and the backdrop is placed to choose which band that is.
-const CAMERA_DISTANCE := 7.5
-const CAMERA_HEIGHT := 5.5
+const CAMERA_DISTANCE := 7.0
+const CAMERA_HEIGHT := 9.0
 
 ## Where the camera looks, relative to the board plane. Raising it tilts the view up: more sky, and
 ## the board sits LOWER in frame. It changes nothing about how the board itself reads.
@@ -53,10 +53,10 @@ const CAMERA_HEIGHT := 5.5
 ## player's hand goes, and a board pushed against the bottom leaves nowhere to put one. What fills
 ## that gap is the dark water below the arena, which is the right thing to have under a hand of
 ## cards -- it is the one region of the frame that carries no information.
-const CAMERA_AIM_HEIGHT := -0.5
+const CAMERA_AIM_HEIGHT := -1.4
 
 ## Vertical field of view. See the note above: this is the third part of the framing.
-const CAMERA_FOV := 56.0
+const CAMERA_FOV := 46.0
 
 ## How far a card piece leans back from the table, in degrees. Flat on the table is authentic to
 ## the physical game, but across six rows the far ones foreshorten into nothing; upright reads
@@ -103,3 +103,15 @@ static func piece_basis(seat: int) -> Basis:
 	var yaw := Basis(Vector3.UP, 0.0 if seat == 0 else PI)
 	var lean := Basis(Vector3.RIGHT, -deg_to_rad(90.0 - PIECE_LEAN_DEGREES))
 	return yaw * lean
+
+
+## How a card lying in a pile beside the board is oriented: flat on the table, with its top edge
+## pointing AWAY from the player who owns it -- which is how a card sits in front of you at a table
+## and is therefore the way round that player can read it.
+##
+## The two seats face opposite ways, so a pile belongs to a reading as much as to a player. A
+## player who wants to read across the table -- and cross-buying means they will -- leans over,
+## exactly as they would at the real one.
+static func flat_basis(seat: int) -> Basis:
+	var yaw := Basis(Vector3.UP, 0.0 if seat == 0 else PI)
+	return yaw * Basis(Vector3.RIGHT, -PI / 2.0)

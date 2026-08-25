@@ -15,6 +15,7 @@ extends Node3D
 
 var _tiles: Dictionary = {}          ## Vector2i -> BoardTile
 var _pieces: Node3D
+var _zones: ZoneView
 var _camera: Camera3D
 var _seat: int = -1
 
@@ -26,6 +27,9 @@ func _ready() -> void:
 	_pieces = Node3D.new()
 	_pieces.name = "Pieces"
 	add_child(_pieces)
+	_zones = ZoneView.new()
+	_zones.name = "Zones"
+	add_child(_zones)
 	_seat_camera(0)  # a sensible view before any state has arrived
 	Net.state_received.connect(_on_state_received)
 
@@ -102,6 +106,7 @@ func _refresh(state: Dictionary) -> void:
 			+ Vector3(0.0, BoardTile.SURFACE + BoardSpace.PIECE_RISE, 0.0)
 		_pieces.add_child(piece)
 		piece.show_instance(inst)
+	_zones.refresh(state)
 
 
 ## One line per occupied tile, for comparing against the engine's ASCII renderer.

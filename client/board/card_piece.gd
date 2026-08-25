@@ -32,8 +32,11 @@ var _label: Label3D
 var _flags: Label3D
 
 
-func _init(seat: int) -> void:
-	basis = BoardSpace.piece_basis(seat)
+## `flat` lays the card in a pile instead of standing it on a tile, and `scale_by` shrinks it --
+## a card beside the board is reference, not a combatant.
+func _init(seat: int, flat: bool = false, scale_by: float = 1.0) -> void:
+	var orientation := BoardSpace.flat_basis(seat) if flat else BoardSpace.piece_basis(seat)
+	basis = orientation.scaled(Vector3.ONE * scale_by)
 
 
 func _ready() -> void:
@@ -51,8 +54,10 @@ func _ready() -> void:
 
 func _make_label(size: int, offset: Vector3) -> Label3D:
 	var label := Label3D.new()
-	label.font_size = size * 8
-	label.pixel_size = 0.0011
+	# A big font at a small pixel_size rather than the reverse: Label3D rasterises at font_size, so
+	# this is what keeps a card name crisp when the camera is close and the card is scaled down.
+	label.font_size = size * 6
+	label.pixel_size = 0.0012
 	label.position = offset
 	label.modulate = Color.WHITE
 	label.outline_size = 12
@@ -62,7 +67,7 @@ func _make_label(size: int, offset: Vector3) -> Label3D:
 	# Label3D casts a shadow by default, which lands on the table as a black smear beside the
 	# card. Text is not a physical object on this board; it should not throw one.
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.width = 620
+	label.width = 900
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(label)
 	return label

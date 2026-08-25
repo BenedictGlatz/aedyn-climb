@@ -73,7 +73,9 @@ void fragment() {
 const STONE_DARK := Color(0.10, 0.13, 0.16)
 const STONE_RAIL := Color(0.20, 0.26, 0.31)
 
-## Margins around the tile grid, in tiles: the plinth reaches further than the rails do.
+## The rails frame the PLAYFIELD; the plinth has to reach around the zone columns on both flanks
+## as well, so its size comes from ZoneLayout rather than from a margin on the grid. Keeping the
+## rails tight to the grid is what tells a player which part of the table is played on.
 const PLINTH_MARGIN := 1.6
 const RAIL_MARGIN := 0.15
 const RAIL_WIDTH := 0.3
@@ -182,8 +184,10 @@ func _slab(size: Vector3, at: Vector3, material: StandardMaterial3D, name_: Stri
 ## The block the whole board stands on. Its top is exactly y = 0, so tiles and pieces can be
 ## positioned against the board plane without knowing the plinth exists.
 func _build_plinth() -> void:
+	var table := ZoneLayout.table_size()
 	var grid := _grid_size()
-	_slab(Vector3(grid.x + PLINTH_MARGIN, PLINTH_DEPTH, grid.y + PLINTH_MARGIN),
+	_slab(Vector3(maxf(table.x, grid.x + PLINTH_MARGIN), PLINTH_DEPTH,
+			maxf(table.y, grid.y + PLINTH_MARGIN)),
 		Vector3(0.0, -PLINTH_DEPTH * 0.5, 0.0),
 		_stone(STONE_DARK, 0.9), "Plinth")
 
