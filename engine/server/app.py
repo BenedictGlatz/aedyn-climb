@@ -29,6 +29,12 @@ from typing import Any
 
 from .session import SEATS, Session, error
 
+try:
+    from websockets.exceptions import ConnectionClosed
+except ImportError:  # `websockets` is optional; nothing can raise this without it
+    class ConnectionClosed(Exception):  # type: ignore[no-redef]
+        """Stand-in so this module imports, and is testable, without the optional dependency."""
+
 Message = dict[str, Any]
 
 log = logging.getLogger("aedyn.server")
@@ -67,11 +73,23 @@ class Table:
             target = sender if seat is None else self.watchers.get(seat)
             if target is None:
                 continue  # nobody is sitting there; the state is still true when they arrive
-            await target.send(json.dumps(message))
+            try:
+                await target.send(json.dumps(message))
+            except ConnectionClosed:
+                # One seat going away must not stop the other being told what happened. Their own
+                # handler frees the seat; there is nothing to do here but carry on.
+                continue
 
 
 async def handle_connection(connection: Any, table: Table) -> None:
-    """One client, until it goes away."""
+    """One client, until it goes away.
+
+    **Going away rudely is the normal case, not an error.** A browser tab closed, a crashed client
+    or a dropped network never sends a close frame, and `websockets` reports that by raising rather
+    than ending the iteration. Letting it propagate takes the server down with the client, which is
+    the opposite of what `Table.release` exists for: a seat with nobody behind it is a normal state
+    and the game outlives it.
+    """
     try:
         async for raw in connection:
             try:
@@ -84,6 +102,8 @@ async def handle_connection(connection: Any, table: Table) -> None:
             outgoing = table.session.handle(seat, frame)
             _claim_joins(connection, table, frame, outgoing)
             await table.deliver(connection, outgoing)
+    except ConnectionClosed:
+        log.info("client left without a close frame; freeing its seats")
     finally:
         table.release(connection)
 
