@@ -1,3 +1,7 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Board art is synced in from ../assets by engine/tools/sync_assets.py; the originals
+# live there, so a copy under the Godot project would be a second source of truth.
+/assets/
