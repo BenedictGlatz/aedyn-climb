@@ -127,21 +127,22 @@ func _place_name_bar() -> void:
 	_subtitle.text = tr(subtitle_key) if has_subtitle else ""
 	_name.text = tr(str(_card.get("name_key", "")))
 
+	# The name gets the left of the bar and the badges get the right. A Fruit has no badges, so its
+	# name gets the whole width.
+	var stat_width := 0.0
+	if typeof(_card.get("stats")) == TYPE_DICTIONARY:
+		stat_width = CardLayout.stat_cluster_width(size) + margin
+	var text_width := size.x - inset - margin * 2.0 - stat_width
+
 	for label in [_name, _subtitle]:
-		label.add_theme_font_size_override(
-			"font_size", int(size.y * float(label.get_meta("size_fraction"))))
+		label.add_theme_font_size_override("font_size", _fitted_size(label, text_width))
+		# Clipping is the backstop, not the plan: a name that has shrunk as far as it may and is
+		# still too wide loses its tail rather than printing over the HP badge.
 		label.clip_text = true
 
 	# Two lines when there is an epithet, one centred line when there is not. The bar is the same
 	# height either way, because a row of cards with bars at two different heights reads as a
 	# mistake even when every individual card is fine.
-	# The name gets the left of the bar and the badges get the right, and the name is CLIPPED at
-	# the boundary rather than allowed to run under them. A long name losing its tail is a legible
-	# card; a long name overprinting the HP badge is not.
-	var stat_width := 0.0
-	if typeof(_card.get("stats")) == TYPE_DICTIONARY:
-		stat_width = CardLayout.stat_cluster_width(size) + margin
-	var text_width := size.x - inset - margin * 2.0 - stat_width
 	if has_subtitle:
 		_name.position = Vector2(inset + margin, top + height * 0.02)
 		_name.size = Vector2(text_width, height * 0.54)
@@ -156,6 +157,24 @@ func _place_name_bar() -> void:
 	_stats.position = Vector2.ZERO
 	_stats.size = size
 	_stats.show_card(_card)
+
+
+## The font size a label can use and still fit `available`, down to NAME_SIZE_FLOOR.
+##
+## `Thunderstorm Behemoth` is two characters longer than the bar holds at the base size. Shrinking
+## it is better than clipping it, and better than shrinking every name to the longest one's size --
+## a set of cards whose names are all different sizes reads worse than one card whose name is a
+## point smaller than its neighbour's.
+func _fitted_size(label: Label, available: float) -> int:
+	var base := int(size.y * float(label.get_meta("size_fraction")))
+	if label.text == "" or available <= 0.0:
+		return base
+	var font := label.get_theme_font("font")
+	var wanted := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, base).x
+	if wanted <= available:
+		return base
+	var scale := maxf(CardLayout.NAME_SIZE_FLOOR, available / wanted)
+	return maxi(6, int(base * scale))
 
 
 func _place_rows() -> void:

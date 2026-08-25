@@ -35,6 +35,11 @@ const ROW_GAP := 0.006           ## the gap between two printed rows, fractions 
 
 const NAME_SIZE := 0.044
 const SUBTITLE_SIZE := 0.026
+
+## How far a name may shrink to fit the bar before it is clipped instead. Four cards in the
+## set need it -- `Thunderstorm Behemoth`, `Trunkswinging Prowler` and two others -- and a name
+## that has lost its tail is a card you cannot identify at a glance.
+const NAME_SIZE_FLOOR := 0.72
 const ROW_TEXT_SIZE := 0.027
 
 ## The smallest the row text is allowed to shrink to when a card has more to say than its box
