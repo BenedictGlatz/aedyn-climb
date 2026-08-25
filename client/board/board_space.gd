@@ -130,5 +130,6 @@ static func flat_basis(seat: int) -> Basis:
 ## to no reading -- both players buy from both rows, since cross-buying is legal -- so facing them
 ## at one player would put them upside down for the other. Turned sideways they are equally
 ## readable, or equally awkward, from both ends, which is the same thing here.
-static func sideways_basis() -> Basis:
-	return Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0)
+static func sideways_basis(mirrored: bool = false) -> Basis:
+	var quarter := -PI / 2.0 if mirrored else PI / 2.0
+	return Basis(Vector3.UP, quarter) * Basis(Vector3.RIGHT, -PI / 2.0)

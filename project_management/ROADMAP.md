@@ -804,6 +804,39 @@ Godot cannot import across its own project boundary. `client/assets/` is a gitig
 product. The backdrop is capped at 2048px on import: the source is 5376x3584, which is ~77 MB of
 VRAM uncompressed and would not survive web export.
 
+**The flanks mirror for the viewer; the board never does.** Each player gets the market on their
+left and their own piles on their right, whichever end they sit at -- which a fixed table cannot
+give both of them at once.
+
+It is safe here for a reason that would not hold one metre to the right: **the zones carry no
+geometry in the rules.** Observation is a list index, and every spatial predicate -- `in_range_of`,
+`in_front_of`, attack and summon patterns -- reads board tiles. Nothing about a card's legality
+knows which side its market was drawn on. Mirroring the *grid* is the bug this project already
+found once, and the grid stays seat-independent.
+
+The trade was reasoned out by scenario, which is what made it decidable:
+
+| | seats per client | needs to turn round? |
+|---|---|---|
+| AI vs AI | one view | no |
+| Player vs AI | one | no |
+| Player vs Player, online | one each | no |
+| Player vs Player, one screen | two | **yes** |
+
+Only the last needs it, and mirroring **forecloses it**: a camera orbiting 180 degrees around a
+fixed table *produces* the fixed-table result by construction, and that is what makes the move
+legible -- nothing changes but the viewpoint. With a mirrored layout there is no honest motion to
+show, because the world itself changes, so it would have to be a cut with the cards teleporting
+across the table. Mirroring and animating are alternatives, not a pair.
+
+**This puts a question on step 11, which is currently hotseat.** Its stated purpose is that "a game
+reaches a winner without touching the terminal" -- proving the client works end to end. Player
+versus the greedy bot proves the same thing, serves the owner's actual need (does this feel right)
+better, and needs no device-passing screen and no hidden-hand handover: `GreedyBot` exists and
+`Session` already applies actions, so the server need only act for seat 1 on its turn. Nothing is
+burned either way -- the server's two-JOINs-down-one-socket support stays and stays tested,
+whether or not a client ever uses it.
+
 **Glow is faked, deliberately.** Tile frames are drawn with an additive shader rather than by the
 Environment's glow, because glow support in the Compatibility renderer cannot be relied on and
 Compatibility is what web export requires. It looks like glow on any renderer and costs nothing.

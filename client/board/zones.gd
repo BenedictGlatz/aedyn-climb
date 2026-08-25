@@ -60,14 +60,38 @@ static func side_of(seat: int) -> float:
 	return 1.0 if seat == 0 else -1.0
 
 
-## Every slot on the table, as `{zone, seat, index, at}`. `seat` is -1 for the shared Aedyn.
+## Every slot on the table, as `{zone, seat, index, at, sideways}`. `seat` is -1 for the shared
+## Aedyn; `view_seat` is who is looking.
+##
+## **The flanks mirror for the viewer, and the board does not.** Each player gets the market on
+## their left and their own piles on their right, whichever end they sit at -- which a fixed table
+## cannot give both of them at once. It is safe here for a reason that would not hold one metre to
+## the right: the zones carry no geometry in the rules. Observation is a list index, and every
+## spatial predicate reads board tiles, so nothing about a card's legality knows which side its
+## market was drawn on. Mirroring the GRID would be the bug this project already found once.
+##
+## The price is scenario 4: a single screen shared by two players cannot turn round gracefully,
+## because the world itself changes rather than the camera. That is a deliberate trade -- see the
+## roadmap.
 ##
 ## Returned as one flat list rather than per-player accessors because every caller wants to walk
 ## the lot -- building pads, filling them, and later hit-testing them.
-static func slots() -> Array:
+static func slots(view_seat: int = 0) -> Array:
+	var mirrored := view_seat == 1
+	var built := _slots_fixed()
+	if not mirrored:
+		return built
+	for slot in built:
+		var at: Vector3 = slot["at"]
+		slot["at"] = Vector3(-at.x, at.y, at.z)
+		slot["mirrored"] = true
+	return built
+
+
+static func _slots_fixed() -> Array:
 	var all: Array = [{
 		"zone": AEDYN, "seat": -1, "index": 0,
-		"at": Vector3(LEFT_X, 0.0, 0.0), "sideways": true,
+		"at": Vector3(LEFT_X, 0.0, 0.0), "sideways": true, "mirrored": false,
 	}]
 	for seat in [0, 1]:
 		all.append_array(_left_column(seat))
@@ -83,12 +107,12 @@ static func _left_column(seat: int) -> Array:
 		column.append({
 			"zone": OBSERVATION, "seat": seat, "index": index,
 			"at": Vector3(LEFT_X, 0.0, side * (LEFT_START + index * LEFT_PITCH)),
-			"sideways": true,
+			"sideways": true, "mirrored": false,
 		})
 	column.append({
 		"zone": OBSERVATION_DECAY, "seat": seat, "index": 0,
 		"at": Vector3(LEFT_X, 0.0, side * (LEFT_START + OBSERVATION_SLOTS * LEFT_PITCH)),
-		"sideways": true,
+		"sideways": true, "mirrored": false,
 	})
 	return column
 
@@ -104,7 +128,7 @@ static func _right_column(seat: int) -> Array:
 		column.append({
 			"zone": order[index], "seat": seat, "index": 0,
 			"at": Vector3(RIGHT_X, 0.0, side * (RIGHT_START + index * RIGHT_PITCH)),
-			"sideways": false,
+			"sideways": false, "mirrored": false,
 		})
 	return column
 

@@ -67,6 +67,8 @@ func _seat_camera(seat: int) -> void:
 		return
 	_seat = seat
 	_camera.transform = BoardSpace.camera_transform(seat)
+	# The flanks mirror with the viewer so the market is always on their left; the grid does not.
+	_zones.set_view_seat(seat)
 
 
 func _on_state_received(state: Dictionary, _legal: Array) -> void:

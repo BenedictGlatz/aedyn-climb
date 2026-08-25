@@ -16,16 +16,29 @@ const STACKED := {"card_id": null}
 
 var _pads: Dictionary = {}      ## "zone:seat:index" -> ZonePad
 var _cards: Node3D
+var _view_seat: int = -1
 
 
 func _ready() -> void:
-	for slot in ZoneLayout.slots():
-		var pad := ZonePad.new(slot)
-		add_child(pad)
-		_pads[_key(slot["zone"], slot["seat"], slot["index"])] = pad
 	_cards = Node3D.new()
 	_cards.name = "ZoneCards"
 	add_child(_cards)
+	set_view_seat(0)
+
+
+## Lay the flanks out for whoever is looking. Rebuilds rather than moves, because it happens at
+## most once per client -- every scenario this client supports is one seat per connection.
+func set_view_seat(seat: int) -> void:
+	if seat == _view_seat:
+		return
+	_view_seat = seat
+	for pad in _pads.values():
+		pad.queue_free()
+	_pads.clear()
+	for slot in ZoneLayout.slots(seat):
+		var pad := ZonePad.new(slot)
+		add_child(pad)
+		_pads[_key(slot["zone"], slot["seat"], slot["index"])] = pad
 
 
 static func _key(zone: String, seat: int, index: int) -> String:
@@ -82,7 +95,9 @@ func _show_observation(seat: int, contents: Variant, state: Dictionary) -> void:
 
 
 func _place(pad: ZonePad, inst: Dictionary, seat: int) -> void:
-	var orientation := BoardSpace.sideways_basis() if pad.sideways 		else BoardSpace.flat_basis(maxi(seat, 0))
+	var orientation := BoardSpace.flat_basis(maxi(seat, 0))
+	if pad.sideways:
+		orientation = BoardSpace.sideways_basis(pad.mirrored)
 	var piece := CardPiece.new(orientation, ZoneLayout.CARD_SCALE)
 	piece.position = pad.position + Vector3(0.0, 0.02, 0.0)
 	_cards.add_child(piece)

@@ -33,6 +33,7 @@ var zone: String
 var seat: int
 var index: int
 var sideways: bool
+var mirrored: bool
 
 var _count: Label3D
 
@@ -42,6 +43,7 @@ func _init(slot: Dictionary) -> void:
 	seat = int(slot["seat"])
 	index = int(slot["index"])
 	sideways = bool(slot.get("sideways", false))
+	mirrored = bool(slot.get("mirrored", false))
 	position = slot["at"]
 	name = "Pad_%s_%d_%d" % [zone, seat, index]
 
@@ -79,7 +81,10 @@ func _ready() -> void:
 	# Turned the same way as whatever sits in the slot, so a count never reads at odds with its
 	# own pile. The shared column is sideways and belongs to no player; the owned piles face their
 	# owner, like the cards in them.
-	_count.basis = BoardSpace.sideways_basis() if sideways 		else BoardSpace.flat_basis(maxi(seat, 0))
+	if sideways:
+		_count.basis = BoardSpace.sideways_basis(mirrored)
+	else:
+		_count.basis = BoardSpace.flat_basis(maxi(seat, 0))
 	_count.position = Vector3(0.0, 0.10, 0.0)
 	_count.text = ""
 	add_child(_count)
