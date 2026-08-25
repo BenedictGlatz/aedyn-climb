@@ -2,14 +2,18 @@
 
     python -m engine.server.app --seed 31 --harvesters ember tharo
 
+Run it **from the repo root**: `engine` has no `__init__.py` and resolves as a namespace package,
+so the module path only works from there. See `README.md` for the two-line install.
+
 Everything about a *game* lives in `session.py`, which knows nothing about sockets; everything
 about a *socket* lives here, and it knows nothing about the game beyond "hand this dict to the
 session and send back whatever it returns". That split is what lets the whole protocol be tested
 without a network, and it is why swapping `websockets` for anything else would touch one file.
 
-`websockets` is an optional dependency (`uv sync --group server`). It is imported inside `serve`
-rather than at module scope so that the tests -- which never open a socket -- do not need it
-installed, and so that `session.py` stays importable anywhere.
+`websockets` is an optional dependency (`pip install "websockets>=13"`, the `server` group in
+`engine/pyproject.toml`). It is imported inside `serve` rather than at module scope so that the
+tests -- which never open a socket -- do not need it installed, and so that `session.py` stays
+importable anywhere. This is also why `--help` works without it.
 
 **Hotseat is not a mode.** Two JOINs down one connection and one JOIN down each of two are the
 same thing to a `Session`, so the hotseat client and the network client are the same client.
