@@ -41,6 +41,13 @@ static func clear() -> void:
 
 
 static func _render(card_id: String) -> Texture2D:
+	var tree := Engine.get_main_loop() as SceneTree
+	var stage := _stage(tree)
+	# The stage is parented with `call_deferred`, so on the very first bake it is not in the tree
+	# yet -- and a SubViewport outside the tree has no tree to await a frame on.
+	if not stage.is_inside_tree():
+		await tree.process_frame
+
 	var height := CardLayout.TEXTURE_HEIGHT
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(int(round(height * CardLayout.ASPECT)), height)
@@ -54,11 +61,12 @@ static func _render(card_id: String) -> Texture2D:
 	var face := CardFace.new()
 	face.size = Vector2(viewport.size)
 	viewport.add_child(face)
-	_stage().add_child(viewport)
+	stage.add_child(viewport)
 	face.show_card(card_id)
 
-	# Two frames: one for the layout to settle at the viewport's size, one for it to be drawn.
-	await viewport.get_tree().process_frame
+	# Two frames: one for the layout to settle -- the row text only measures itself once the
+	# container has given it a width -- and one for the settled face to actually be drawn.
+	await tree.process_frame
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 
@@ -71,10 +79,12 @@ static func _render(card_id: String) -> Texture2D:
 
 ## Somewhere off-screen to parent the SubViewports to. A SubViewport only renders inside the tree,
 ## and the scene that asked for a face may be freed before the bake finishes.
-static func _stage() -> Node:
+static func _stage(tree: SceneTree) -> Node:
 	if is_instance_valid(_host):
 		return _host
 	_host = Node.new()
 	_host.name = "CardTextureStage"
-	(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_host)
+	# Deferred: the first bake is usually asked for from inside someone's `_ready()`, and the root
+	# is busy adding children at that point.
+	tree.root.add_child.call_deferred(_host)
 	return _host

@@ -18,6 +18,7 @@ var _pieces: Node3D
 var _zones: ZoneView
 var _camera: Camera3D
 var _seat: int = -1
+var _last_state: Dictionary = {}
 
 
 func _ready() -> void:
@@ -76,7 +77,16 @@ func _on_state_received(state: Dictionary, _legal: Array) -> void:
 	# "god" is possible in a state document but never in a view; ignore it rather than crash.
 	if perspective is float or perspective is int:
 		_seat_camera(int(perspective))
+	_last_state = state
 	_refresh(state)
+
+
+## Redraw the pieces from the state already on screen. Only the card-frame dev toggle needs this:
+## every other redraw is driven by a state arriving, and waiting for one would leave the board
+## showing the old faces until the opponent moved.
+func redraw() -> void:
+	if not _last_state.is_empty():
+		_refresh(_last_state)
 
 
 ## Which instance stands on which tile, as Vector2i -> instance.

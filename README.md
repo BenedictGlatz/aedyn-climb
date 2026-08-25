@@ -134,9 +134,29 @@ knows to wait.
 godot --path client                        # seat 0
 godot --path client -- --seat=1            # the other seat
 godot --path client -- --shot=board.png    # render once to a PNG and quit
+godot --path client -- --plain-cards       # card frames without the decoration (F2 toggles)
 ```
 
 `--shot` is how a rendering change gets checked without a human looking at a window.
+
+### The card gallery
+
+Every card in the set, drawn by the same scene the board uses. It talks to no socket, so the
+server does not need to be running:
+
+```
+godot --path client -- --gallery --shot=cards.png            # cards 1-24
+godot --path client -- --gallery --page=2 --shot=cards2.png  # and so on, three pages
+```
+
+The card set and the locale reach the client as generated files, because Godot cannot import
+across the `shared/` boundary any more than it can for art. Both are tracked and a test fails
+if they are stale, so you only run these after editing a card or a string:
+
+```
+python engine/tools/gen_card_data.py
+python engine/tools/gen_translations.py
+```
 
 ### Board art
 

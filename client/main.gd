@@ -63,6 +63,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		CardTextures.clear()
 		if _gallery:
 			_gallery.show_page(_page)
+		else:
+			_board.redraw()
 		get_viewport().set_input_as_handled()
 
 

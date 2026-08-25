@@ -1,34 +1,40 @@
 ## A card standing on a tile.
 ##
-## A placeholder until step 8 brings real art and step 7 brings the card frame: a coloured quad
-## with labels on it. What it shows is deliberately **only what the wire says**.
+## Two layers, and the split is the point:
 ##
-## In particular there is no attack and no remaining HP. The state carries `damage` and
+## * the **printed face** is `CardFace`, baked once per card id into a texture by
+##   `card_textures.gd`. Everything on it is card data -- name, cost, printed stats, patterns,
+##   rows -- and none of it changes during a game.
+## * the **live state** is drawn on top of it here: who controls the card, whether it is
+##   exhausted, and how much damage it has taken. Facing is not in that list because facing is
+##   the piece's ROTATION (see `BoardSpace.facing_basis`) -- and now that the face carries the
+##   card's own attack chevrons, rotating the card points them the way the card really hits.
+##
+## In particular there is still no attack and no remaining HP. The state carries `damage` and
 ## `modifiers`; turning those into effective stats is `effective.stats()` and
 ## `effective.remaining_hp()` in the engine -- base stats from the card JSON, plus every modifier,
 ## minus damage. Summing modifiers here would be game logic in the client, which CLAUDE.md hard
-## rule 1 forbids, and it would be wrong the first time an aura changed underneath us. So the
-## piece prints raw `damage` and leaves the arithmetic where the rules live.
-##
-## The name shown is the raw `card_id` (`chomper`, `nobb_apprentice`). That is a stable identifier
-## rather than a hardcoded user-facing string, so the i18n rule holds; localized names arrive with
-## step 7's translation build.
+## rule 1 forbids, and it would be wrong the first time an aura changed underneath us. So the piece
+## prints the card's PRINTED stats and the raw `damage` beside them, and leaves the arithmetic
+## where the rules live.
 class_name CardPiece
 extends Node3D
 
 const SIZE := Vector2(0.82, 1.02)
 
 ## Controller, not owner. This is what the ASCII renderer's leading digit prints, and a creature
-## taken over by the opponent has to read as theirs.
+## taken over by the opponent has to read as theirs. Now a rim around the face rather than the
+## whole face: the face is the card, and the colour says whose it is.
 const SIDE_COLOUR := {
 	0: Color(0.22, 0.52, 0.86),
 	1: Color(0.84, 0.31, 0.28),
 }
 
-const FACING_GLYPH := {"N": "^", "S": "v"}
+## Face down (Q56): nothing about it is public, so it gets a blank back and no overlay.
+const BACK_COLOUR := Color(0.18, 0.16, 0.22)
 
 var _face: MeshInstance3D
-var _label: Label3D
+var _rim: MeshInstance3D
 var _flags: Label3D
 
 
@@ -40,40 +46,37 @@ func _init(orientation: Basis, scale_by: float = 1.0) -> void:
 
 
 func _ready() -> void:
-	var quad := QuadMesh.new()
-	quad.size = SIZE
+	# The rim sits a hair behind the face and a hair wider, so it reads as a coloured edge around
+	# the card rather than as a tint over the artwork.
+	_rim = _make_quad(SIZE * 1.06, 0.0)
+	_face = _make_quad(SIZE, 0.004)
 
-	var face := MeshInstance3D.new()
-	face.mesh = quad
-	add_child(face)
-	_face = face
-
-	_label = _make_label(20, Vector3(0.0, 0.18, 0.012))
-	_flags = _make_label(17, Vector3(0.0, -0.30, 0.012))
-
-
-func _make_label(size: int, offset: Vector3) -> Label3D:
-	var label := Label3D.new()
+	_flags = Label3D.new()
 	# A big font at a small pixel_size rather than the reverse: Label3D rasterises at font_size, so
-	# this is what keeps a card name crisp when the camera is close and the card is scaled down.
-	label.font_size = size * 5
-	label.pixel_size = 0.0012
-	label.position = offset
-	label.modulate = Color.WHITE
-	label.outline_size = 12
-	label.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
-	# No depth test would make labels float over everything; they belong on the card face.
-	label.no_depth_test = false
+	# this is what keeps the overlay crisp when the camera is close and the card is scaled down.
+	_flags.font_size = 85
+	_flags.pixel_size = 0.0012
+	_flags.position = Vector3(0.0, -SIZE.y * 0.5 + 0.06, 0.012)
+	_flags.modulate = Color.WHITE
+	_flags.outline_size = 16
+	_flags.outline_modulate = Color(0.0, 0.0, 0.0, 0.9)
+	_flags.no_depth_test = false
 	# Label3D casts a shadow by default, which lands on the table as a black smear beside the
 	# card. Text is not a physical object on this board; it should not throw one.
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Wrap at the card's own width, not wider. SIZE.x / pixel_size is that width in the font's own
-	# pixels; anything larger spills off the card, which upright only looks untidy but sideways
-	# runs straight into the neighbouring slot.
-	label.width = SIZE.x / label.pixel_size
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(label)
-	return label
+	_flags.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flags.width = SIZE.x / _flags.pixel_size
+	_flags.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_flags)
+
+
+func _make_quad(quad_size: Vector2, lift: float) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = quad_size
+	var instance := MeshInstance3D.new()
+	instance.mesh = quad
+	instance.position = Vector3(0.0, 0.0, lift)
+	add_child(instance)
+	return instance
 
 
 ## Show one instance from the state. `inst` is the raw dictionary off the wire.
@@ -81,30 +84,50 @@ func show_instance(inst: Dictionary) -> void:
 	var controller: int = int(inst.get("controller", 0))
 	var card_id: Variant = inst.get("card_id")
 
-	var material := StandardMaterial3D.new()
-	# Unshaded: a card face is information, not scenery. The key light is fixed in world space, so
-	# a lit face would read bright from seat 0 and dark from seat 1 -- the same card telling the
-	# two players different things. The card still CASTS a shadow, which is what grounds it on the
-	# tile; it just does not receive one.
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = SIDE_COLOUR.get(controller, Color.DIM_GRAY)
-	if card_id == null:
-		# Face down (Q56): nothing about it is public, so it gets a blank back and no stats line.
-		material.albedo_color = Color(0.18, 0.16, 0.22)
-	_face.material_override = material
-
+	_rim.material_override = _flat(SIDE_COLOUR.get(controller, Color.DIM_GRAY)
+		if card_id != null else BACK_COLOUR)
+	_face.material_override = _flat(BACK_COLOUR)
 	# A face-down card says nothing. On a pile the count beside it is the information, and a "?"
 	# only competes with it; on the field the dark back already says everything that is public.
-	_label.text = "" if card_id == null else str(card_id)
 	_flags.text = "" if card_id == null else _flag_text(inst)
 
+	if card_id != null:
+		_apply_face(str(card_id), bool(inst.get("exhausted", false)))
 
+
+## Baking a face is asynchronous -- it renders through a SubViewport -- and a state rebuild frees
+## every piece, so the node may be gone by the time the texture is ready. Hence the validity check
+## rather than an assumption that `self` survived the await.
+func _apply_face(card_id: String, exhausted: bool) -> void:
+	var texture: Texture2D = await CardTextures.face(card_id)
+	if not is_instance_valid(self) or texture == null:
+		return
+	var material := _flat(Color.WHITE)
+	material.albedo_texture = texture
+	# Exhausted reads as a card turned sideways on the table, which this board cannot do -- the
+	# rotation IS the facing here (see BoardSpace.facing_basis). So it dims instead.
+	material.albedo_color = Color(0.55, 0.55, 0.6) if exhausted else Color.WHITE
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_face.material_override = material
+
+
+## Unshaded: a card face is information, not scenery. The key light is fixed in world space, so a
+## lit face would read bright from seat 0 and dark from seat 1 -- the same card telling the two
+## players different things. The card still CASTS a shadow, which is what grounds it on the tile;
+## it just does not receive one.
+func _flat(colour: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = colour
+	return material
+
+
+## What the wire says about this card right now, and nothing derived from it.
 func _flag_text(inst: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	parts.append(FACING_GLYPH.get(str(inst.get("facing", "N")), "?"))
 	if bool(inst.get("exhausted", false)):
-		parts.append("x")
+		parts.append(tr("ui.label.exhausted"))
 	var damage: int = int(inst.get("damage", 0))
 	if damage > 0:
-		parts.append("dmg %d" % damage)
+		parts.append(tr("ui.label.damage").format({"damage": damage}))
 	return " ".join(parts)

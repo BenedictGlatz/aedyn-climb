@@ -709,11 +709,7 @@ judgement; nothing else can do them.
         signal per message type; no rules, no board, and **no send queue** — a queue would be the
         first piece of client-side game state.
 6. - [x] **The board**, in 3D. See below.
-7. - [ ] **The card scene** (Q54), built from the card JSON. Two generators ride with it: the
-        **frame-row derivation** must be generated or pinned against the Python one rather than
-        rewritten, and the **locale files** need a build step into Godot's translation format.
-        *Done when:* every card in the set renders, and a test fails if the two row derivations
-        disagree.
+7. - [x] **The card scene** (Q54), built from the card JSON. See below.
 8. - [ ] **Card art** — owner. `assets/art/placeholder/` is empty, and the frame is the owner's
         own work. *Done when:* the scene composites real layers rather than coloured rectangles.
 9. - [ ] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
@@ -879,6 +875,56 @@ Two decisions worth writing down:
   person — which is also why **hotseat is not a mode**: two JOINs down one socket and one down
   each of two are the same thing to a `Session`.
 
+
+### Step 7: the card renderer generates the derived half rather than pinning it
+
+Q54 offered two ways to keep the frame-row rule from being written twice: **generate it, or
+pin the two against each other with a test.** The generated arm was taken, so the done
+condition it was written against -- "a test fails if the two row derivations disagree" --
+describes a design that was not built. There is no second derivation. `aedyn_climb.frame` is
+the one implementation, `gen_card_data.py` runs it, and `test_client_data.py` fails if the
+bundle in `client/` is not what running it produces. That is strictly stronger than two
+implementations agreeing, and it is cheaper: nothing has to be kept in step.
+
+**Done when, as built:** every card in the set renders (`godot --path client -- --gallery
+--shot=cards.png`, three pages), and the row an effect prints in is derived exactly once.
+
+**Three things the printed card needed that the data did not have.** All three came off the
+owner's own frame rather than out of the schema, which is worth recording because none of them
+would have been found by reading the JSON:
+
+- the name bar prints **two lines**, so a name and its epithet are two locale keys. Splitting
+  one string at render time fails on a quarter of the Harvesters -- `Dalora the Tactician` has
+  no punctuation to split on -- and a formatting rule hidden inside a translated string is
+  invisible to the translator who has to honour it;
+- declared keywords print **inline in the infinity row**, with the permanent effect, rather
+  than in a strip of their own;
+- a Harvester has a **fourth row**, the DNA row, holding its transformation condition. It is a
+  printed row that is not an effect, so `frame_row()` can never produce it. The English was
+  transcribed from the sheet's `Effect 4` column; the four sentences are the four conditions in
+  `effect_shapes.json`, three Harvesters each.
+
+**The rows are sorted into frame order, not effect order.** Nobb lists only his activated
+Teleport, and his Jump prints above it under the infinity glyph. Coralwhipper's effects happen
+to be listed in frame order already, which is what made this easy to miss.
+
+**The frame is drawn, not composited** -- the owner's call, and the reason is balance rather
+than art: while costs and stats are still moving, a procedural frame shows a JSON change
+immediately with no art pass in between. `--plain-cards` and F2 strip the decoration for
+reading twenty faces in a row. Step 8 swaps the drawing for the real layers; the layout does
+not move when it does.
+
+**The glyphs are drawn for a harder reason.** Godot's default font has nothing dependable for
+the turn arrow or the crossed circle and nothing at all for a DNA helix, so the bundle carries
+the glyph's NAME and `card_glyphs.gd` draws the symbol. Same family of decision as the faked
+tile glow: the thing that would have been easy is the thing that renders differently per
+machine.
+
+**One renderer feeds the board.** The 2D face is baked into a texture once per card id and
+worn by the board pieces and the market, which is what Q54 meant by one implementation rather
+than two -- a later hand or inspector UI is the same scene again. Step 6's ruling survives it
+intact: the face shows the card's PRINTED stats, and `damage` and `exhausted` are drawn over
+the top, because summing modifiers in GDScript would be rules in the client.
 ---
 
 ## Phase 6 — RL `[ ]`

@@ -574,13 +574,42 @@ Two consequences worth stating, because both are easy to get wrong from the data
   `ACTIVATED` and `ON_EXHAUST` and its frame shows exactly three rows, one each — the Strike sits
   under the ∞ and prints its own trigger word.
 
-`frame_row()` in `engine/tools/export_cards.py` is the one implementation; the renderer and the
-client read the same rule rather than each deriving their own.
+`frame_row()` in `engine/src/aedyn_climb/frame.py` is the one implementation. Both consumers
+import it: `export_cards.py` for the balance sheet, and `gen_card_data.py` for the bundle the
+Godot client reads. The client is **handed** the row and never derives one -- Q54 allowed
+either generating it or pinning two derivations against each other, and generating leaves
+nothing to disagree.
 
 Root is always the **green** symbol — buy cost in the top-right corner, gains in effect text. The
 white `(1)` is **not** a price; misreading it as one is what put a phantom 1 Root cost on Nobb's
 Teleport in 1b. So the frame is not merely authoritative over the spreadsheet, it is *parseable*:
 a trigger can be read off the glyph rather than inferred from which column the text sat in.
+
+### A Harvester has a fourth row, and it is not an effect (Phase 5 step 7)
+
+Below the three effect rows, a Harvester prints its **transformation condition** beside a DNA
+glyph. It is a printed row, so it is laid out like one -- but `frame_row()` maps *effects* onto
+rows and there is no effect record behind this one. The text hangs off `transformation` itself,
+as `transformation.text_key`, and the schema requires it wherever a transformation exists.
+
+It is **authored, not generated from `condition`**, for the reason all card text is (Q7): word
+order is exactly what differs between the two target locales. The four printed sentences are
+the four `transformation_conditions` in `effect_shapes.json`, three Harvesters each.
+
+Two more things the printed frame says that the data did not:
+
+- **Declared keywords print inline in the ∞ row**, after the permanent effect's own clause --
+  Root-Induced Nobb reads `Enter: Heal 2. Jump`, one line. A card with keywords and no
+  permanent effect still gets the row: Chomper prints `Conqueror, Taunt` under the ∞ glyph and
+  nothing else.
+- **The rows print in frame order, not in the order the card lists its effects.** Nobb lists
+  only his activated Teleport and his Jump prints above it. Coralwhipper's effects happen to be
+  listed in frame order already, which is what makes this easy to miss.
+
+The name bar prints **two lines** for the same reason this section exists: the frame says
+something the schema did not. `name_key` is the name and `subtitle_key` is the epithet, because
+the twelve epithets are punctuated three different ways and there is no separator that finds
+the break on every card.
 
 ### The frame-legibility principle
 

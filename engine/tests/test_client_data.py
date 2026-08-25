@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -172,3 +173,31 @@ def test_placeholders_survive_the_conversion(csv_keys: dict[str, str]) -> None:
         (REPO_ROOT / "shared" / "locales" / "en.json").read_text(encoding="utf-8"))
     assert csv_keys["ui.label.hits"] == source["ui.label.hits"]
     assert "{directions}" in csv_keys["ui.label.hits"]
+
+
+# --- the client actually compiles against them --------------------------------------------------
+
+def test_godot_compiles_the_card_scene() -> None:
+    """The GDScript half of the same contract, for the scene that reads these two files.
+
+    An import pass rather than `--check-only --script`: the card scene reads the `Cards` autoload,
+    and `--check-only` loads one script without the project's autoloads, so it would fail on every
+    file that touches one. Importing compiles the whole project with the autoloads registered,
+    which is the state the game actually runs in.
+
+    Godot reports a bad script by PRINTING, not by exiting non-zero, so the output is what is
+    asserted on. Skipped where Godot is not installed, which is most CI -- the Python tests above
+    are what enforce the contract there.
+    """
+    godot = shutil.which("godot") or shutil.which("godot4")
+    if not godot:
+        pytest.skip("godot not on PATH")
+
+    result = subprocess.run(
+        [godot, "--headless", "--path", str(REPO_ROOT / "client"), "--import"],
+        capture_output=True, text=True, timeout=300,
+    )
+    output = result.stdout + result.stderr
+    complaints = [line for line in output.splitlines()
+                  if "SCRIPT ERROR" in line or "Parse Error" in line or "Compile Error" in line]
+    assert not complaints, "godot could not compile the client:\n" + "\n".join(complaints)
