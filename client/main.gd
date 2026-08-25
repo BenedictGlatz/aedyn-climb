@@ -8,9 +8,13 @@
 ##
 ##     godot --path client -- --seat=1
 ##     godot --path client -- --shot=board.png
+##     godot --path client -- --gallery --page=1 --shot=cards.png
+##     godot --path client -- --plain-cards
 ##
 ## `--shot` exists because a rendering step cannot be checked by a test that never draws anything,
-## and every remaining Phase 5 step is a rendering step.
+## and every remaining Phase 5 step is a rendering step. `--gallery` is step 7's version of that:
+## it draws the whole card set and talks to no socket at all. `--plain-cards` strips the frame's
+## decoration, which is also F2 at runtime.
 extends Node3D
 
 ## Which seat this client sits in. Step 11 turns this into two JOINs down one socket for hotseat;
@@ -23,9 +27,23 @@ const SHOT_SETTLE_SECONDS := 1.5
 
 @onready var _board: Board = $Board
 
+var _gallery: CardGallery = null
+var _page := 0
+
 
 func _ready() -> void:
 	seat = int(_option("--seat=", str(seat)))
+	CardFace.chrome = not _flag("--plain-cards")
+
+	var shot := _option("--shot=", "")
+	if _flag("--gallery"):
+		# A gallery renders the card set and nothing else. Opening a socket here would make the
+		# one check that needs no server depend on one being up.
+		_open_gallery(int(_option("--page=", "1")) - 1)
+		if shot != "":
+			_capture(shot)
+		return
+
 	Net.opened.connect(_on_opened)
 	Net.closed.connect(_on_closed)
 	Net.server_error.connect(_on_server_error)
@@ -33,9 +51,34 @@ func _ready() -> void:
 	Net.state_received.connect(_on_state_received)
 	Net.open()
 
-	var shot := _option("--shot=", "")
 	if shot != "":
 		_capture(shot)
+
+
+## F2 flips the card frame's decoration on and off. A dev convenience, so a balance pass can read
+## twenty faces without the chrome and then put it back without restarting.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F2:
+		CardFace.chrome = not CardFace.chrome
+		CardTextures.clear()
+		if _gallery:
+			_gallery.show_page(_page)
+		get_viewport().set_input_as_handled()
+
+
+func _open_gallery(page: int) -> void:
+	_page = maxi(0, page)
+	_board.visible = false
+	_gallery = CardGallery.new()
+	$HUD.add_child(_gallery)
+	# One frame, so the Control has been given the viewport's size before it lays cards out
+	# against it.
+	await get_tree().process_frame
+	_gallery.show_page(_page)
+
+
+func _flag(name: String) -> bool:
+	return name in OS.get_cmdline_user_args()
 
 
 func _option(prefix: String, fallback: String) -> String:
@@ -54,10 +97,10 @@ func _on_closed(code: int, reason: String) -> void:
 	print("net: closed (%d) %s" % [code, reason])
 
 
-## The reason is a locale key, and it is logged as one. There is no translation build in the client
-## until step 7, and inventing a sentence for it here is exactly what the i18n rule forbids.
+## The reason is a locale key. Step 7 brought the translation build, so it resolves now -- and it
+## still goes through `tr()` rather than through a sentence written here, which is the i18n rule.
 func _on_server_error(reason: String) -> void:
-	push_warning("server refused: %s" % reason)
+	push_warning("server refused: %s" % tr(reason))
 
 
 func _on_protocol_mismatch(theirs: String) -> void:

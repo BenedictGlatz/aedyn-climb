@@ -42,6 +42,15 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
 
+[internationalization]
+
+; Generated from shared/locales/*.json by engine/tools/gen_translations.py, which writes
+; res://locale/strings.csv; Godot compiles one .translation per column on import, and those
+; are gitignored as build products of a build product. Q54: one source, two consumers -- the
+; engine reads the JSON through aedyn_climb.locale, the client reads this.
+locale/translations=PackedStringArray("res://locale/strings.en.translation")
+
 [autoload]
 
 Net="*res://net/socket.gd"
+Cards="*res://cards/card_db.gd"

@@ -514,6 +514,14 @@
   "ui.label.cost": "{cost} Root",
   "ui.label.turn_of": "turn {turn}",
 
+  "$comment.frame": "The card frame (Phase 5 step 7). Everything the drawn face says in words rather than in a symbol. The stat labels are read by a screen reader and by the gallery render, not printed beside the badges -- the frame shows a sword, a heart and a boot, and the words are what those mean.",
+  "ui.frame.quick": "(Quick)",
+  "ui.frame.attack": "Attack",
+  "ui.frame.hp": "HP",
+  "ui.frame.movement": "Movement",
+  "ui.frame.cost": "Cost in Root",
+  "ui.frame.face_down": "Face down",
+
   "ui.row.own": "your Observation",
   "ui.row.cross": "the opponent's Observation",
 
