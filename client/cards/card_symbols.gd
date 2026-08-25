@@ -18,6 +18,9 @@ const DIRECTORY := "res://assets/art/frame/"
 ## typed -- an untyped loop variable makes the path a Variant and GDScript refuses it.
 const EXTENSIONS: PackedStringArray = [".png", ".webp", ".svg"]
 
+## The outline's thickness, as a fraction of the symbol's drawn size.
+const OUTLINE_WIDTH := 0.055
+
 ## Every symbol the frame can ask for. Present here and missing on disk is fine -- that is the
 ## fallback path -- but a name NOT here is a mistake, because nothing will ever look for it.
 const NAMES := [
@@ -50,7 +53,7 @@ static func texture(name: String) -> Texture2D:
 ## Draw a symbol centred on `centre`, scaled so its LONGER side is `size` -- so a tall symbol and a
 ## wide one beside each other read as the same weight, which is what a row of glyphs needs.
 static func draw_symbol(canvas: CanvasItem, name: String, centre: Vector2, size: float,
-		modulate: Color = Color.WHITE) -> bool:
+		modulate: Color = Color.WHITE, outline: Color = Color.TRANSPARENT) -> bool:
 	var art := texture(name)
 	if art == null:
 		return false
@@ -60,6 +63,17 @@ static func draw_symbol(canvas: CanvasItem, name: String, centre: Vector2, size:
 		return false
 	var scale := size / maxf(source.x, source.y)
 	var drawn := source * scale
+
+	# An outline, drawn as the same texture offset in eight directions behind the real one. Crude,
+	# and the only way to outline arbitrary artwork without a shader -- and it is what stops a
+	# salmon symbol vanishing into a salmon sunset behind it.
+	if outline.a > 0.0:
+		var step := maxf(1.0, size * OUTLINE_WIDTH)
+		for angle in range(8):
+			var offset := Vector2(step, 0.0).rotated(TAU * float(angle) / 8.0)
+			canvas.draw_texture_rect(art, Rect2(centre - drawn * 0.5 + offset, drawn), false,
+				outline)
+
 	canvas.draw_texture_rect(art, Rect2(centre - drawn * 0.5, drawn), false, modulate)
 	return true
 

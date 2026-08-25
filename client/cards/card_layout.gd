@@ -26,6 +26,13 @@ const BORDER := 0.028            ## the dark edge, in fractions of the card's WI
 const CORNER := 0.115            ## how far the corner notch reaches in from each corner
 const TOOTH := 0.105             ## how wide a notch's base is, along the edge it sits on
 const TOOTH_DEPTH := 0.075       ## and how far it juts inward
+const TOOTH_PITCH := 0.92        ## the gap between two arrows of one direction, as a fraction of
+                                 ## TOOTH -- slightly under 1 so a reach of 2 reads as one group
+
+## The lighter band just inside the dark border, which the arrows meet. Two frames, not one: the
+## outer one is the card's edge and the inner one is the art's, and an arrow spanning between them
+## is what makes it look fixed to the card rather than floating on it.
+const INNER_BORDER := 0.008
 const ART_BOTTOM := 0.575        ## where the art panel ends and the name bar begins
 const NAME_BAR_BOTTOM := 0.678   ## and where the name bar ends and the rows begin
 const GLYPH_COLUMN := 0.155      ## the left-hand column of the text box, in fractions of the WIDTH
@@ -49,7 +56,7 @@ const ROW_TEXT_SIZE := 0.027
 const ROW_TEXT_FLOOR := 0.66
 
 ## The buy cost badge, as a fraction of the card's height.
-const COST_SIZE := 0.052
+const COST_SIZE := 0.062
 
 ## A stat badge, as a fraction of the NAME BAR's height, and the gap between two of them.
 const STAT_BADGE := 0.62
@@ -73,11 +80,25 @@ const FRAME := Color(0.11, 0.11, 0.13)          ## the dark border and the chevr
 ## bar is beige on Adamant Pear's pond and green on Nobb's forest. So both of these are
 ## translucent, and the artwork has to stay legible under the text at these alphas.
 const PANEL := Color(0.10, 0.11, 0.12, 0.82)    ## the text box behind the printed rows
-const NAME_BAR_ALPHA := 0.72                    ## how much of the faction colour the bar carries
+const NAME_BAR_ALPHA := 0.88                    ## how much of the faction colour the bar carries
 const ART_DIM := Color(0.0, 0.0, 0.0, 0.28)     ## takes the art down under the lower two thirds
 const RULE := Color(1.0, 1.0, 1.0, 0.14)        ## the hairline between two rows
-const INK := Color(0.96, 0.96, 0.94)            ## every printed word
-const INK_DIM := Color(0.96, 0.96, 0.94, 0.72)  ## the subtitle, which is quieter than the name
+const INK := Color(0.96, 0.96, 0.94)            ## effect text, on the dark text box
+const INK_DIM := Color(0.96, 0.96, 0.94, 0.72)
+
+## The name bar is light, so the name on it is DARK -- the same grey as the border, which is what
+## ties the two together. The subtitle is the same colour carrying less weight.
+const NAME_INK := Color(0.13, 0.13, 0.15)
+const NAME_INK_DIM := Color(0.13, 0.13, 0.15, 0.66)
+
+## The light inner frame, and the outline that lifts a symbol or a number off whatever is behind
+## it. Grey rather than black: an outline that reads as a shadow competes with the artwork.
+const INNER := Color(0.88, 0.89, 0.90, 0.55)
+const OUTLINE := Color(0.29, 0.30, 0.32)
+
+## How much white goes into the faction colour on the name bar. The bar has to stay light enough
+## for dark text, whatever the art behind it is doing.
+const NAME_BAR_LIFT := 0.14
 
 ## Attack reads warm and summon reads cool, so the two are never told apart by position -- which
 ## matters most on the board, where a card is small and seen at an angle. The salmon is taken off

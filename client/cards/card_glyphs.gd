@@ -40,7 +40,8 @@ static func draw_glyph(canvas: CanvasItem, name: String, centre: Vector2, size: 
 	# The owner's artwork wins wherever it exists. These drawings were always scaffolding for it,
 	# and they stay only so a fresh clone -- or a symbol not drawn yet -- still renders a card.
 	# Drawn unmodulated: the symbols carry their own colour.
-	if CardSymbols.draw_symbol(canvas, name, centre, size * 1.15):
+	if CardSymbols.draw_symbol(canvas, name, centre, size * 1.15, Color.WHITE,
+			CardLayout.OUTLINE):
 		return
 
 	match name:

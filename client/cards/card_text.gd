@@ -30,7 +30,7 @@ static func row_text(row: Dictionary, keywords: PackedStringArray, is_first_perm
 	if is_first_permanent and not keywords.is_empty():
 		var names: PackedStringArray = []
 		for keyword in keywords:
-			names.append(db.keyword_name(keyword))
+			names.append(db.keyword_name(keyword).to_upper())
 		parts.append(", ".join(names))
 
 	return " ".join(parts)
@@ -48,7 +48,7 @@ static func _localised(key: String) -> String:
 	return "" if key == "" else TranslationServer.translate(key)
 
 
-## Wrap every keyword name that appears in `text` in BBCode bold.
+## Wrap every keyword name that appears in `text` in BBCode bold, in CAPS.
 ##
 ## Cosmetic, and deliberately forgiving: cards inflect what they print (`Gain Root` becomes `Gain
 ## 1 Root`), locales word things differently, and a name that fails to match simply stays plain.
@@ -81,7 +81,9 @@ static func _bold_occurrences(text: String, needle: String) -> String:
 		var after := rest[after_index] if after_index < rest.length() else " "
 		var whole := not _is_word_character(before) and not _is_word_character(after)
 		var found := rest.substr(at, needle.length())
-		out += rest.substr(0, at) + ("[b]%s[/b]" % found if whole else found)
+		# Bold AND upper case: the printed frame writes a keyword as SHOOT HIGH, LIE IN WAIT, so a
+		# player finds the glossary word without having to parse the sentence around it.
+		out += rest.substr(0, at) + ("[b]%s[/b]" % found.to_upper() if whole else found)
 		rest = rest.substr(after_index)
 	return out
 

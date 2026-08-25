@@ -69,5 +69,25 @@ func show_page(page: int) -> void:
 	add_child(caption)
 
 
+## One card, as big as the window allows. This is how a drawn card gets compared against the
+## printed one it is meant to match -- a grid of twenty-four is the wrong tool for checking
+## whether an arrow meets the inner border.
+func show_one(card_id: String) -> void:
+	for child in get_children():
+		if child is CardFace or child is Label:
+			child.queue_free()
+
+	if not Cards.has(card_id):
+		push_warning("gallery: no card %s" % card_id)
+		return
+
+	var height := size.y - PAD * 2.0
+	var face := CardFace.new()
+	face.size = Vector2(height * CardLayout.ASPECT, height)
+	face.position = Vector2((size.x - face.size.x) * 0.5, PAD)
+	add_child(face)
+	face.show_card(card_id)
+
+
 func pages() -> int:
 	return int(ceil(float(Cards.ids().size()) / float(COLUMNS * ROWS)))

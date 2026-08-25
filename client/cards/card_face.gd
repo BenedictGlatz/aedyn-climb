@@ -63,8 +63,8 @@ func _build() -> void:
 	# printed card does.
 	add_child(_frame)
 
-	_name = _make_label(CardLayout.NAME_SIZE, CardLayout.INK)
-	_subtitle = _make_label(CardLayout.SUBTITLE_SIZE, CardLayout.INK_DIM)
+	_name = _make_label(CardLayout.NAME_SIZE, CardLayout.NAME_INK)
+	_subtitle = _make_label(CardLayout.SUBTITLE_SIZE, CardLayout.NAME_INK_DIM)
 	_stats = CardBadges.new()
 	_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stats)

@@ -9,6 +9,7 @@
 ##     godot --path client -- --seat=1
 ##     godot --path client -- --shot=board.png
 ##     godot --path client -- --gallery --page=1 --shot=cards.png
+##     godot --path client -- --gallery --card=coral_koi_dragon --shot=one.png
 ##     godot --path client -- --plain-cards
 ##
 ## `--shot` exists because a rendering step cannot be checked by a test that never draws anything,
@@ -76,7 +77,11 @@ func _open_gallery(page: int) -> void:
 	# One frame, so the Control has been given the viewport's size before it lays cards out
 	# against it.
 	await get_tree().process_frame
-	_gallery.show_page(_page)
+	var one := _option("--card=", "")
+	if one != "":
+		_gallery.show_one(one)
+	else:
+		_gallery.show_page(_page)
 
 
 func _flag(name: String) -> bool:

@@ -55,6 +55,8 @@ func _draw_stats() -> void:
 
 ## A Harvester and every starter card cost nothing -- they are chosen before the game or created
 ## during it, never bought -- so a null cost prints no badge at all rather than a zero.
+## The buy cost sits on a dark rounded plate in the corner, the way the printed frame does it --
+## which is what makes a green symbol legible over sky, over rock, or over a bright sunset.
 func _draw_cost() -> void:
 	# `null`, not zero, is what "does not cost anything" looks like. Tested against null rather
 	# than against a type: Godot's JSON parser hands every number back as a float, so an integer
@@ -63,7 +65,18 @@ func _draw_cost() -> void:
 		return
 	var badge := size.y * CardLayout.COST_SIZE
 	# Top-right corner of the card, inside the chevron cut rather than under it.
-	var centre := Vector2(size.x - badge * 0.85, badge * 0.85)
+	var centre := Vector2(size.x - badge * 0.9, badge * 0.9)
+
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = CardLayout.FRAME
+	var radius := int(badge * 0.42)
+	plate.corner_radius_top_left = radius
+	plate.corner_radius_top_right = radius
+	plate.corner_radius_bottom_left = radius
+	plate.corner_radius_bottom_right = radius
+	var half := Vector2(badge * 0.92, badge * 0.95)
+	plate.draw(get_canvas_item(), Rect2(centre - half, half * 2.0))
+
 	_badge(centre, badge, CardLayout.ROOT, int(_card["cost"]), "circle", "root")
 
 
@@ -71,7 +84,8 @@ func _draw_cost() -> void:
 ## The number goes on top either way -- values vary per card, so no badge can have one baked in.
 func _badge(centre: Vector2, badge: float, colour: Color, value: int, shape: String,
 		symbol: String) -> void:
-	if not CardSymbols.draw_symbol(self, symbol, centre, badge * 1.25):
+	if not CardSymbols.draw_symbol(self, symbol, centre, badge * 1.25, Color.WHITE,
+			CardLayout.OUTLINE):
 		match shape:
 			"triangle": _triangle(centre, badge, colour)
 			"heart": _heart(centre, badge, colour)
@@ -110,8 +124,8 @@ func _number(centre: Vector2, badge: float, value: int) -> void:
 	var measured := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
 	var origin := centre + Vector2(-measured.x * 0.5,
 		font.get_ascent(font_size) * 0.5 - font.get_descent(font_size) * 0.3)
-	# An outline, because a light number on a light-ish badge is the one place this frame gets
-	# hard to read at board size.
+	# A grey outline, matching the one on the symbol under it. Without it a light number on a
+	# light-ish badge is the one place this frame gets hard to read at board size.
 	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size,
-		maxi(1, font_size / 8), CardLayout.FRAME)
+		maxi(1, font_size / 7), CardLayout.OUTLINE)
 	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, CardLayout.INK)

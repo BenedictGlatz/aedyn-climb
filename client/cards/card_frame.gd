@@ -59,7 +59,9 @@ func _draw_ground(box: Rect2, faction: Color) -> void:
 	draw_rect(Rect2(inner.position.x, top, inner.size.x, inner.end.y - top),
 		CardLayout.ART_DIM, true)
 
-	var bar := faction if _chrome else Color(0.2, 0.2, 0.22)
+	# Lifted toward white before it is glazed on. The name printed on it is DARK -- the same grey
+	# as the border -- so the bar has to stay light whatever the art behind it is doing.
+	var bar := faction.lerp(Color.WHITE, CardLayout.NAME_BAR_LIFT) if _chrome 		else Color(0.78, 0.78, 0.80)
 	bar.a = CardLayout.NAME_BAR_ALPHA
 	draw_rect(Rect2(inner.position.x, top, inner.size.x,
 		box.size.y * (CardLayout.NAME_BAR_BOTTOM - CardLayout.ART_BOTTOM)), bar, true)
@@ -69,8 +71,8 @@ func _draw_ground(box: Rect2, faction: Color) -> void:
 		CardLayout.PANEL, true)
 
 
-## The dark edge, notched at eight fixed positions -- the four edge midpoints and the four
-## corners, one per direction. The notches are part of the FRAME and are always cut, whether the
+## The card's two frames: the dark outer edge, notched at eight fixed positions, and a lighter
+## inner band around the art. The notches are part of the FRAME and are always cut, whether the
 ## card reaches that way or not; `_draw_patterns` only colours them in.
 ##
 ## That is the whole reason the border is readable across a table: a player checks whether the
@@ -82,64 +84,94 @@ func _draw_border(box: Rect2) -> void:
 	draw_rect(Rect2(0.0, 0.0, edge, box.size.y), CardLayout.FRAME, true)
 	draw_rect(Rect2(box.size.x - edge, 0.0, edge, box.size.y), CardLayout.FRAME, true)
 
+	# An empty direction gets its notch here. A direction the card DOES reach gets one notch per
+	# arrow instead, cut where that arrow sits -- otherwise a reach of 2 leaves an unfilled notch
+	# stranded between its own two arrows.
 	for direction in CardLayout.DIRECTIONS:
-		draw_colored_polygon(_notch(box, direction, 1.0, 0.0), CardLayout.FRAME)
+		if _run(direction).is_empty():
+			draw_colored_polygon(_notch(box, direction, 1.0, 0.0), CardLayout.FRAME)
+
+	# The inner band, drawn AFTER the notches so an arrow appears to meet it rather than cross it.
+	# It encloses the ART and the name bar, and stops where the text box begins -- the rows have
+	# their own edges, and running it round them too would put three frames on one card.
+	var inner := box.size.x * CardLayout.INNER_BORDER
+	draw_rect(Rect2(edge, edge, box.size.x - edge * 2.0,
+		box.size.y * CardLayout.NAME_BAR_BOTTOM - edge), CardLayout.INNER, false, inner)
 
 
-## One notch, as a polygon. `scale_by` shrinks it toward its own tip so a coloured marker sits
-## inside the dark notch rather than covering it; `depth` pushes it further in, which is how a
-## reach of 2 draws a second marker behind the first.
+## One notch, as a polygon. `scale_by` shrinks it toward its own base so a coloured arrow sits
+## inside the dark notch rather than covering it; `slide` moves it ALONG the edge, which is how a
+## reach of 2 draws its second arrow beside the first rather than behind it.
 ##
 ## A corner notch is a CHAMFER -- the triangle that takes the corner off. An edge notch is a tooth
 ## with its base on the edge and its tip pointing inward. Two shapes, because a corner and a
 ## straight run are not the same cut, which is what the printed frame does.
-func _notch(box: Rect2, direction: String, scale_by: float, depth: float) -> PackedVector2Array:
+func _notch(box: Rect2, direction: String, scale_by: float, slide: float) -> PackedVector2Array:
 	var anchor: Vector2 = CardLayout.DIRECTION_ANCHOR[direction]
 	var at := Vector2(anchor.x * box.size.x, anchor.y * box.size.y)
 	var inward: Vector2 = CardLayout.inward(direction)
-	var reach := box.size.x * CardLayout.CORNER
+	var along := Vector2(-inward.y, inward.x)
 
 	if CardLayout.is_corner(direction):
-		# The chamfer: a right triangle at the corner, with its hypotenuse facing the middle.
+		var reach := box.size.x * CardLayout.CORNER
 		var along_x := Vector2(reach * signf(inward.x), 0.0)
 		var along_y := Vector2(0.0, reach * signf(inward.y))
-		var origin := at + inward * depth
+		var origin := at + along * slide
 		var tip := origin + (along_x + along_y) * (1.0 - scale_by) * 0.5
-		return PackedVector2Array([
-			tip, tip + along_x * scale_by, tip + along_y * scale_by,
-		])
+		return PackedVector2Array([tip, tip + along_x * scale_by, tip + along_y * scale_by])
 
-	# The tooth: base on the edge, tip pointing inward.
 	var half := box.size.x * CardLayout.TOOTH * 0.5 * scale_by
 	var tooth := box.size.x * CardLayout.TOOTH_DEPTH * scale_by
-	var along := Vector2(-inward.y, inward.x)
-	var base := at + inward * depth
+	var base := at + along * slide
 	return PackedVector2Array([
 		base - along * half, base + along * half, base + inward * tooth,
 	])
 
 
-## Colour the notches this card reaches through. Attack first, then summon behind it, so the two
-## nest rather than fight for the same notch -- Marco is the only card in the set that reaches
-## both ways in one direction, and Beetle Matriarch the shape that reaches 2 in one.
+## Colour the notches this card reaches through.
+##
+## **Reach is drawn side by side, not nested.** `E=2` is two arrows next to each other along the
+## right edge, which is how the printed Coral Koi-Dragon says it. Reach is always contiguous --
+## `2` means distance 1 AND 2 -- so a run of `n` arrows can only mean "out to n". There is no way
+## to draw a gap, which is exactly why a range gap is a keyword (Blind Spot) and never a pattern.
+##
+## Attack and summon share one run when a card reaches both ways in one direction, which only
+## Marco does. Building the run as a list first is what keeps that case from needing its own rule.
 func _draw_patterns(box: Rect2) -> void:
-	var attack: Variant = _card.get("attack_pattern")
-	var summon: Variant = _card.get("summon_pattern")
-	var step := box.size.x * CardLayout.TOOTH_DEPTH * 0.85
+	var pitch := box.size.x * CardLayout.TOOTH * CardLayout.TOOTH_PITCH
 
 	for direction in CardLayout.DIRECTIONS:
-		var layer := 0
+		var run := _run(direction)
+		# Centred on the notch, so one arrow sits where the notch is and two straddle it evenly.
+		for index in run.size():
+			var slide := (float(index) - float(run.size() - 1) * 0.5) * pitch
+			_arrow(box, direction, slide, run[index])
+
+
+## The arrows one direction carries, in the order they are drawn outward: attack first, then
+## summon. A list rather than two numbers, so the one card that reaches BOTH ways in a single
+## direction -- Marco -- needs no rule of its own.
+func _run(direction: String) -> Array[Color]:
+	var run: Array[Color] = []
+	for pattern_and_colour in [[_card.get("attack_pattern"), CardLayout.ATTACK],
+			[_card.get("summon_pattern"), CardLayout.SUMMON]]:
+		var pattern: Variant = pattern_and_colour[0]
 		# `null` means the card has no such pattern at all, which is not the same as one that
 		# reaches nowhere: normal Nobb HAS a summon step and it reaches nothing. Both colour no
 		# notches -- the distinction lives in the rules, not in the art.
-		for pattern_and_colour in [[attack, CardLayout.ATTACK], [summon, CardLayout.SUMMON]]:
-			var pattern: Variant = pattern_and_colour[0]
-			if typeof(pattern) != TYPE_DICTIONARY:
-				continue
-			var colour: Color = pattern_and_colour[1]
-			# Reach is always contiguous -- `N=2` means distance 1 AND 2 -- so `n` nested marks
-			# can only mean "out to n". There is no way to draw a gap, which is exactly why a
-			# range gap is a keyword (Blind Spot) and never a pattern.
-			for _step in range(int((pattern as Dictionary).get(direction, 0))):
-				draw_colored_polygon(_notch(box, direction, 0.66, float(layer) * step), colour)
-				layer += 1
+		if typeof(pattern) != TYPE_DICTIONARY:
+			continue
+		for _step in range(int((pattern as Dictionary).get(direction, 0))):
+			run.append(pattern_and_colour[1])
+	return run
+
+
+## An arrow, outlined. The outline is a slightly larger polygon in grey behind the fill -- it is
+## what stops a salmon arrow disappearing into a salmon sunset behind it.
+func _arrow(box: Rect2, direction: String, slide: float, colour: Color) -> void:
+	# Its own notch cut in the frame, then the arrow inside it. The fill is most of the notch and
+	# the outline only its edge -- the other way round reads as a grey arrow with a coloured
+	# centre, which is what a thick rim looks like at board size.
+	draw_colored_polygon(_notch(box, direction, 1.0, slide), CardLayout.FRAME)
+	draw_colored_polygon(_notch(box, direction, 0.88, slide), CardLayout.OUTLINE)
+	draw_colored_polygon(_notch(box, direction, 0.76, slide), colour)
