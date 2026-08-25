@@ -764,6 +764,46 @@ skill, so the camera stays high enough to count tiles between two cards.
   from seat 0 and dark from seat 1 — the same card telling the two players different things. The
   card still *casts* a shadow, which is what grounds it on its tile.
 
+**The set, added after the first board rendered.** Prompted by a Master Duel screenshot and the
+owner's board painting. The diagnosis worth keeping is that the gap was never the quality of the
+painting: **a flat image cannot occlude anything**, so it reads as a decal at any resolution. Depth
+comes from objects at different distances. So the tiles became solid slabs with a top edge for the
+light to catch, the playfield got a plinth and a frame, a rim light was added behind, and the
+painting was moved to a curved wall in the distance with the arena floating in front of it.
+`arena.gd` owns all of it, split from `board.gd` so set dressing cannot end up depending on a card.
+
+**Framing is one setting in three parts, and the parts fight.** Where the eye *is* decides how the
+board reads -- depth compresses by sin(angle), so the ~40 degrees here keeps 64% of true depth and
+a row stays countable. Where the eye *looks* is then free, and aiming above the board is what makes
+room for a background at no cost to the foreshortening; but tilting up raises the bottom of the
+frame, so distance and FOV have to pay for it or the near tile row crops. Moving any one of the
+three alone breaks the other two.
+
+**One thing that cannot be tuned away**, written down so it is not rediscovered: looking down at a
+board, the window past its far edge is inherently **wide and short**, and that aspect comes from
+the FOV and the tilt -- moving a backdrop nearer or further does not change it. A 3:2 painting can
+never fill the background here. Only a band of it is ever visible, and the backdrop's placement is
+the choice of which band.
+
+**Three renderer traps, each of which looked like something else:**
+
+- **Fog paints over the sky.** The sky sits at infinite depth, so fog applies to it at full
+  strength by default and it stops being a sky at all. Past the open bottom of the backdrop it
+  showed as a large pale dome that no amount of retuning the sky's own colours touched.
+  `fog_sky_affect = 0` -- fog belongs on the geometry.
+- **Texture `v` runs down from the top of the image.** A fade meant to sink the painting's waterline
+  into atmosphere darkened the sky instead, and looked exactly like a fade that had not been
+  applied.
+- **Seam count has to be chosen against the seat count.** Two seats 180 degrees apart and a
+  backdrop wrapped three times puts seams 120 degrees apart, and one seat stares straight down a
+  join. Two wraps turned a quarter turn puts both seams on the flanks and centres a whole copy of
+  the picture behind each end of the board.
+
+**Art lives outside the Godot project and is copied in** by `engine/tools/sync_assets.py`, since
+Godot cannot import across its own project boundary. `client/assets/` is a gitignored build
+product. The backdrop is capped at 2048px on import: the source is 5376x3584, which is ~77 MB of
+VRAM uncompressed and would not survive web export.
+
 **Glow is faked, deliberately.** Tile frames are drawn with an additive shader rather than by the
 Environment's glow, because glow support in the Compatibility renderer cannot be relied on and
 Compatibility is what web export requires. It looks like glow on any renderer and costs nothing.

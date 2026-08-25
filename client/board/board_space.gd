@@ -19,13 +19,39 @@ extends RefCounted
 
 const TILE_SIZE := 1.0
 
-## How far the camera stands back, and how high. The angle these make -- about 49 degrees above
-## the table -- is a **legibility rule, not a taste**. A shallower, more cinematic tilt is the
-## Master Duel look, but Master Duel has ten zones in two rows and position barely matters there.
-## This board is thirty tiles and positioning is meant to be the skill, so the camera stays high
-## enough that a player can still count tiles between two cards.
-const CAMERA_DISTANCE := 5.0
-const CAMERA_HEIGHT := 5.8
+## How far the camera stands back, and how high.
+##
+## **Where the eye is decides how the board reads; where it looks decides what else is in frame.**
+## Those are separate, and conflating them is what made the first two attempts at this fail. Depth
+## on the table compresses by sin(angle-of-eye), so the ~40 degrees these two make keeps 64% of
+## true depth -- a row stays countable, which on a thirty-tile board where positioning is the skill
+## is the thing that must not be traded away.
+##
+## Aiming is then free. Looking at the board's centre fills the whole frame with board and leaves
+## nowhere for a background to be; looking ABOVE it drops the board into the lower frame and brings
+## the horizon in, at no cost to the foreshortening at all. That is how Master Duel frames its
+## field, and it is why this camera can be steep and still have a sky in it.
+##
+## The standoff is what pays for the aim: with the view tilted up, the bottom of the frame rises,
+## and the board falls out of it unless the camera backs off and the lens widens. Distance, aim and
+## FOV are **one setting in three parts** -- moving any one alone will crop the board or shrink it.
+## The binding constraint is that the NEAR TILE ROW must be fully in frame, because it is played
+## on; the plinth edge in front of it is allowed to crop, which is where the HUD goes anyway.
+##
+## One thing that cannot be fixed by tuning, so it is written down rather than rediscovered: with
+## the view tilted down, the window past the far edge of the board is inherently **wide and short**
+## -- its aspect comes from the FOV and the tilt, and moving the backdrop nearer or further does
+## not change it. A 3:2 painting can therefore never fill the background here; only a band of it is
+## ever visible, and the backdrop is placed to choose which band that is.
+const CAMERA_DISTANCE := 6.4
+const CAMERA_HEIGHT := 5.5
+
+## How far above the board centre the camera looks. Raising this tilts the view up: more sky, and
+## the board sits lower in frame. It changes nothing about how the board itself reads.
+const CAMERA_AIM_HEIGHT := 1.9
+
+## Vertical field of view. See the note above: this is the third part of the framing.
+const CAMERA_FOV := 58.0
 
 ## How far a card piece leans back from the table, in degrees. Flat on the table is authentic to
 ## the physical game, but across six rows the far ones foreshorten into nothing; upright reads
@@ -33,7 +59,7 @@ const CAMERA_HEIGHT := 5.8
 const PIECE_LEAN_DEGREES := 65.0
 
 ## Height of a piece's centre above the table, so it stands on the tile rather than through it.
-const PIECE_RISE := 0.45
+const PIECE_RISE := 0.48
 
 
 ## The centre of tile (x, y), on the table plane.
@@ -62,7 +88,8 @@ static func on_board(tile: Vector2i) -> bool:
 static func camera_transform(seat: int) -> Transform3D:
 	var side := 1.0 if seat == 0 else -1.0
 	var eye := Vector3(0.0, CAMERA_HEIGHT, CAMERA_DISTANCE * side)
-	return Transform3D(Basis(), eye).looking_at(Vector3.ZERO, Vector3.UP)
+	var aim := Vector3(0.0, CAMERA_AIM_HEIGHT, 0.0)
+	return Transform3D(Basis(), eye).looking_at(aim, Vector3.UP)
 
 
 ## How a card piece is oriented for a seat: leaned back off the table and turned to face whichever

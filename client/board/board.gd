@@ -1,4 +1,8 @@
-## The table: the art plane, the thirty tiles, the lighting, the camera, and the pieces on it.
+## The play surface: the camera, the thirty tiles, and the pieces standing on them.
+##
+## The *place* -- plinth, frame, backdrop, lighting -- is `arena.gd`, hung underneath this one.
+## Splitting them keeps set dressing out of the file that reads state, so nothing decorative can
+## end up depending on a card.
 ##
 ## It listens to `Net.state_received` and redraws. It decides nothing -- every card it shows is one
 ## the engine put on a tile, and the tiles it lights are the ones step 9 will read out of `legal`.
@@ -9,12 +13,6 @@
 class_name Board
 extends Node3D
 
-## Where the board art is looked for. Missing is a normal state -- the table falls back to a flat
-## colour so the board is usable before any art exists. See engine/tools/sync_assets.py.
-const TABLE_ART := "res://assets/art/board/board.png"
-
-const TABLE_COLOUR := Color(0.09, 0.13, 0.12)
-
 var _tiles: Dictionary = {}          ## Vector2i -> BoardTile
 var _pieces: Node3D
 var _camera: Camera3D
@@ -22,8 +20,8 @@ var _seat: int = -1
 
 
 func _ready() -> void:
-	_build_environment()
-	_build_table()
+	_build_arena()
+	_build_camera()
 	_build_tiles()
 	_pieces = Node3D.new()
 	_pieces.name = "Pieces"
@@ -32,57 +30,19 @@ func _ready() -> void:
 	Net.state_received.connect(_on_state_received)
 
 
-func _build_environment() -> void:
+func _build_arena() -> void:
+	var arena := Arena.new()
+	arena.name = "Arena"
+	add_child(arena)
+
+
+func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "Camera3D"
-	_camera.fov = 50.0
+	# Wide, and not for style: the tilted-up aim needs the vertical window to still reach the
+	# near edge of the plinth. See BoardSpace's camera notes.
+	_camera.fov = BoardSpace.CAMERA_FOV
 	add_child(_camera)
-
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.03, 0.05, 0.07)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.55, 0.62, 0.72)
-	environment.ambient_light_energy = 0.45
-	# Fog thins the far end of the board, which is most of what sells depth on a flat table.
-	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.05, 0.09, 0.13)
-	environment.fog_density = 0.015
-
-	var world := WorldEnvironment.new()
-	world.environment = environment
-	add_child(world)
-
-	# One light. Web export is Compatibility and single-threaded; the shadow under a piece is
-	# what makes it read as standing on the tile, and a second light buys nothing for that.
-	var key := DirectionalLight3D.new()
-	key.name = "KeyLight"
-	key.light_energy = 1.15
-	key.shadow_enabled = true
-	key.rotation_degrees = Vector3(-58.0, -35.0, 0.0)
-	add_child(key)
-
-
-func _build_table() -> void:
-	var plane := PlaneMesh.new()
-	# A margin past the last tile, so the board art reads as a table rather than as a cut-out.
-	plane.size = Vector2(Protocol.BOARD_WIDTH + 1.6, Protocol.BOARD_HEIGHT + 1.6) \
-		* BoardSpace.TILE_SIZE
-
-	var material := StandardMaterial3D.new()
-	material.albedo_color = TABLE_COLOUR
-	material.roughness = 0.85
-	if ResourceLoader.exists(TABLE_ART):
-		material.albedo_texture = load(TABLE_ART)
-		material.albedo_color = Color.WHITE
-	else:
-		print("board: no art at %s; using a flat table" % TABLE_ART)
-
-	var table := MeshInstance3D.new()
-	table.name = "Table"
-	table.mesh = plane
-	table.material_override = material
-	add_child(table)
 
 
 func _build_tiles() -> void:
@@ -137,8 +97,9 @@ func _refresh(state: Dictionary) -> void:
 	for tile in occupants:
 		var inst: Dictionary = occupants[tile]
 		var piece := CardPiece.new(_seat)
+		# Stand on the slab's top face, not on the board plane the slab sits in.
 		piece.position = BoardSpace.world_of(tile.x, tile.y) \
-			+ Vector3(0.0, BoardSpace.PIECE_RISE, 0.0)
+			+ Vector3(0.0, BoardTile.SURFACE + BoardSpace.PIECE_RISE, 0.0)
 		_pieces.add_child(piece)
 		piece.show_instance(inst)
 

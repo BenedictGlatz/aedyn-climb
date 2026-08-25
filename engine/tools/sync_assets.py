@@ -28,7 +28,7 @@ DESTINATION = REPO_ROOT / "client" / "assets" / "art"
 
 #: What Godot can actually import. Anything else in `assets/` is a working file -- a layered
 #: source, a note -- and copying it in would only make the client's import list confusing.
-SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".ogg", ".wav"}
+SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".exr", ".hdr", ".ogg", ".wav"}
 
 
 def changed(source: Path, destination: Path) -> bool:
