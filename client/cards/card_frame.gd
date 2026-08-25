@@ -16,6 +16,10 @@
 class_name CardFrame
 extends Control
 
+## How much of a notch the coloured arrow fills. Under 1 so the dark cut stays visible
+## around it, which is what fixes the arrow to the border rather than floating it.
+const ARROW := 0.74
+
 var _card: Dictionary = {}
 
 ## The dev toggle (`--plain-cards`, or F2 at runtime). With the chrome off the face keeps its
@@ -54,8 +58,14 @@ func _draw_ground(box: Rect2, faction: Color) -> void:
 	var top := box.size.y * CardLayout.ART_BOTTOM
 	var inner := Rect2(inset, inset, box.size.x - inset * 2.0, box.size.y - inset * 2.0)
 
-	# Everything below the art is dimmed first, so the two glazes sit on a consistent ground
-	# whether the art behind them is a bright sky or a dark forest floor.
+	# The light frame round the PICTURE, drawn first so everything else covers it. It is the one
+	# light-grey line on the card, and it must not appear to cross the name bar.
+	var line := box.size.x * CardLayout.INNER_BORDER
+	draw_rect(Rect2(inset, inset, inner.size.x, top - inset), CardLayout.INNER, false, line)
+
+	# Everything below the art is dimmed, so the glazes sit on a consistent ground whether the art
+	# behind them is a bright sky or a dark forest floor. The rows draw their own light bands on
+	# top of this; what shows between them is the artwork, held back.
 	draw_rect(Rect2(inner.position.x, top, inner.size.x, inner.end.y - top),
 		CardLayout.ART_DIM, true)
 
@@ -63,12 +73,11 @@ func _draw_ground(box: Rect2, faction: Color) -> void:
 	# as the border -- so the bar has to stay light whatever the art behind it is doing.
 	var bar := faction.lerp(Color.WHITE, CardLayout.NAME_BAR_LIFT) if _chrome 		else Color(0.78, 0.78, 0.80)
 	bar.a = CardLayout.NAME_BAR_ALPHA
-	draw_rect(Rect2(inner.position.x, top, inner.size.x,
-		box.size.y * (CardLayout.NAME_BAR_BOTTOM - CardLayout.ART_BOTTOM)), bar, true)
-
-	var rows_top := box.size.y * CardLayout.NAME_BAR_BOTTOM
-	draw_rect(Rect2(inner.position.x, rows_top, inner.size.x, inner.end.y - rows_top),
-		CardLayout.PANEL, true)
+	var bar_box := Rect2(inner.position.x, top, inner.size.x,
+		box.size.y * (CardLayout.NAME_BAR_BOTTOM - CardLayout.ART_BOTTOM))
+	draw_rect(bar_box, bar, true)
+	# ...and its own dark edge, the same grey as the border.
+	draw_rect(bar_box, CardLayout.FRAME, false, line)
 
 
 ## The card's two frames: the dark outer edge, notched at eight fixed positions, and a lighter
@@ -91,12 +100,6 @@ func _draw_border(box: Rect2) -> void:
 		if _run(direction).is_empty():
 			draw_colored_polygon(_notch(box, direction, 1.0, 0.0), CardLayout.FRAME)
 
-	# The inner band, drawn AFTER the notches so an arrow appears to meet it rather than cross it.
-	# It encloses the ART and the name bar, and stops where the text box begins -- the rows have
-	# their own edges, and running it round them too would put three frames on one card.
-	var inner := box.size.x * CardLayout.INNER_BORDER
-	draw_rect(Rect2(edge, edge, box.size.x - edge * 2.0,
-		box.size.y * CardLayout.NAME_BAR_BOTTOM - edge), CardLayout.INNER, false, inner)
 
 
 ## One notch, as a polygon. `scale_by` shrinks it toward its own base so a coloured arrow sits
@@ -106,7 +109,8 @@ func _draw_border(box: Rect2) -> void:
 ## A corner notch is a CHAMFER -- the triangle that takes the corner off. An edge notch is a tooth
 ## with its base on the edge and its tip pointing inward. Two shapes, because a corner and a
 ## straight run are not the same cut, which is what the printed frame does.
-func _notch(box: Rect2, direction: String, scale_by: float, slide: float) -> PackedVector2Array:
+func _notch(box: Rect2, direction: String, scale_by: float, slide: float,
+		outward: bool = false) -> PackedVector2Array:
 	var anchor: Vector2 = CardLayout.DIRECTION_ANCHOR[direction]
 	var at := Vector2(anchor.x * box.size.x, anchor.y * box.size.y)
 	var inward: Vector2 = CardLayout.inward(direction)
@@ -120,12 +124,17 @@ func _notch(box: Rect2, direction: String, scale_by: float, slide: float) -> Pac
 		var tip := origin + (along_x + along_y) * (1.0 - scale_by) * 0.5
 		return PackedVector2Array([tip, tip + along_x * scale_by, tip + along_y * scale_by])
 
+	# **The notch and the arrow point opposite ways, and both are needed.** The notch is a cut in
+	# the border and juts INWARD; the arrow says where this card reaches on the BOARD and so points
+	# OUTWARD, at the tiles it threatens. Drawing one shape for both is what put a black bar beside
+	# every arrow.
 	var half := box.size.x * CardLayout.TOOTH * 0.5 * scale_by
 	var tooth := box.size.x * CardLayout.TOOTH_DEPTH * scale_by
-	var base := at + along * slide
-	return PackedVector2Array([
-		base - along * half, base + along * half, base + inward * tooth,
-	])
+	var edge := at + along * slide
+	if outward:
+		var base := edge + inward * tooth
+		return PackedVector2Array([base - along * half, base + along * half, edge])
+	return PackedVector2Array([edge - along * half, edge + along * half, edge + inward * tooth])
 
 
 ## Colour the notches this card reaches through.
@@ -169,9 +178,9 @@ func _run(direction: String) -> Array[Color]:
 ## An arrow, outlined. The outline is a slightly larger polygon in grey behind the fill -- it is
 ## what stops a salmon arrow disappearing into a salmon sunset behind it.
 func _arrow(box: Rect2, direction: String, slide: float, colour: Color) -> void:
-	# Its own notch cut in the frame, then the arrow inside it. The fill is most of the notch and
-	# the outline only its edge -- the other way round reads as a grey arrow with a coloured
-	# centre, which is what a thick rim looks like at board size.
+	# Its own notch cut in the frame, then the arrow sitting on it, pointing the other way. The
+	# fill is most of the arrow and the outline only its edge -- the other way round reads as a
+	# grey arrow with a coloured centre, which is what a thick rim looks like at board size.
 	draw_colored_polygon(_notch(box, direction, 1.0, slide), CardLayout.FRAME)
-	draw_colored_polygon(_notch(box, direction, 0.88, slide), CardLayout.OUTLINE)
-	draw_colored_polygon(_notch(box, direction, 0.76, slide), colour)
+	draw_colored_polygon(_notch(box, direction, ARROW + 0.1, slide, true), CardLayout.OUTLINE)
+	draw_colored_polygon(_notch(box, direction, ARROW, slide, true), colour)

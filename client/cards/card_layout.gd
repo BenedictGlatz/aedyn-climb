@@ -73,13 +73,23 @@ const FACTION_COLOUR := {
 	"valley": Color(0.72, 0.62, 0.28),
 }
 
-const FRAME := Color(0.11, 0.11, 0.13)          ## the dark border and the chevron cuts
+## **One dark grey, used for everything that is not artwork**: the border, the notches, the
+## outline round a symbol or a number, the wedge behind a row's glyph, and the plate under the buy
+## cost. Anything lighter reads as a second, weaker grey and the card stops looking like one
+## object -- which is exactly what a slightly-lighter outline did.
+const FRAME := Color(0.16, 0.16, 0.17)
 
 ## The art runs the whole height of the card, and the name bar and the text box are GLAZES over
 ## it rather than panels that cover it -- which is what the printed frame does, and why its name
 ## bar is beige on Adamant Pear's pond and green on Nobb's forest. So both of these are
 ## translucent, and the artwork has to stay legible under the text at these alphas.
-const PANEL := Color(0.10, 0.11, 0.12, 0.82)    ## the text box behind the printed rows
+## The printed rows sit on LIGHT bands with dark text, one per row, each with a dark wedge on its
+## left holding the glyph. So the text box is not a panel the frame draws -- every row draws its
+## own, and what is between them is the dimmed artwork.
+const ROW_BAND := Color(0.87, 0.88, 0.89, 0.88)
+const ROW_INK := Color(0.13, 0.13, 0.15)
+const GLYPH_WEDGE := 0.62                       ## how far the wedge's foot cuts back, 0..1
+
 const NAME_BAR_ALPHA := 0.88                    ## how much of the faction colour the bar carries
 const ART_DIM := Color(0.0, 0.0, 0.0, 0.28)     ## takes the art down under the lower two thirds
 const RULE := Color(1.0, 1.0, 1.0, 0.14)        ## the hairline between two rows
@@ -91,10 +101,12 @@ const INK_DIM := Color(0.96, 0.96, 0.94, 0.72)
 const NAME_INK := Color(0.13, 0.13, 0.15)
 const NAME_INK_DIM := Color(0.13, 0.13, 0.15, 0.66)
 
-## The light inner frame, and the outline that lifts a symbol or a number off whatever is behind
-## it. Grey rather than black: an outline that reads as a shadow competes with the artwork.
-const INNER := Color(0.88, 0.89, 0.90, 0.55)
-const OUTLINE := Color(0.29, 0.30, 0.32)
+## The light frame around the picture. The ONLY light-grey line on the card, and it sits behind
+## everything, so it shows around the art and nowhere else.
+const INNER := Color(0.88, 0.89, 0.90, 0.62)
+
+## The outline round a symbol or a number is the same dark grey as the border. See FRAME.
+const OUTLINE := FRAME
 
 ## How much white goes into the faction colour on the name bar. The bar has to stay light enough
 ## for dark text, whatever the art behind it is doing.

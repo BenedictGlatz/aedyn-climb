@@ -64,8 +64,10 @@ func _draw_cost() -> void:
 	if _card.get("cost") == null:
 		return
 	var badge := size.y * CardLayout.COST_SIZE
-	# Top-right corner of the card, inside the chevron cut rather than under it.
-	var centre := Vector2(size.x - badge * 0.9, badge * 0.9)
+	# Pinned INTO the top-right corner, and drawn after the border, so the NE arrow passes behind
+	# it cleanly instead of tangling with the symbol. Overlapping the corner is what the printed
+	# frame does; the two sharing the space and neither winning is what it does not.
+	var centre := Vector2(size.x - badge * 0.72, badge * 0.72)
 
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = CardLayout.FRAME
@@ -74,7 +76,7 @@ func _draw_cost() -> void:
 	plate.corner_radius_top_right = radius
 	plate.corner_radius_bottom_left = radius
 	plate.corner_radius_bottom_right = radius
-	var half := Vector2(badge * 0.92, badge * 0.95)
+	var half := Vector2(badge * 1.05, badge * 1.05)
 	plate.draw(get_canvas_item(), Rect2(centre - half, half * 2.0))
 
 	_badge(centre, badge, CardLayout.ROOT, int(_card["cost"]), "circle", "root")
@@ -84,12 +86,22 @@ func _draw_cost() -> void:
 ## The number goes on top either way -- values vary per card, so no badge can have one baked in.
 func _badge(centre: Vector2, badge: float, colour: Color, value: int, shape: String,
 		symbol: String) -> void:
-	if not CardSymbols.draw_symbol(self, symbol, centre, badge * 1.25, Color.WHITE,
+	# Sized so the number sits inside the symbol's SOLID part. Bigger, and the digit lands on the
+	# thin end of an arrowhead where no outline saves it -- which is what made movement unreadable.
+	if not CardSymbols.draw_symbol(self, symbol, centre, badge * 1.05, Color.WHITE,
 			CardLayout.OUTLINE):
+		# The fallback gets the same dark outline as the artwork, drawn as a larger shape behind,
+		# so a card with only some of its symbols does not look like two different frames.
 		match shape:
-			"triangle": _triangle(centre, badge, colour)
-			"heart": _heart(centre, badge, colour)
-			_: draw_circle(centre, badge * 0.5, colour)
+			"triangle":
+				_triangle(centre, badge * 1.16, CardLayout.OUTLINE)
+				_triangle(centre, badge, colour)
+			"heart":
+				_heart(centre, badge * 1.16, CardLayout.OUTLINE)
+				_heart(centre, badge, colour)
+			_:
+				draw_circle(centre, badge * 0.58, CardLayout.OUTLINE)
+				draw_circle(centre, badge * 0.5, colour)
 	_number(centre, badge, value)
 
 
@@ -117,9 +129,12 @@ func _heart(centre: Vector2, badge: float, colour: Color) -> void:
 	]), colour)
 
 
+## White, with the same dark grey outline as everything else on the frame. The outline is what
+## makes it readable at all: a stat badge is a coloured shape and a white digit on yellow has no
+## contrast of its own.
 func _number(centre: Vector2, badge: float, value: int) -> void:
 	var font := ThemeDB.fallback_font
-	var font_size := int(maxf(6.0, badge * 0.66))
+	var font_size := int(maxf(6.0, badge * 0.58))
 	var text := str(value)
 	var measured := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
 	var origin := centre + Vector2(-measured.x * 0.5,
@@ -127,5 +142,5 @@ func _number(centre: Vector2, badge: float, value: int) -> void:
 	# A grey outline, matching the one on the symbol under it. Without it a light number on a
 	# light-ish badge is the one place this frame gets hard to read at board size.
 	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size,
-		maxi(1, font_size / 7), CardLayout.OUTLINE)
+		maxi(2, font_size / 5), CardLayout.OUTLINE)
 	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, CardLayout.INK)

@@ -86,18 +86,22 @@ func _fit() -> void:
 
 
 func _add_row(glyph: String, text: String, names: PackedStringArray, height: float) -> void:
-	var row := HBoxContainer.new()
+	var row := RowBand.new()
 	# Rows take the height their own text needs and no more, so a one-line card leaves the bottom
 	# of the box empty instead of spreading three lines of air between two clauses.
 	row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_theme_constant_override("separation", 0)
 	row.alignment = BoxContainer.ALIGNMENT_BEGIN
 
+	var column := size.x * CardLayout.GLYPH_COLUMN
+	row.wedge_width = column
 	var box := GlyphBox.new()
 	box.setup(glyph, _glyph_size)
 	# Square, at the top of the row: the glyph belongs beside the FIRST line of its clause, not
 	# floating in the middle of a paragraph.
-	box.custom_minimum_size = Vector2(size.x * CardLayout.GLYPH_COLUMN, _glyph_size * 1.5)
+	# Just taller than the glyph. Any more and a one-line row gets a band twice the height of
+	# its own sentence, which is what makes the text look stranded at the top of it.
+	box.custom_minimum_size = Vector2(column, _glyph_size * 1.12)
 	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(box)
 
@@ -111,7 +115,7 @@ func _add_row(glyph: String, text: String, names: PackedStringArray, height: flo
 	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	label.add_theme_font_size_override("normal_font_size", int(height * CardLayout.ROW_TEXT_SIZE))
 	label.add_theme_font_size_override("bold_font_size", int(height * CardLayout.ROW_TEXT_SIZE))
-	label.add_theme_color_override("default_color", CardLayout.INK)
+	label.add_theme_color_override("default_color", CardLayout.ROW_INK)
 	label.text = CardText.emphasise(text, names)
 	row.add_child(label)
 
@@ -130,9 +134,29 @@ func _keyword_display_names(db: CardDatabase) -> PackedStringArray:
 	return PackedStringArray(names)
 
 
+## One printed row: a light band with dark text, and a dark wedge on its left holding the glyph.
+##
+## A container draws before its children, so the band and the wedge land underneath the glyph and
+## the label without any z-ordering to arrange. The wedge is a trapezoid rather than a rectangle
+## because that is what the printed frame cuts -- its foot slants back toward the card's edge.
+class RowBand extends HBoxContainer:
+	var wedge_width := 0.0
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), CardLayout.ROW_BAND, true)
+		if wedge_width <= 0.0:
+			return
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0.0, 0.0),
+			Vector2(wedge_width, 0.0),
+			Vector2(wedge_width * CardLayout.GLYPH_WEDGE, size.y),
+			Vector2(0.0, size.y),
+		]), CardLayout.FRAME)
+
+
 ## The left-hand column of one row. Its own Control because the glyph is drawn, not typed --
 ## Godot's default font has nothing dependable for the turn arrow or the crossed circle and
-## nothing at all for a DNA helix.
+## nothing at all for a DNA helix. The glyph is LIGHT: it sits on the dark wedge.
 class GlyphBox extends Control:
 	var _glyph := ""
 	var _size := 24.0
@@ -146,5 +170,5 @@ class GlyphBox extends Control:
 		if _glyph == "":
 			return
 		var font := ThemeDB.fallback_font
-		CardGlyphs.draw_glyph(self, _glyph, Vector2(size.x * 0.5, _size * 0.75), _size,
+		CardGlyphs.draw_glyph(self, _glyph, Vector2(size.x * 0.46, _size * 0.8), _size,
 			CardLayout.INK, font)
