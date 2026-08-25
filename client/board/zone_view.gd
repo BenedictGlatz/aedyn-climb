@@ -82,7 +82,8 @@ func _show_observation(seat: int, contents: Variant, state: Dictionary) -> void:
 
 
 func _place(pad: ZonePad, inst: Dictionary, seat: int) -> void:
-	var piece := CardPiece.new(maxi(seat, 0), true, ZoneLayout.CARD_SCALE)
+	var orientation := BoardSpace.sideways_basis() if pad.sideways 		else BoardSpace.flat_basis(maxi(seat, 0))
+	var piece := CardPiece.new(orientation, ZoneLayout.CARD_SCALE)
 	piece.position = pad.position + Vector3(0.0, 0.02, 0.0)
 	_cards.add_child(piece)
 	piece.show_instance(inst)

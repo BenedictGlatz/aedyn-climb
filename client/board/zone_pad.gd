@@ -32,6 +32,7 @@ const MARGIN := 1.18
 var zone: String
 var seat: int
 var index: int
+var sideways: bool
 
 var _count: Label3D
 
@@ -40,12 +41,15 @@ func _init(slot: Dictionary) -> void:
 	zone = str(slot["zone"])
 	seat = int(slot["seat"])
 	index = int(slot["index"])
+	sideways = bool(slot.get("sideways", false))
 	position = slot["at"]
 	name = "Pad_%s_%d_%d" % [zone, seat, index]
 
 
 func _ready() -> void:
-	var size := CardPiece.SIZE * ZoneLayout.CARD_SCALE * MARGIN
+	var card := CardPiece.SIZE * ZoneLayout.CARD_SCALE * MARGIN
+	# A turned card is wider than it is tall, and its outline has to turn with it.
+	var size := Vector2(card.y, card.x) if sideways else card
 
 	var shader := Shader.new()
 	shader.code = PAD_SHADER
@@ -72,9 +76,10 @@ func _ready() -> void:
 	_count.outline_size = 14
 	_count.outline_modulate = Color(0.0, 0.0, 0.0, 0.9)
 	_count.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Flat on the table and turned to the owner, like the cards. The shared Aedyn has no owner, so
-	# it takes seat 0's reading; somebody has to be able to read it and neither is wrong.
-	_count.basis = BoardSpace.flat_basis(maxi(seat, 0))
+	# Turned the same way as whatever sits in the slot, so a count never reads at odds with its
+	# own pile. The shared column is sideways and belongs to no player; the owned piles face their
+	# owner, like the cards in them.
+	_count.basis = BoardSpace.sideways_basis() if sideways 		else BoardSpace.flat_basis(maxi(seat, 0))
 	_count.position = Vector3(0.0, 0.10, 0.0)
 	_count.text = ""
 	add_child(_count)

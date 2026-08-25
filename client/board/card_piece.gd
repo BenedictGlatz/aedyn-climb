@@ -32,10 +32,10 @@ var _label: Label3D
 var _flags: Label3D
 
 
-## `flat` lays the card in a pile instead of standing it on a tile, and `scale_by` shrinks it --
-## a card beside the board is reference, not a combatant.
-func _init(seat: int, flat: bool = false, scale_by: float = 1.0) -> void:
-	var orientation := BoardSpace.flat_basis(seat) if flat else BoardSpace.piece_basis(seat)
+## Takes the orientation rather than a seat, because where a card lies is the caller's business:
+## standing on a tile, flat in a player's pile, or turned sideways in the shared market. `scale_by`
+## shrinks it -- a card beside the board is reference, not a combatant.
+func _init(orientation: Basis, scale_by: float = 1.0) -> void:
 	basis = orientation.scaled(Vector3.ONE * scale_by)
 
 
@@ -56,7 +56,7 @@ func _make_label(size: int, offset: Vector3) -> Label3D:
 	var label := Label3D.new()
 	# A big font at a small pixel_size rather than the reverse: Label3D rasterises at font_size, so
 	# this is what keeps a card name crisp when the camera is close and the card is scaled down.
-	label.font_size = size * 6
+	label.font_size = size * 5
 	label.pixel_size = 0.0012
 	label.position = offset
 	label.modulate = Color.WHITE
@@ -67,7 +67,10 @@ func _make_label(size: int, offset: Vector3) -> Label3D:
 	# Label3D casts a shadow by default, which lands on the table as a black smear beside the
 	# card. Text is not a physical object on this board; it should not throw one.
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.width = 900
+	# Wrap at the card's own width, not wider. SIZE.x / pixel_size is that width in the font's own
+	# pixels; anything larger spills off the card, which upright only looks untidy but sideways
+	# runs straight into the neighbouring slot.
+	label.width = SIZE.x / label.pixel_size
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(label)
 	return label
@@ -90,7 +93,9 @@ func show_instance(inst: Dictionary) -> void:
 		material.albedo_color = Color(0.18, 0.16, 0.22)
 	_face.material_override = material
 
-	_label.text = "?" if card_id == null else str(card_id)
+	# A face-down card says nothing. On a pile the count beside it is the information, and a "?"
+	# only competes with it; on the field the dark back already says everything that is public.
+	_label.text = "" if card_id == null else str(card_id)
 	_flags.text = "" if card_id == null else _flag_text(inst)
 
 

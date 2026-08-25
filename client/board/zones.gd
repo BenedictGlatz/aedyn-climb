@@ -7,17 +7,20 @@
 ## The arrangement mirrors the physical table:
 ##
 ##     LEFT flank                RIGHT flank
-##     obs_decay                 decay      <- outermost, nearest player 0
+##     obs_decay                 deck       <- outermost, nearest player 0
 ##     observation 2             drained
-##     observation 1             deck
+##     observation 1             decay
 ##     observation 0
 ##     THE AEDYN (shared)  ...   (nothing shared on the right)
 ##     observation 0
-##     ...                       deck
-##     obs_decay                 decay      <- nearest player 1
+##     ...                       decay
+##     obs_decay                 deck       <- nearest player 1
 ##
 ## The Aedyn is in the middle because it feeds **both** Observations -- it is the one pile neither
 ## player owns, so it sits where neither player's side begins.
+##
+## The right column runs deck nearest the player, then Drained, then Decay furthest in. That is the
+## owner's reading order, and it is theirs alone; the left column belongs to both.
 class_name ZoneLayout
 extends RefCounted
 
@@ -34,16 +37,20 @@ const DECAY := "decay"
 ## many, and a slot count that disagreed would silently hide a card that is legally buyable.
 const OBSERVATION_SLOTS := 3
 
-const LEFT_X := -4.4
-const RIGHT_X := 4.4
+const LEFT_X := -4.0
+const RIGHT_X := 4.0
 
 ## Cards in a pile are smaller than cards in play. They are reference, not combatants, and the
 ## flanks have to hold four of them per player within the depth of the board.
 const CARD_SCALE := 0.75
-const SLOT_PITCH := 0.85
+
+## The left column's cards are turned sideways, so they take less room along the table than the
+## upright ones on the right and can sit closer together.
+const LEFT_PITCH := 0.72
+const RIGHT_PITCH := 0.85
 
 ## Where each player's column starts, measured out from the middle of the table.
-const LEFT_START := 0.85
+const LEFT_START := 0.75
 const RIGHT_START := 1.2
 
 
@@ -59,7 +66,8 @@ static func side_of(seat: int) -> float:
 ## the lot -- building pads, filling them, and later hit-testing them.
 static func slots() -> Array:
 	var all: Array = [{
-		"zone": AEDYN, "seat": -1, "index": 0, "at": Vector3(LEFT_X, 0.0, 0.0),
+		"zone": AEDYN, "seat": -1, "index": 0,
+		"at": Vector3(LEFT_X, 0.0, 0.0), "sideways": true,
 	}]
 	for seat in [0, 1]:
 		all.append_array(_left_column(seat))
@@ -74,11 +82,13 @@ static func _left_column(seat: int) -> Array:
 	for index in OBSERVATION_SLOTS:
 		column.append({
 			"zone": OBSERVATION, "seat": seat, "index": index,
-			"at": Vector3(LEFT_X, 0.0, side * (LEFT_START + index * SLOT_PITCH)),
+			"at": Vector3(LEFT_X, 0.0, side * (LEFT_START + index * LEFT_PITCH)),
+			"sideways": true,
 		})
 	column.append({
 		"zone": OBSERVATION_DECAY, "seat": seat, "index": 0,
-		"at": Vector3(LEFT_X, 0.0, side * (LEFT_START + OBSERVATION_SLOTS * SLOT_PITCH)),
+		"at": Vector3(LEFT_X, 0.0, side * (LEFT_START + OBSERVATION_SLOTS * LEFT_PITCH)),
+		"sideways": true,
 	})
 	return column
 
@@ -88,16 +98,19 @@ static func _left_column(seat: int) -> Array:
 static func _right_column(seat: int) -> Array:
 	var side := side_of(seat)
 	var column: Array = []
-	var order := [DECK, DRAINED, DECAY]
+	# Furthest in to nearest the player, so that the player reads deck, Drained, Decay outward.
+	var order := [DECAY, DRAINED, DECK]
 	for index in order.size():
 		column.append({
 			"zone": order[index], "seat": seat, "index": 0,
-			"at": Vector3(RIGHT_X, 0.0, side * (RIGHT_START + index * SLOT_PITCH)),
+			"at": Vector3(RIGHT_X, 0.0, side * (RIGHT_START + index * RIGHT_PITCH)),
+			"sideways": false,
 		})
 	return column
 
 
 ## How far the arena has to reach to hold all of this, as (width, depth).
 static func table_size() -> Vector2:
-	var depth := LEFT_START + OBSERVATION_SLOTS * SLOT_PITCH
-	return Vector2(abs(LEFT_X) + abs(RIGHT_X) + 1.4, (depth + 0.7) * 2.0)
+	var reach := maxf(LEFT_START + OBSERVATION_SLOTS * LEFT_PITCH,
+		RIGHT_START + 2 * RIGHT_PITCH)
+	return Vector2(abs(LEFT_X) + abs(RIGHT_X) + 1.7, (reach + 0.75) * 2.0)

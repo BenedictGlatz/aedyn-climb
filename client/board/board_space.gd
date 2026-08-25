@@ -53,10 +53,10 @@ const CAMERA_HEIGHT := 9.0
 ## player's hand goes, and a board pushed against the bottom leaves nowhere to put one. What fills
 ## that gap is the dark water below the arena, which is the right thing to have under a hand of
 ## cards -- it is the one region of the frame that carries no information.
-const CAMERA_AIM_HEIGHT := -1.4
+const CAMERA_AIM_HEIGHT := -0.9
 
 ## Vertical field of view. See the note above: this is the third part of the framing.
-const CAMERA_FOV := 46.0
+const CAMERA_FOV := 38.0
 
 ## How far a card piece leans back from the table, in degrees. Flat on the table is authentic to
 ## the physical game, but across six rows the far ones foreshorten into nothing; upright reads
@@ -115,3 +115,13 @@ static func piece_basis(seat: int) -> Basis:
 static func flat_basis(seat: int) -> Basis:
 	var yaw := Basis(Vector3.UP, 0.0 if seat == 0 else PI)
 	return yaw * Basis(Vector3.RIGHT, -PI / 2.0)
+
+
+## A card turned a quarter turn: flat on the table with its top edge pointing away from the board.
+##
+## For the shared market this is the fair orientation rather than a compromise. Those cards belong
+## to no reading -- both players buy from both rows, since cross-buying is legal -- so facing them
+## at one player would put them upside down for the other. Turned sideways they are equally
+## readable, or equally awkward, from both ends, which is the same thing here.
+static func sideways_basis() -> Basis:
+	return Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.RIGHT, -PI / 2.0)

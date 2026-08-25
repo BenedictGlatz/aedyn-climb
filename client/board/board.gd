@@ -100,7 +100,7 @@ func _refresh(state: Dictionary) -> void:
 	var occupants := _field_occupants(state)
 	for tile in occupants:
 		var inst: Dictionary = occupants[tile]
-		var piece := CardPiece.new(_seat)
+		var piece := CardPiece.new(BoardSpace.piece_basis(_seat))
 		# Stand on the slab's top face, not on the board plane the slab sits in.
 		piece.position = BoardSpace.world_of(tile.x, tile.y) \
 			+ Vector3(0.0, BoardTile.SURFACE + BoardSpace.PIECE_RISE, 0.0)
