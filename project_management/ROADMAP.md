@@ -681,26 +681,34 @@ judgement; nothing else can do them.
 
 **Prerequisites — owner, and worth clearing before any client code**
 
-1. - [ ] **Godot 4.7 on PATH.** It is installed but not on PATH, so one protocol test skips and
-        nothing about the client can be verified from a terminal.
-        *Done when:* `godot --version` prints a 4.7 build, and `pytest` no longer reports a skip.
-2. - [ ] **`uv sync --group server`** for `websockets`.
-        *Done when:* `python -m engine.server.app --help` prints usage instead of an ImportError.
+1. - [x] **Godot 4.7 on PATH.** Already true when the step was written: `godot --version` reports
+        4.7.1 and the suite runs 419 passed with **no skips**, so the protocol test really does
+        invoke Godot rather than skipping past it.
+2. - [x] **`websockets`, and the engine importable.** The blocker was not the dependency:
+        `websockets` is imported inside `serve()`, so `--help` never reached it. It was that
+        `aedyn_climb` is a source tree and only `conftest.py` ever put it on the path.
+        **`uv` is not installed and there is no lockfile**, so the roadmap's `uv sync --group
+        server` is not usable as written; `python -m pip install -e ./engine` is the honest fix,
+        since `engine/pyproject.toml` already declares `packages = ["src/aedyn_climb"]` and that
+        is what the declaration was for. With it, `python -m engine.server.app --help` works from
+        the repo root with no `sys.path` bootstrap at all.
 3. - [ ] **Web export templates for 4.7**, downloaded early because it is a slow download and
         step 12 is where it would otherwise block.
         *Done when:* *Editor → Manage Export Templates* lists 4.7 as installed.
 
 **The client**
 
-4. - [ ] Server smoke test: a throwaway Python client that connects, JOINs and prints the STATE.
-        Proves the transport before any GDScript exists. *Done when:* it prints a board's worth
-        of JSON and a non-empty `legal`.
-5. - [ ] **Godot: a socket that speaks the protocol.** One autoload holding the connection,
-        `protocol.gd`'s constants, and a signal per message type. No rules, no board.
-        *Done when:* the editor logs a received STATE and its `legal` count.
-6. - [ ] **The board.** A 5×6 grid drawn from the state's instances, from the seat's own view.
-        Drawn from the player's end of the table, so each player reads their own cards upright.
-        *Done when:* the opening position matches what `render_state` prints for the same seat.
+4. - [x] Server smoke test: `engine/tools/smoke_client.py`, which imports nothing from
+        `aedyn_climb` — it proves the *wire*, not the engine. `--validate` checks the received
+        frame against `message.json`, so a green run says the transport obeys the contract rather
+        than merely carrying bytes. Seat 0 prints 13 instances and 16 legal actions; seat 1 prints
+        8 and **0**, which is correct and is documented in the file, because the seat that may not
+        act is sent an empty list on purpose.
+5. - [x] **Godot: a socket that speaks the protocol.** `client/net/socket.gd` as the autoload
+        `Net`, with `client/net/envelope.gd` holding the frame shape and the version check. A
+        signal per message type; no rules, no board, and **no send queue** — a queue would be the
+        first piece of client-side game state.
+6. - [x] **The board**, in 3D. See below.
 7. - [ ] **The card scene** (Q54), built from the card JSON. Two generators ride with it: the
         **frame-row derivation** must be generated or pinned against the Python one rather than
         rewritten, and the **locale files** need a build step into Godot's translation format.
@@ -721,6 +729,53 @@ judgement; nothing else can do them.
 13. - [ ] **Network**: one seat per connection, two machines. The server already cannot tell the
         difference. *Done when:* two browsers finish a game against each other.
 14. - [ ] **Ship to playtesters** — owner. Tag it `playtest-v0.1`.
+
+### Step 6: the board is 3D, and the camera carries the seat
+
+Prompted by a Master Duel screenshot, and the decision is worth recording because it removed a bug
+class rather than adding polish.
+
+**The grid never moves.** Tile `(x, y)` has one fixed world position for the whole game, and the
+seat decides only where the **camera** stands — seat 0 at `+z`, seat 1 at `-z`, both looking at the
+middle of the board. The 2D alternative needed a seat→grid mapping where seat 1 is a 180° rotation,
+and writing that as a mirror is **invisible on a near-symmetric opening position**: exactly the
+shape of the transposed-board bug Phase 4 found by eye. There is now no second coordinate system to
+disagree with the first. If a seat looks wrong the camera is wrong and the board is still right,
+and the two are checked separately.
+
+That also made the ASCII comparison stronger rather than weaker: because occupancy is
+seat-independent, `Board.debug_grid_lines()` is a **direct** comparison against `render_state` for
+either seat, with no rotation to undo.
+
+**The camera angle is a legibility rule, not a taste.** ~49° above the table, which is higher than
+Master Duel's. Master Duel can afford a shallow cinematic tilt because it has ten zones in two rows
+and position barely matters; this board is thirty tiles and Phase 7 wants positioning to be the
+skill, so the camera stays high enough to count tiles between two cards.
+
+**Two things the renderer had to decide, both forced by hard rule 1:**
+
+- **No attack and no remaining HP on a piece.** The state carries `damage` and `modifiers`;
+  turning those into effective stats is `effective.stats()` and `effective.remaining_hp()` — base
+  stats from the card JSON, plus every modifier, minus damage. Summing modifiers in GDScript would
+  be rules in the client. The piece shows what the wire actually says, and **step 7 inherits the
+  question** rather than rediscovering it. The third option — putting derived display stats in the
+  state — is a Phase 2 contract change and was not taken.
+- **A card face is unshaded.** The key light is fixed in world space, so a lit face reads bright
+  from seat 0 and dark from seat 1 — the same card telling the two players different things. The
+  card still *casts* a shadow, which is what grounds it on its tile.
+
+**Glow is faked, deliberately.** Tile frames are drawn with an additive shader rather than by the
+Environment's glow, because glow support in the Compatibility renderer cannot be relied on and
+Compatibility is what web export requires. It looks like glow on any renderer and costs nothing.
+
+**Art lives outside the Godot project, and is copied in.** Godot cannot import a file outside its
+own project folder, and `assets/art/` is deliberately not under `client/`. `engine/tools/sync_assets.py`
+copies changed files into `client/assets/`, which is gitignored as a build product — `assets/` stays
+the single source of truth. This recurs at step 8 and at step 12.
+
+**Rendering is checked from a terminal.** `godot --path client -- --shot=board.png` renders one
+frame and quits, because a rendering step cannot be checked by a test that never draws anything and
+every remaining Phase 5 step is a rendering step.
 
 ### The server, and the line through the middle of it
 

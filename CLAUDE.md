@@ -35,6 +35,7 @@ Two rules keep it that way:
 
 | Document | Holds |
 |---|---|
+| [`README.md`](README.md) | How to run it: prerequisites in order, the terminal game, the server and the client. No rules and no architecture -- those have owners below. |
 | [`shared/docs/rules_overview.md`](shared/docs/rules_overview.md) | The game. Zones, the turn, buying, Fruits, transformation, the chain. Enough to hand a playtester — they should never need anything else to play. |
 | [`shared/docs/rules_in_depth.md`](shared/docs/rules_in_depth.md) | Edge cases and precise rulings, for when a question comes up at the table. Damage and the End Phase, exhaustion, transformation as a state-based check, factions and tribes, the economy's intent. |
 | [`shared/docs/effect-model.md`](shared/docs/effect-model.md) | How a card is **encoded**. The schema shape, selectors and the two contexts, queries, costs, attack patterns, what the frame can say, effect-text drift. |
