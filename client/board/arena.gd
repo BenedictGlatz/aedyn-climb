@@ -34,7 +34,7 @@ const BACKDROP_ART := "res://assets/art/board/board.webp"
 const BACKDROP_RADIUS := 16.0
 const BACKDROP_HEIGHT := 22.0
 const BACKDROP_REPEATS := 2.0
-const BACKDROP_CENTRE_Y := 4.0
+const BACKDROP_CENTRE_Y := -1.1
 const BACKDROP_TURN_DEGREES := 90.0
 
 ## How far the backdrop is knocked back. Full brightness competes with the cards.

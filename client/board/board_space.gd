@@ -43,15 +43,20 @@ const TILE_SIZE := 1.0
 ## -- its aspect comes from the FOV and the tilt, and moving the backdrop nearer or further does
 ## not change it. A 3:2 painting can therefore never fill the background here; only a band of it is
 ## ever visible, and the backdrop is placed to choose which band that is.
-const CAMERA_DISTANCE := 6.4
+const CAMERA_DISTANCE := 7.5
 const CAMERA_HEIGHT := 5.5
 
-## How far above the board centre the camera looks. Raising this tilts the view up: more sky, and
-## the board sits lower in frame. It changes nothing about how the board itself reads.
-const CAMERA_AIM_HEIGHT := 1.9
+## Where the camera looks, relative to the board plane. Raising it tilts the view up: more sky, and
+## the board sits LOWER in frame. It changes nothing about how the board itself reads.
+##
+## Negative, because the board has to sit clear of the bottom edge. The frame below it is where the
+## player's hand goes, and a board pushed against the bottom leaves nowhere to put one. What fills
+## that gap is the dark water below the arena, which is the right thing to have under a hand of
+## cards -- it is the one region of the frame that carries no information.
+const CAMERA_AIM_HEIGHT := -0.5
 
 ## Vertical field of view. See the note above: this is the third part of the framing.
-const CAMERA_FOV := 58.0
+const CAMERA_FOV := 56.0
 
 ## How far a card piece leans back from the table, in degrees. Flat on the table is authentic to
 ## the physical game, but across six rows the far ones foreshorten into nothing; upright reads

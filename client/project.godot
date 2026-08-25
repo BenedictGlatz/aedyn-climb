@@ -17,6 +17,13 @@ run/main_scene="res://main.tscn"
 
 [display]
 
+; The design resolution. Godot defaults to 1152x648, which is why the window opened postage-stamp
+; sized. 3D always renders at the window's real pixel size, so this number is what the 2D HUD is
+; laid out against -- and 1080p is the sane base to scale a UI from, up to 1440p or 4K or down.
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+; `canvas_items` scales the HUD with the window instead of leaving it tiny on a 4K display;
+; `expand` means a wider window shows MORE rather than letterboxing, which is what a board wants.
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
