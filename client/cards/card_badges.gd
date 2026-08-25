@@ -46,11 +46,11 @@ func _draw_stats() -> void:
 		top + bar * 0.5)
 
 	_badge(centre - Vector2(pitch * 2.0, 0.0), badge, CardLayout.ATTACK_STAT,
-		int(stats.get("attack", 0)), "triangle")
+		int(stats.get("attack", 0)), "triangle", "attack")
 	_badge(centre - Vector2(pitch, 0.0), badge, CardLayout.HP_STAT,
-		int(stats.get("hp", 0)), "heart")
+		int(stats.get("hp", 0)), "heart", "hp")
 	_badge(centre, badge, CardLayout.MOVE_STAT,
-		int(stats.get("movement", 0)), "triangle")
+		int(stats.get("movement", 0)), "triangle", "movement")
 
 
 ## A Harvester and every starter card cost nothing -- they are chosen before the game or created
@@ -64,14 +64,18 @@ func _draw_cost() -> void:
 	var badge := size.y * CardLayout.COST_SIZE
 	# Top-right corner of the card, inside the chevron cut rather than under it.
 	var centre := Vector2(size.x - badge * 0.85, badge * 0.85)
-	_badge(centre, badge, CardLayout.ROOT, int(_card["cost"]), "circle")
+	_badge(centre, badge, CardLayout.ROOT, int(_card["cost"]), "circle", "root")
 
 
-func _badge(centre: Vector2, badge: float, colour: Color, value: int, shape: String) -> void:
-	match shape:
-		"triangle": _triangle(centre, badge, colour)
-		"heart": _heart(centre, badge, colour)
-		_: draw_circle(centre, badge * 0.5, colour)
+## `symbol` is the name of the owner's artwork; `shape` is what to draw if it is not there yet.
+## The number goes on top either way -- values vary per card, so no badge can have one baked in.
+func _badge(centre: Vector2, badge: float, colour: Color, value: int, shape: String,
+		symbol: String) -> void:
+	if not CardSymbols.draw_symbol(self, symbol, centre, badge * 1.25):
+		match shape:
+			"triangle": _triangle(centre, badge, colour)
+			"heart": _heart(centre, badge, colour)
+			_: draw_circle(centre, badge * 0.5, colour)
 	_number(centre, badge, value)
 
 

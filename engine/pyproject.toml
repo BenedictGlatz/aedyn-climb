@@ -8,7 +8,9 @@ dependencies = []
 [dependency-groups]
 # openpyxl is a TOOL dependency, not an engine one: only engine/tools/ reads or
 # writes the spreadsheet, and the engine itself must never touch it.
-dev = ["pytest>=8", "jsonschema>=4", "openpyxl>=3.1"]
+# Pillow is a TOOL dependency too: only engine/tools/resize_art.py touches an image, and
+# the engine itself never opens one.
+dev = ["pytest>=8", "jsonschema>=4", "openpyxl>=3.1", "pillow>=10"]
 # websockets is a SERVER dependency, not an engine one. `engine/server/session.py` -- the whole
 # protocol -- imports nothing outside the standard library, so the tests never need this and the
 # engine core keeps its empty dependency list.

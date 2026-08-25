@@ -95,14 +95,13 @@ def test_the_row_comes_from_the_one_derivation(bundle: dict[str, Any],
     """Q54, mechanised. The client is handed a row rather than deriving one, so what must hold is
     that the row it is handed is the row `frame_row` produces -- and that the glyph travels as a
     NAME, because the scene draws the symbol rather than typing a character no font has."""
-    from aedyn_climb.frame import frame_row, glyph_id
+    from aedyn_climb.frame import frame_glyph
 
     for card in cards:
         printed = bundle["cards"][card["id"]]["rows"]
         assert len(printed) == len(card["effects"]), card["id"]
         for record, effect in zip(printed, card["effects"]):
-            row, glyph = frame_row(effect)
-            assert (record["row"], record["glyph"]) == (row, glyph_id(glyph)), card["id"]
+            assert (record["row"], record["glyph"]) == frame_glyph(card, effect), card["id"]
 
 
 def test_only_a_transforming_harvester_carries_a_dna_row(bundle: dict[str, Any],

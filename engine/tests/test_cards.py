@@ -790,3 +790,35 @@ def test_a_side_of_own_is_printed_as_your(
                 if "your" not in text:
                     bad.append((card["id"], atom["effect"], locale[effect["text_key"]]))
     assert not bad, f"effects narrowed to your own cards without saying so: {bad}"
+
+
+def test_art_sits_in_its_own_faction_folder(cards: list[dict[str, Any]]) -> None:
+    """`card_backgrounds/<faction>/<id>.webp`.
+
+    The faction is on the card AND in the path, which is a fact in two places -- so it is checked
+    rather than trusted. Without this, a balance pass that moves a card between factions leaves
+    its art in the old folder, which nothing would notice: the renderer just reads the string.
+
+    The id in the path is the ART's id, not the card's. A Root-Induced Harvester reuses its base
+    form's illustration, because the transformation is a state and not a different creature.
+    """
+    bad = []
+    for card in cards:
+        parts = card["art"].split("/")
+        if len(parts) != 3 or parts[0] != "card_backgrounds":
+            bad.append((card["id"], card["art"], "not card_backgrounds/<faction>/<file>"))
+        elif parts[1] != card["faction"]:
+            bad.append((card["id"], card["art"], f"card's faction is {card['faction']}"))
+    assert not bad, f"art paths that disagree with their card: {bad}"
+
+
+def test_a_transformed_harvester_reuses_its_base_form_art(cards: list[dict[str, Any]]) -> None:
+    """Both printed Nobb cards carry the same toad. Pinned so a later art pass has to be a
+    deliberate choice rather than a file quietly appearing under a transformed card's name."""
+    art = {card["id"]: card["art"] for card in cards}
+    for card in cards:
+        base = card["id"].removesuffix("_root_induced")
+        if base == card["id"]:
+            continue
+        base = "nobb_apprentice" if base == "nobb" else base
+        assert art[card["id"]] == art[base], f"{card['id']} does not share {base}'s art"

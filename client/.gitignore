@@ -12,3 +12,8 @@
 
 # Can hold signing credentials.
 export_presets.cfg
+
+# `--shot=cards.png` writes relative to where godot was run, which is usually here. Renders
+# are evidence for a change, not part of it.
+/*.png
+/*.png.import

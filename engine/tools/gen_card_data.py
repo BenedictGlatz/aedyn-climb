@@ -33,7 +33,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
-from aedyn_climb.frame import ROWS, frame_row, glyph_id  # noqa: E402
+from aedyn_climb.frame import ROWS, frame_glyph  # noqa: E402
 
 CARDS_DIR = REPO_ROOT / "shared" / "cards"
 REGISTRY_PATH = REPO_ROOT / "shared" / "protocol" / "keywords.json"
@@ -61,10 +61,10 @@ def rows(card: dict[str, Any]) -> list[dict[str, Any]]:
     """
     printed = []
     for effect in card["effects"]:
-        row, glyph = frame_row(effect)
+        row, glyph = frame_glyph(card, effect)
         printed.append({
             "row": row,
-            "glyph": glyph_id(glyph),
+            "glyph": glyph,
             "text_key": effect["text_key"],
             "quick": effect["quick"],
         })

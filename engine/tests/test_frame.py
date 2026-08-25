@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aedyn_climb.frame import GLYPHS, ROWS, frame_row, glyph_id
+from aedyn_climb.frame import FRUIT, GLYPHS, ROWS, frame_glyph, frame_row, glyph_id
 
 
 def effect(trigger: str, cost: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -74,3 +74,26 @@ def test_transformation_has_a_glyph_but_is_not_a_row() -> None:
     """
     assert "transformation" in GLYPHS
     assert "transformation" not in ROWS
+
+
+def test_a_fruit_prints_its_own_symbol_where_the_once_per_turn_marker_would_go() -> None:
+    """Phase 5 step 7, from the printed frame. A Fruit is eaten, and eating it IS the activation,
+    so `(1)` says nothing the card does not already say by being a Fruit.
+
+    The decay row is untouched: on the four Fruits that carry a `(Decay)` price, that row is a
+    genuine second choice and keeps its own glyph.
+    """
+    fruit = {"type": "fruit"}
+    creature = {"type": "creature"}
+
+    assert frame_glyph(fruit, effect("ACTIVATED")) == ("once_per_turn", FRUIT)
+    assert frame_glyph(creature, effect("ACTIVATED")) == ("once_per_turn", "once_per_turn")
+
+    priced = effect("ACTIVATED", {"decay": {"select": "self"}})
+    assert frame_glyph(fruit, priced) == ("spend", "decay")
+
+
+def test_frame_glyph_names_the_glyph_every_other_row_uses() -> None:
+    creature = {"type": "creature"}
+    for trigger, expected in (("PERMANENT", "permanent"), ("ON_EXHAUST", "exhaust")):
+        assert frame_glyph(creature, effect(trigger)) == (frame_row(effect(trigger))[0], expected)

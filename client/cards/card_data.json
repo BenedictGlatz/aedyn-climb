@@ -74,11 +74,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/abyssal_tempora.png",
+      "art": "card_backgrounds/water/abyssal_tempora.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.abyssal_tempora.effect.1.text",
           "quick": false
         }
@@ -95,11 +95,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/adamant_pear.png",
+      "art": "card_backgrounds/valley/adamant_pear.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.adamant_pear.effect.1.text",
           "quick": false
         }
@@ -129,7 +129,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/apex_ibex.png",
+      "art": "card_backgrounds/mountain/apex_ibex.webp",
       "rows": [
         {
           "row": "permanent",
@@ -162,11 +162,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/aquagem.png",
+      "art": "card_backgrounds/water/aquagem.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.aquagem.effect.1.text",
           "quick": false
         },
@@ -202,7 +202,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/beetle_matriarch.png",
+      "art": "card_backgrounds/forest/beetle_matriarch.webp",
       "rows": [
         {
           "row": "permanent",
@@ -242,7 +242,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/blinding_lumoth.png",
+      "art": "card_backgrounds/water/blinding_lumoth.webp",
       "rows": [
         {
           "row": "permanent",
@@ -298,7 +298,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/bronn.png",
+      "art": "card_backgrounds/mountain/bronn.webp",
       "rows": [
         {
           "row": "permanent",
@@ -347,7 +347,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/bronn_root_induced.png",
+      "art": "card_backgrounds/mountain/bronn.webp",
       "rows": [
         {
           "row": "permanent",
@@ -389,7 +389,7 @@
       "keywords": [
         "CONQUEROR"
       ],
-      "art": "placeholder/buffo.png",
+      "art": "card_backgrounds/mountain/buffo.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -416,11 +416,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/bulwark_shieldfruit.png",
+      "art": "card_backgrounds/valley/bulwark_shieldfruit.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.bulwark_shieldfruit.effect.1.text",
           "quick": true
         }
@@ -460,7 +460,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/butch.png",
+      "art": "card_backgrounds/water/butch.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -509,7 +509,7 @@
         "NW": 1
       },
       "keywords": [],
-      "art": "placeholder/butch_root_induced.png",
+      "art": "card_backgrounds/water/butch.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -546,7 +546,7 @@
         "CONQUEROR",
         "TAUNT"
       ],
-      "art": "placeholder/chomper.png",
+      "art": "card_backgrounds/mountain/chomper.webp",
       "rows": [
         {
           "row": "spend",
@@ -580,7 +580,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/chronowraith.png",
+      "art": "card_backgrounds/valley/chronowraith.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -622,7 +622,7 @@
       "keywords": [
         "SHOOT_HIGH"
       ],
-      "art": "placeholder/coral_koi_dragon.png",
+      "art": "card_backgrounds/water/coral_koi_dragon.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -656,7 +656,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/coralwhipper.png",
+      "art": "card_backgrounds/water/coralwhipper.webp",
       "rows": [
         {
           "row": "permanent",
@@ -702,7 +702,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/craxolobster.png",
+      "art": "card_backgrounds/water/craxolobster.webp",
       "rows": [
         {
           "row": "permanent",
@@ -745,7 +745,7 @@
         "MOBILIZE",
         "SWIFT"
       ],
-      "art": "placeholder/crimson_nightstalker.png",
+      "art": "card_backgrounds/forest/crimson_nightstalker.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -772,11 +772,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/crowngourd.png",
+      "art": "card_backgrounds/mountain/crowngourd.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.crowngourd.effect.1.text",
           "quick": false
         }
@@ -816,7 +816,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/dalora.png",
+      "art": "card_backgrounds/forest/dalora.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -865,7 +865,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/dalora_root_induced.png",
+      "art": "card_backgrounds/forest/dalora.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -911,7 +911,7 @@
       "keywords": [
         "JUMP"
       ],
-      "art": "placeholder/dan.png",
+      "art": "card_backgrounds/forest/dan.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -962,7 +962,7 @@
       "keywords": [
         "JUMP"
       ],
-      "art": "placeholder/dan_root_induced.png",
+      "art": "card_backgrounds/forest/dan.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1006,7 +1006,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/doralu.png",
+      "art": "card_backgrounds/mountain/doralu.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1055,7 +1055,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/doralu_root_induced.png",
+      "art": "card_backgrounds/mountain/doralu.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1089,7 +1089,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/dreadcoil_leviathan.png",
+      "art": "card_backgrounds/water/dreadcoil_leviathan.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1145,7 +1145,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/eery.png",
+      "art": "card_backgrounds/water/eery.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1194,7 +1194,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/eery_root_induced.png",
+      "art": "card_backgrounds/water/eery.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1215,11 +1215,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/elemental_nectapple.png",
+      "art": "card_backgrounds/valley/elemental_nectapple.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.elemental_nectapple.effect.1.text",
           "quick": false
         }
@@ -1259,7 +1259,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/ember.png",
+      "art": "card_backgrounds/valley/ember.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -1308,7 +1308,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/ember_root_induced.png",
+      "art": "card_backgrounds/valley/ember.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -1342,7 +1342,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/emberfox.png",
+      "art": "card_backgrounds/valley/emberfox.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -1369,11 +1369,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/enigma_berries.png",
+      "art": "card_backgrounds/forest/enigma_berries.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.enigma_berries.effect.1.text",
           "quick": false
         },
@@ -1413,7 +1413,7 @@
         "SWIFT",
         "JUMP"
       ],
-      "art": "placeholder/feastweaver.png",
+      "art": "card_backgrounds/forest/feastweaver.webp",
       "rows": [
         {
           "row": "spend",
@@ -1434,11 +1434,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/fire_berries.png",
+      "art": "card_backgrounds/mountain/fire_berries.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.fire_berries.effect.1.text",
           "quick": true
         }
@@ -1478,7 +1478,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/frost.png",
+      "art": "card_backgrounds/valley/frost.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -1527,7 +1527,7 @@
         "NW": 1
       },
       "keywords": [],
-      "art": "placeholder/frost_root_induced.png",
+      "art": "card_backgrounds/valley/frost.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -1563,7 +1563,7 @@
       "keywords": [
         "BREAKTHROUGH"
       ],
-      "art": "placeholder/granite_magora.png",
+      "art": "card_backgrounds/mountain/granite_magora.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1603,7 +1603,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/ice_golem.png",
+      "art": "card_backgrounds/mountain/ice_golem.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1645,7 +1645,7 @@
       "keywords": [
         "FLY"
       ],
-      "art": "placeholder/inferno_phoenix.png",
+      "art": "card_backgrounds/valley/inferno_phoenix.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1701,7 +1701,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/marco.png",
+      "art": "card_backgrounds/water/marco.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1750,7 +1750,7 @@
         "NW": 1
       },
       "keywords": [],
-      "art": "placeholder/marco_root_induced.png",
+      "art": "card_backgrounds/water/marco.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1792,7 +1792,7 @@
       "keywords": [
         "BREAKTHROUGH"
       ],
-      "art": "placeholder/mountain_imp.png",
+      "art": "card_backgrounds/mountain/mountain_imp.webp",
       "rows": [
         {
           "row": "spend",
@@ -1838,7 +1838,7 @@
       "keywords": [
         "JUMP"
       ],
-      "art": "placeholder/nobb_apprentice.png",
+      "art": "card_backgrounds/forest/nobb_apprentice.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -1889,7 +1889,7 @@
       "keywords": [
         "JUMP"
       ],
-      "art": "placeholder/nobb_root_induced.png",
+      "art": "card_backgrounds/forest/nobb_apprentice.webp",
       "rows": [
         {
           "row": "permanent",
@@ -1916,11 +1916,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/provisions_forest.png",
+      "art": "card_backgrounds/forest/provisions_forest.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.provisions_forest.effect.1.text",
           "quick": false
         }
@@ -1937,11 +1937,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/provisions_mountain.png",
+      "art": "card_backgrounds/mountain/provisions_mountain.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.provisions_mountain.effect.1.text",
           "quick": false
         }
@@ -1958,11 +1958,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/provisions_valley.png",
+      "art": "card_backgrounds/valley/provisions_valley.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.provisions_valley.effect.1.text",
           "quick": false
         }
@@ -1979,11 +1979,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/provisions_water.png",
+      "art": "card_backgrounds/water/provisions_water.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.provisions_water.effect.1.text",
           "quick": false
         }
@@ -2006,7 +2006,7 @@
       "keywords": [
         "SHOOT_HIGH"
       ],
-      "art": "placeholder/rayguard_beetle.png",
+      "art": "card_backgrounds/forest/rayguard_beetle.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2046,7 +2046,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/razorback_boar.png",
+      "art": "card_backgrounds/mountain/razorback_boar.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2087,7 +2087,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/ricon.png",
+      "art": "card_backgrounds/valley/ricon.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2136,7 +2136,7 @@
         "NW": 0
       },
       "keywords": [],
-      "art": "placeholder/ricon_root_induced.png",
+      "art": "card_backgrounds/valley/ricon.webp",
       "rows": [],
       "print_ready": true
     },
@@ -2163,7 +2163,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/root_bat.png",
+      "art": "card_backgrounds/valley/root_bat.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -2205,7 +2205,7 @@
       "keywords": [
         "MOVE_DIAGONALLY"
       ],
-      "art": "placeholder/royal_sovereign.png",
+      "art": "card_backgrounds/mountain/royal_sovereign.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -2238,7 +2238,7 @@
       "keywords": [
         "TAUNT"
       ],
-      "art": "placeholder/shieldog.png",
+      "art": "card_backgrounds/mountain/shieldog.webp",
       "rows": [],
       "print_ready": true
     },
@@ -2265,7 +2265,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/supersonic_beetle.png",
+      "art": "card_backgrounds/forest/supersonic_beetle.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -2308,7 +2308,7 @@
         "MOBILIZE",
         "JUMP"
       ],
-      "art": "placeholder/temporal_shifter.png",
+      "art": "card_backgrounds/forest/temporal_shifter.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -2360,7 +2360,7 @@
       "keywords": [
         "CONQUEROR"
       ],
-      "art": "placeholder/tharo.png",
+      "art": "card_backgrounds/mountain/tharo.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2411,7 +2411,7 @@
       "keywords": [
         "CONQUEROR"
       ],
-      "art": "placeholder/tharo_root_induced.png",
+      "art": "card_backgrounds/mountain/tharo.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2447,7 +2447,7 @@
       "keywords": [
         "CONQUEROR"
       ],
-      "art": "placeholder/thunderhoove.png",
+      "art": "card_backgrounds/mountain/thunderhoove.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -2487,7 +2487,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/thunderstorm_behemoth.png",
+      "art": "card_backgrounds/valley/thunderstorm_behemoth.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2529,7 +2529,7 @@
       "keywords": [
         "SWIFT"
       ],
-      "art": "placeholder/timid_megalodon.png",
+      "art": "card_backgrounds/water/timid_megalodon.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2575,7 +2575,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/trunkswinging_prowler.png",
+      "art": "card_backgrounds/valley/trunkswinging_prowler.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -2615,7 +2615,7 @@
       },
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/turtle_lion.png",
+      "art": "card_backgrounds/water/turtle_lion.webp",
       "rows": [
         {
           "row": "permanent",
@@ -2642,11 +2642,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/valorheart_berries.png",
+      "art": "card_backgrounds/valley/valorheart_berries.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.valorheart_berries.effect.1.text",
           "quick": false
         }
@@ -2663,11 +2663,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/venomplum.png",
+      "art": "card_backgrounds/forest/venomplum.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.venomplum.effect.1.text",
           "quick": false
         },
@@ -2705,7 +2705,7 @@
       "keywords": [
         "SYMBIOSIS"
       ],
-      "art": "placeholder/verdant_scalehunter.png",
+      "art": "card_backgrounds/valley/verdant_scalehunter.webp",
       "rows": [
         {
           "row": "once_per_turn",
@@ -2732,11 +2732,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/vortex_bloom.png",
+      "art": "card_backgrounds/water/vortex_bloom.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.vortex_bloom.effect.1.text",
           "quick": true
         }
@@ -2753,11 +2753,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/warperry.png",
+      "art": "card_backgrounds/forest/warperry.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.warperry.effect.1.text",
           "quick": false
         }
@@ -2774,11 +2774,11 @@
       "attack_pattern": null,
       "summon_pattern": null,
       "keywords": [],
-      "art": "placeholder/zenzon.png",
+      "art": "card_backgrounds/forest/zenzon.webp",
       "rows": [
         {
           "row": "once_per_turn",
-          "glyph": "once_per_turn",
+          "glyph": "fruit",
           "text_key": "card.zenzon.effect.1.text",
           "quick": false
         }

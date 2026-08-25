@@ -35,6 +35,11 @@ func show_page(page: int) -> void:
 		if child is CardFace or child is Label:
 			child.queue_free()
 
+	# Said out loud, because a fallback that nobody notices is how a missing symbol ships.
+	var absent := CardSymbols.absent()
+	if not absent.is_empty():
+		print("gallery: no artwork yet for %s (drawing the fallbacks)" % ", ".join(absent))
+
 	var ids := Cards.ids()
 	var per_page := COLUMNS * ROWS
 	var first := page * per_page

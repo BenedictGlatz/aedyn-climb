@@ -12,18 +12,23 @@
 ## | turn arrow | spend the card | exhaust it |
 ## | crossed circle | spend the card | decay it |
 ## | DNA | transformation | not an effect at all: how this Harvester transforms |
+## | fruit | (a Fruit's once-per-turn row) | eating it IS the activation, so the (1) is
+##   replaced -- see `aedyn_climb.frame.frame_glyph`, which decides this, not the scene |
 ##
-## **Drawn, not typed.** Godot's default font has nothing dependable for the turn arrow or the
-## crossed circle and nothing at all for a DNA helix, so a Label would print a blank box on some
-## machines and a symbol on others. `card_data.json` therefore carries the glyph's NAME and this
-## draws it, which also means the symbols scale with the card instead of with a font size.
+## **Never typed as text.** Godot's default font has nothing dependable for the turn arrow or
+## the crossed circle and nothing at all for a DNA helix, so a Label would print a blank box on
+## some machines and a symbol on others. `card_data.json` therefore carries the glyph's NAME,
+## and `card_symbols.gd` resolves that name to the owner's artwork.
+##
+## What is left here is the FALLBACK: the shapes drawn in code, used only where the artwork is
+## missing, so a fresh clone renders a readable card before anyone runs the asset sync.
 class_name CardGlyphs
 extends RefCounted
 
 ## The names the bundle uses. `aedyn_climb.frame.GLYPHS` is where they come from, so a new glyph
 ## there needs a branch here -- `draw_glyph` falls back to a question mark rather than nothing, so
 ## that shows up on the card instead of silently drawing empty space.
-const NAMES := ["permanent", "once_per_turn", "exhaust", "decay", "transformation"]
+const NAMES := ["permanent", "once_per_turn", "exhaust", "decay", "transformation", "fruit"]
 
 
 ## Draw one glyph centred on `centre`, sized to fit a box `size` across.
@@ -32,12 +37,19 @@ const NAMES := ["permanent", "once_per_turn", "exhaust", "decay", "transformatio
 ## class holds no nodes and no state of its own.
 static func draw_glyph(canvas: CanvasItem, name: String, centre: Vector2, size: float,
 		colour: Color, font: Font) -> void:
+	# The owner's artwork wins wherever it exists. These drawings were always scaffolding for it,
+	# and they stay only so a fresh clone -- or a symbol not drawn yet -- still renders a card.
+	# Drawn unmodulated: the symbols carry their own colour.
+	if CardSymbols.draw_symbol(canvas, name, centre, size * 1.15):
+		return
+
 	match name:
 		"permanent": _infinity(canvas, centre, size, colour)
 		"once_per_turn": _circled_one(canvas, centre, size, colour, font)
 		"exhaust": _turn_arrow(canvas, centre, size, colour)
 		"decay": _crossed_circle(canvas, centre, size, colour)
 		"transformation": _helix(canvas, centre, size, colour)
+		"fruit": _fruit(canvas, centre, size, colour)
 		_: _text(canvas, "?", centre, size, colour, font)
 
 
@@ -116,6 +128,20 @@ static func _helix(canvas: CanvasItem, centre: Vector2, size: float, colour: Col
 	# crossings they would just thicken the waist into a blob.
 	for step in [2, 5, 9, 12]:
 		canvas.draw_line(strands[0][step], strands[1][step], colour, line * 0.8, true)
+
+
+## A stand-in until the owner's Fruit symbol arrives: a body and a leaf. Deliberately crude --
+## it is a placeholder for a drawing, not an attempt at one.
+static func _fruit(canvas: CanvasItem, centre: Vector2, size: float, colour: Color) -> void:
+	var body := size * 0.3
+	canvas.draw_circle(centre + Vector2(0.0, size * 0.12), body, colour)
+	canvas.draw_circle(centre + Vector2(0.0, size * -0.1), body * 0.72, colour)
+	var leaf := PackedVector2Array([
+		centre + Vector2(0.0, -size * 0.3),
+		centre + Vector2(size * 0.28, -size * 0.44),
+		centre + Vector2(size * 0.06, -size * 0.2),
+	])
+	canvas.draw_colored_polygon(leaf, colour)
 
 
 static func _text(canvas: CanvasItem, glyph: String, centre: Vector2, size: float, colour: Color,

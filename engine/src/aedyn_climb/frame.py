@@ -33,6 +33,11 @@ ROWS = ("permanent", "once_per_turn", "spend")
 GLYPHS = {"permanent": "∞", "once_per_turn": "(1)", "exhaust": "↻", "decay": "⊘",
           "transformation": "DNA"}
 
+#: Not in GLYPHS, because GLYPHS maps a name to the character the SPREADSHEET prints and this
+#: one has no character worth putting in a cell -- it is a glyph the frame draws and nothing
+#: else. `frame_glyph` is what decides when it is used.
+FRUIT = "fruit"
+
 
 def frame_row(effect: dict[str, Any]) -> tuple[str, str]:
     """The printed row an effect sits in, and the glyph the frame draws beside it."""
@@ -43,6 +48,23 @@ def frame_row(effect: dict[str, Any]) -> tuple[str, str]:
     if effect["trigger"] == "ACTIVATED":
         return "once_per_turn", GLYPHS["once_per_turn"]
     return "permanent", GLYPHS["permanent"]
+
+
+def frame_glyph(card: dict[str, Any], effect: dict[str, Any]) -> tuple[str, str]:
+    """The row an effect prints in, and the NAME of the glyph beside it, for one card.
+
+    `frame_row` answers from the effect alone, which is right for three of the four glyphs. The
+    fourth needs the card: **a Fruit prints the Fruit symbol where any other card prints the
+    once-per-turn marker.** A Fruit is eaten, and eating it IS the activation, so `(1)` says
+    nothing a Fruit does not already say by being a Fruit. Every Fruit in the set has exactly one
+    such row; the four that also carry a `(Decay)` price keep the decay glyph on that row, because
+    that row is a genuine second choice.
+    """
+    row, glyph = frame_row(effect)
+    name = glyph_id(glyph)
+    if card["type"] == "fruit" and name == "once_per_turn":
+        name = FRUIT
+    return row, name
 
 
 def glyph_id(glyph: str) -> str:

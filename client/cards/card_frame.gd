@@ -43,28 +43,38 @@ func _draw() -> void:
 		_draw_patterns(box)
 
 
-## The panels: a dark ground, the faction-tinted name bar across the middle, and the text box
-## under it. Drawn even with the chrome off, because without them the text has nothing to sit on.
+## The name bar and the text box, as GLAZES over the full-bleed art rather than panels that cover
+## it. That is what the printed frame does: Adamant Pear's bar is beige because there is a pond
+## behind it, and Nobb's is green because there is a forest behind his.
+##
+## Drawn even with the chrome off, because without them the text has nothing to sit on -- the
+## toggle takes the faction tint out of the bar, not the bar itself.
 func _draw_ground(box: Rect2, faction: Color) -> void:
-	draw_rect(box, CardLayout.FRAME, true)
-
-	var name_bar := Rect2(
-		Vector2(0.0, box.size.y * CardLayout.ART_BOTTOM),
-		Vector2(box.size.x, box.size.y * (CardLayout.NAME_BAR_BOTTOM - CardLayout.ART_BOTTOM)))
 	var inset := box.size.x * CardLayout.BORDER
-	draw_rect(name_bar.grow_individual(-inset, 0.0, -inset, 0.0),
-		faction if _chrome else CardLayout.PANEL, true)
+	var top := box.size.y * CardLayout.ART_BOTTOM
+	var inner := Rect2(inset, inset, box.size.x - inset * 2.0, box.size.y - inset * 2.0)
 
-	var rows := Rect2(
-		Vector2(inset, box.size.y * CardLayout.NAME_BAR_BOTTOM),
-		Vector2(box.size.x - inset * 2.0,
-			box.size.y * (1.0 - CardLayout.NAME_BAR_BOTTOM) - inset))
-	draw_rect(rows, CardLayout.PANEL, true)
+	# Everything below the art is dimmed first, so the two glazes sit on a consistent ground
+	# whether the art behind them is a bright sky or a dark forest floor.
+	draw_rect(Rect2(inner.position.x, top, inner.size.x, inner.end.y - top),
+		CardLayout.ART_DIM, true)
+
+	var bar := faction if _chrome else Color(0.2, 0.2, 0.22)
+	bar.a = CardLayout.NAME_BAR_ALPHA
+	draw_rect(Rect2(inner.position.x, top, inner.size.x,
+		box.size.y * (CardLayout.NAME_BAR_BOTTOM - CardLayout.ART_BOTTOM)), bar, true)
+
+	var rows_top := box.size.y * CardLayout.NAME_BAR_BOTTOM
+	draw_rect(Rect2(inner.position.x, rows_top, inner.size.x, inner.end.y - rows_top),
+		CardLayout.PANEL, true)
 
 
-## The dark edge, plus the chevron cuts that take the corners off. Drawn as four bars and four
-## triangles rather than as a nine-patch: there is no texture to slice, and at this size the two
-## are indistinguishable.
+## The dark edge, notched at eight fixed positions -- the four edge midpoints and the four
+## corners, one per direction. The notches are part of the FRAME and are always cut, whether the
+## card reaches that way or not; `_draw_patterns` only colours them in.
+##
+## That is the whole reason the border is readable across a table: a player checks whether the
+## top-left notch is filled, not whether some mark happens to be somewhere near the top-left.
 func _draw_border(box: Rect2) -> void:
 	var edge := box.size.x * CardLayout.BORDER
 	draw_rect(Rect2(0.0, 0.0, box.size.x, edge), CardLayout.FRAME, true)
@@ -72,62 +82,64 @@ func _draw_border(box: Rect2) -> void:
 	draw_rect(Rect2(0.0, 0.0, edge, box.size.y), CardLayout.FRAME, true)
 	draw_rect(Rect2(box.size.x - edge, 0.0, edge, box.size.y), CardLayout.FRAME, true)
 
-	var cut := box.size.x * CardLayout.CORNER
-	for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
-		var origin := Vector2(corner.x * box.size.x, corner.y * box.size.y)
-		var toward_x := Vector2(cut * (1.0 if corner.x == 0 else -1.0), 0.0)
-		var toward_y := Vector2(0.0, cut * (1.0 if corner.y == 0 else -1.0))
-		draw_colored_polygon(
-			PackedVector2Array([origin, origin + toward_x, origin + toward_y]),
-			CardLayout.FRAME)
-
-
-## One marker per direction the card reaches, on the edge that direction points at.
-func _draw_patterns(box: Rect2) -> void:
-	_draw_pattern(box, _card.get("attack_pattern"), CardLayout.ATTACK, 0.0)
-	# Nudged inward so a card that attacks and summons the same way -- Root-Induced Nobb reaches
-	# N with one and NE/NW with the other -- never stacks two chevrons on one spot.
-	_draw_pattern(box, _card.get("summon_pattern"), CardLayout.SUMMON, 1.0)
-
-
-func _draw_pattern(box: Rect2, pattern: Variant, colour: Color, rank: float) -> void:
-	# `null` means the card has no such pattern at all, which is not the same as one that reaches
-	# nowhere: normal Nobb HAS a summon step and it reaches nothing. Both draw nothing here, but
-	# only because there is no chevron for zero -- the distinction lives in the rules, not the art.
-	if typeof(pattern) != TYPE_DICTIONARY:
-		return
-
-	var unit := box.size.x * CardLayout.CORNER * 0.48
 	for direction in CardLayout.DIRECTIONS:
-		var reach := int((pattern as Dictionary).get(direction, 0))
-		if reach <= 0:
-			continue
-		var anchor: Vector2 = CardLayout.DIRECTION_ANCHOR[direction]
-		var angle: float = CardLayout.DIRECTION_ANGLE[direction]
-		var at := Vector2(anchor.x * box.size.x, anchor.y * box.size.y)
-		# Walk in from the edge: the outermost chevron is distance 1, the next is distance 2.
-		var inward := Vector2(0.5, 0.5) - anchor
-		if inward.length() > 0.0:
-			inward = inward.normalized()
-		for step in range(reach):
-			var offset := unit * (0.9 + float(step) * 1.05 + rank * 0.55)
-			_chevron(at + inward * offset, unit, angle, colour)
+		draw_colored_polygon(_notch(box, direction, 1.0, 0.0), CardLayout.FRAME)
 
 
-## An outward-pointing arrowhead. Solid rather than a pair of strokes: on the board a card is a
-## couple of centimetres across and seen at an angle, where a thin outline is the first thing to
-## disappear. `angle` is measured from "up", and the shape is built pointing up and then rotated,
-## so every direction is the same drawing.
-func _chevron(centre: Vector2, unit: float, angle: float, colour: Color) -> void:
-	var half := unit * 0.62
-	var depth := unit * 0.46
-	var points := PackedVector2Array([
-		Vector2(0.0, -depth),               # the tip, pointing outward
-		Vector2(half, depth),
-		Vector2(0.0, depth * 0.35),         # the notch that makes it an arrowhead, not a triangle
-		Vector2(-half, depth),
+## One notch, as a polygon. `scale_by` shrinks it toward its own tip so a coloured marker sits
+## inside the dark notch rather than covering it; `depth` pushes it further in, which is how a
+## reach of 2 draws a second marker behind the first.
+##
+## A corner notch is a CHAMFER -- the triangle that takes the corner off. An edge notch is a tooth
+## with its base on the edge and its tip pointing inward. Two shapes, because a corner and a
+## straight run are not the same cut, which is what the printed frame does.
+func _notch(box: Rect2, direction: String, scale_by: float, depth: float) -> PackedVector2Array:
+	var anchor: Vector2 = CardLayout.DIRECTION_ANCHOR[direction]
+	var at := Vector2(anchor.x * box.size.x, anchor.y * box.size.y)
+	var inward: Vector2 = CardLayout.inward(direction)
+	var reach := box.size.x * CardLayout.CORNER
+
+	if CardLayout.is_corner(direction):
+		# The chamfer: a right triangle at the corner, with its hypotenuse facing the middle.
+		var along_x := Vector2(reach * signf(inward.x), 0.0)
+		var along_y := Vector2(0.0, reach * signf(inward.y))
+		var origin := at + inward * depth
+		var tip := origin + (along_x + along_y) * (1.0 - scale_by) * 0.5
+		return PackedVector2Array([
+			tip, tip + along_x * scale_by, tip + along_y * scale_by,
+		])
+
+	# The tooth: base on the edge, tip pointing inward.
+	var half := box.size.x * CardLayout.TOOTH * 0.5 * scale_by
+	var tooth := box.size.x * CardLayout.TOOTH_DEPTH * scale_by
+	var along := Vector2(-inward.y, inward.x)
+	var base := at + inward * depth
+	return PackedVector2Array([
+		base - along * half, base + along * half, base + inward * tooth,
 	])
-	var rotated := PackedVector2Array()
-	for point in points:
-		rotated.append(centre + point.rotated(angle))
-	draw_colored_polygon(rotated, colour)
+
+
+## Colour the notches this card reaches through. Attack first, then summon behind it, so the two
+## nest rather than fight for the same notch -- Marco is the only card in the set that reaches
+## both ways in one direction, and Beetle Matriarch the shape that reaches 2 in one.
+func _draw_patterns(box: Rect2) -> void:
+	var attack: Variant = _card.get("attack_pattern")
+	var summon: Variant = _card.get("summon_pattern")
+	var step := box.size.x * CardLayout.TOOTH_DEPTH * 0.85
+
+	for direction in CardLayout.DIRECTIONS:
+		var layer := 0
+		# `null` means the card has no such pattern at all, which is not the same as one that
+		# reaches nowhere: normal Nobb HAS a summon step and it reaches nothing. Both colour no
+		# notches -- the distinction lives in the rules, not in the art.
+		for pattern_and_colour in [[attack, CardLayout.ATTACK], [summon, CardLayout.SUMMON]]:
+			var pattern: Variant = pattern_and_colour[0]
+			if typeof(pattern) != TYPE_DICTIONARY:
+				continue
+			var colour: Color = pattern_and_colour[1]
+			# Reach is always contiguous -- `N=2` means distance 1 AND 2 -- so `n` nested marks
+			# can only mean "out to n". There is no way to draw a gap, which is exactly why a
+			# range gap is a keyword (Blind Spot) and never a pattern.
+			for _step in range(int((pattern as Dictionary).get(direction, 0))):
+				draw_colored_polygon(_notch(box, direction, 0.66, float(layer) * step), colour)
+				layer += 1

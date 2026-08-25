@@ -22,8 +22,10 @@ const TEXTURE_HEIGHT := 512
 
 ## --- geometry, as fractions of the card ---------------------------------------------------------
 
-const BORDER := 0.017            ## the dark edge, in fractions of the card's WIDTH
-const CORNER := 0.085            ## how far the chevron cut reaches in from each corner
+const BORDER := 0.028            ## the dark edge, in fractions of the card's WIDTH
+const CORNER := 0.115            ## how far the corner notch reaches in from each corner
+const TOOTH := 0.105             ## how wide a notch's base is, along the edge it sits on
+const TOOTH_DEPTH := 0.075       ## and how far it juts inward
 const ART_BOTTOM := 0.575        ## where the art panel ends and the name bar begins
 const NAME_BAR_BOTTOM := 0.678   ## and where the name bar ends and the rows begin
 const GLYPH_COLUMN := 0.155      ## the left-hand column of the text box, in fractions of the WIDTH
@@ -65,14 +67,22 @@ const FACTION_COLOUR := {
 }
 
 const FRAME := Color(0.11, 0.11, 0.13)          ## the dark border and the chevron cuts
-const PANEL := Color(0.16, 0.17, 0.18, 0.92)    ## the text box behind the printed rows
+
+## The art runs the whole height of the card, and the name bar and the text box are GLAZES over
+## it rather than panels that cover it -- which is what the printed frame does, and why its name
+## bar is beige on Adamant Pear's pond and green on Nobb's forest. So both of these are
+## translucent, and the artwork has to stay legible under the text at these alphas.
+const PANEL := Color(0.10, 0.11, 0.12, 0.82)    ## the text box behind the printed rows
+const NAME_BAR_ALPHA := 0.72                    ## how much of the faction colour the bar carries
+const ART_DIM := Color(0.0, 0.0, 0.0, 0.28)     ## takes the art down under the lower two thirds
 const RULE := Color(1.0, 1.0, 1.0, 0.14)        ## the hairline between two rows
 const INK := Color(0.96, 0.96, 0.94)            ## every printed word
 const INK_DIM := Color(0.96, 0.96, 0.94, 0.72)  ## the subtitle, which is quieter than the name
 
-## Attack reads warm and summon reads cool, so the two borders never have to be told apart by
-## position -- which matters most on the board, where a card is small and seen at an angle.
-const ATTACK := Color(0.93, 0.44, 0.44)
+## Attack reads warm and summon reads cool, so the two are never told apart by position -- which
+## matters most on the board, where a card is small and seen at an angle. The salmon is taken off
+## the printed frame rather than picked.
+const ATTACK := Color(0.91, 0.53, 0.47)
 const SUMMON := Color(0.36, 0.78, 0.74)
 
 ## Root is always green (effect-model.md). The buy cost sits in the top-right corner and is the
@@ -88,20 +98,28 @@ const MOVE_STAT := Color(0.85, 0.72, 0.32)
 ## at render time on the board, so there are no mirrored duplicate cards.
 const DIRECTIONS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
-## Where each direction's marker sits, as a fraction of the card. `(0.5, 0)` is the top edge's
-## midpoint; the corners are pulled slightly inward so a corner never carries two markers that
-## touch.
+## Where each direction's notch sits, as a fraction of the card: the four edge midpoints and the
+## four corners. **Eight fixed positions, always cut into the border** -- the pattern decides which
+## ones are COLOURED, not which ones exist. That is what makes the border readable at a glance:
+## a player checks whether the top-left is filled, not whether a mark happens to be near it.
 const DIRECTION_ANCHOR := {
-	"N": Vector2(0.5, 0.0), "NE": Vector2(0.88, 0.0), "E": Vector2(1.0, 0.5),
-	"SE": Vector2(0.88, 1.0), "S": Vector2(0.5, 1.0), "SW": Vector2(0.12, 1.0),
-	"W": Vector2(0.0, 0.5), "NW": Vector2(0.12, 0.0),
+	"N": Vector2(0.5, 0.0), "NE": Vector2(1.0, 0.0), "E": Vector2(1.0, 0.5),
+	"SE": Vector2(1.0, 1.0), "S": Vector2(0.5, 1.0), "SW": Vector2(0.0, 1.0),
+	"W": Vector2(0.0, 0.5), "NW": Vector2(0.0, 0.0),
 }
 
-## Which way a direction's chevron points, in radians, measured from "pointing up".
-const DIRECTION_ANGLE := {
-	"N": 0.0, "NE": PI * 0.25, "E": PI * 0.5, "SE": PI * 0.75,
-	"S": PI, "SW": PI * 1.25, "W": PI * 1.5, "NW": PI * 1.75,
-}
+## Which way a notch points -- inward, toward the middle of the card. Derived from the anchor
+## rather than tabulated, so the two can never disagree.
+static func inward(direction: String) -> Vector2:
+	var anchor: Vector2 = DIRECTION_ANCHOR[direction]
+	return (Vector2(0.5, 0.5) - anchor).normalized()
+
+
+## True for the four corners, false for the four edge midpoints. A corner notch is a chamfer --
+## it takes the corner off -- where an edge notch is a tooth cut into a straight run.
+static func is_corner(direction: String) -> bool:
+	var anchor: Vector2 = DIRECTION_ANCHOR[direction]
+	return anchor.x != 0.5 and anchor.y != 0.5
 
 
 ## How wide the three stat badges are, for a card of `card_size`.

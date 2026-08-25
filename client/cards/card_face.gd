@@ -27,6 +27,7 @@ var _card_id := ""
 var _card: Dictionary = {}
 
 var _frame: CardFrame
+var _ground: ColorRect
 var _art: TextureRect
 var _name: Label
 var _subtitle: Label
@@ -45,6 +46,11 @@ func _build() -> void:
 	_frame = CardFrame.new()
 	_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_ground = ColorRect.new()
+	_ground.color = Color(0.13, 0.13, 0.15)
+	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ground)
 
 	_art = TextureRect.new()
 	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -104,15 +110,23 @@ func _apply() -> void:
 
 func _place_art() -> void:
 	var inset := size.x * CardLayout.BORDER
+	# FULL BLEED: the art runs the whole height of the card, and the name bar and the text box are
+	# translucent glazes over its lower two thirds. Sizing it to end at the name bar was what made
+	# the drawn card read as a picture in a box; the printed one is a picture with writing on it.
 	_art.position = Vector2(inset, inset)
-	_art.size = Vector2(size.x - inset * 2.0, size.y * CardLayout.ART_BOTTOM - inset)
+	_art.size = Vector2(size.x - inset * 2.0, size.y - inset * 2.0)
+	_ground.position = _art.position
+	_ground.size = _art.size
 
 	# `assets/art/placeholder/` is empty until step 8, and art is synced into the project by
 	# `engine/tools/sync_assets.py`, so a missing file is the normal case rather than an error.
 	# Same graceful degrade as the arena backdrop.
 	var path := "res://assets/art/%s" % str(_card.get("art", ""))
 	_art.texture = load(path) if ResourceLoader.exists(path) else null
-	_art.modulate = Color(1, 1, 1) if _art.texture else Color(1, 1, 1, 0)
+	_art.visible = _art.texture != null
+	# No art yet: the frame's own dark ground shows instead. Drawn here rather than in the frame
+	# so the art, when it arrives, is what covers it.
+	_ground.visible = not _art.visible
 
 
 func _place_name_bar() -> void:
