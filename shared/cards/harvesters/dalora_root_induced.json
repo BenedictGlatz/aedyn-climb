@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [3].",
   "id": "dalora_root_induced",
   "name_key": "card.dalora_root_induced.name",
+  "subtitle_key": "card.dalora_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "forest",

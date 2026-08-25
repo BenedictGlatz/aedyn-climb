@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [116].",
   "id": "butch_root_induced",
   "name_key": "card.butch_root_induced.name",
+  "subtitle_key": "card.butch_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "water",

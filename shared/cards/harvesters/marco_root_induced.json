@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [114]. This cell packed an untriggered clause in front of a triggered one, so the first effect's trigger is the one the COLUMN implies rather than one the card printed. Worth a look at the frame: the glyph column (Q30) is the authority on triggers and it has one glyph per row, so a column holding two effects is a sign the sheet flattened two rows into one.",
   "id": "marco_root_induced",
   "name_key": "card.marco_root_induced.name",
+  "subtitle_key": "card.marco_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "water",

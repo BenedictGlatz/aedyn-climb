@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [42].",
   "id": "bronn",
   "name_key": "card.bronn.name",
+  "subtitle_key": "card.bronn.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "mountain",
@@ -65,6 +66,7 @@
   ],
   "transformation": {
     "into": "bronn_root_induced",
+    "text_key": "card.bronn.transformation.text",
     "condition": {
       "compare": {
         "left": {

@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [75]. Q52: attack dropped 1 -> 0. The Range cell is blank on the sheet and on the frame, so an attack value was data the card could never use.",
   "id": "ricon",
   "name_key": "card.ricon.name",
+  "subtitle_key": "card.ricon.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "valley",
@@ -49,6 +50,7 @@
   ],
   "transformation": {
     "into": "ricon_root_induced",
+    "text_key": "card.ricon.transformation.text",
     "condition": {
       "compare": {
         "left": {

@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [6].",
   "id": "dan",
   "name_key": "card.dan.name",
+  "subtitle_key": "card.dan.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "forest",
@@ -64,6 +65,7 @@
   ],
   "transformation": {
     "into": "dan_root_induced",
+    "text_key": "card.dan.transformation.text",
     "condition": {
       "compare": {
         "left": {

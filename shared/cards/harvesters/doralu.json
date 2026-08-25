@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [40].",
   "id": "doralu",
   "name_key": "card.doralu.name",
+  "subtitle_key": "card.doralu.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "mountain",
@@ -61,6 +62,7 @@
   ],
   "transformation": {
     "into": "doralu_root_induced",
+    "text_key": "card.doralu.transformation.text",
     "condition": {
       "compare": {
         "left": {

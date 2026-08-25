@@ -78,9 +78,14 @@ def iter_atoms(card: dict[str, Any]):
 
 
 def text_keys(card: dict[str, Any]) -> list[str]:
-    """Every locale key a card points at: its name, one per effect row, and the transitional
-    card-level one where printed text is still waiting to be modelled."""
+    """Every locale key a card points at: its name, its subtitle where it has one, one per effect
+    row, the Harvester DNA row, and the transitional card-level one where printed text is still
+    waiting to be modelled."""
     keys = [card["name_key"]] + [effect["text_key"] for effect in card["effects"]]
+    if "subtitle_key" in card:
+        keys.append(card["subtitle_key"])
+    if card.get("transformation"):
+        keys.append(card["transformation"]["text_key"])
     return keys + ([card["text_key"]] if "text_key" in card else [])
 
 
@@ -240,6 +245,56 @@ def test_only_unfinished_cards_carry_a_card_level_text_key(cards: list[dict[str,
     visibly unfinished -- and clearing a `$todo` without splitting its text fails here."""
     bad = [card["id"] for card in cards if "text_key" in card and "$todo" not in card]
     assert not bad, f"finished cards still carrying a card-level text key: {bad}"
+
+
+def test_a_subtitle_key_names_its_own_card(cards: list[dict[str, Any]]) -> None:
+    """`card.<id>.subtitle`, the same convention `name_key` follows. Only the Harvesters carry
+    one -- every other card in the set is a plain noun with nothing to put on a second line."""
+    bad = [(card["id"], card["subtitle_key"]) for card in cards
+           if "subtitle_key" in card and card["subtitle_key"] != f"card.{card['id']}.subtitle"]
+    assert not bad, f"subtitle keys that do not match their card: {bad}"
+
+    without = [card["id"] for card in cards
+               if card["type"] == "harvester" and "subtitle_key" not in card]
+    assert not without, f"Harvesters with no subtitle: {without}"
+
+
+def test_no_name_still_carries_its_subtitle(
+    cards: list[dict[str, Any]], locale: dict[str, str]
+) -> None:
+    """The split has to actually happen in the locale, not only in the schema.
+
+    A name string that still reads `Nobb, the Forest's Apprentice` would print the epithet twice
+    on the frame -- once on the name line and once under it. The comma is the tell for the ten
+    that were punctuated that way; the other epithets (`Dalora the Tactician`) have no punctuation
+    at all, which is why the split is a locale key and not a render-time rule.
+    """
+    bad = [card["id"] for card in cards
+           if "subtitle_key" in card and "," in locale[card["name_key"]]]
+    assert not bad, f"names that still contain their subtitle: {bad}"
+
+
+def test_every_transformation_prints_how_it_happens(cards: list[dict[str, Any]]) -> None:
+    """The DNA row is a printed row that is not an effect (Phase 5 step 7).
+
+    `frame_row()` files effects into the three effect rows and can never produce this one, so the
+    text hangs off `transformation` itself. A Harvester that transforms always prints how -- the
+    schema requires the key, and this pins its name to the card the way the effect keys are
+    pinned to their position.
+    """
+    bad = [(card["id"], card["transformation"]["text_key"]) for card in cards
+           if card.get("transformation")
+           and card["transformation"]["text_key"] != f"card.{card['id']}.transformation.text"]
+    assert not bad, f"transformation text keys that do not match their card: {bad}"
+
+
+def test_only_a_transforming_card_prints_a_dna_row(cards: list[dict[str, Any]]) -> None:
+    """A Root-Induced form does not transform again, so it prints no DNA row at all -- the
+    schema's `additionalProperties: false` on a null transformation is what enforces it, and this
+    says out loud which half of the twenty-four Harvesters is which."""
+    with_row = {card["id"] for card in cards if card.get("transformation")}
+    assert len(with_row) == 12, f"expected 12 transforming Harvesters, got {sorted(with_row)}"
+    assert not any(card_id.endswith("_root_induced") for card_id in with_row)
 
 
 def test_every_faction_and_tribe_has_a_display_name(

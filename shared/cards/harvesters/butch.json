@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [115].",
   "id": "butch",
   "name_key": "card.butch.name",
+  "subtitle_key": "card.butch.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "water",
@@ -66,6 +67,7 @@
   ],
   "transformation": {
     "into": "butch_root_induced",
+    "text_key": "card.butch.transformation.text",
     "condition": {
       "compare": {
         "left": {

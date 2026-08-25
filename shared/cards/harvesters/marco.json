@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [113].",
   "id": "marco",
   "name_key": "card.marco.name",
+  "subtitle_key": "card.marco.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "water",
@@ -54,6 +55,7 @@
   ],
   "transformation": {
     "into": "marco_root_induced",
+    "text_key": "card.marco.transformation.text",
     "condition": {
       "compare": {
         "left": {

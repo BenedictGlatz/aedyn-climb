@@ -2,6 +2,7 @@
   "$comment": "Hand-written Phase 1b example. A Harvester with a DNA symbol: carries a transformation condition. Stats, summon range and effect came from the printed frame in 1b and the reconciled sheet now agrees with them; the attack pattern is the one cell where the sheet won -- see Q16 and the $todo below. Answered (Q16): the sheet is authoritative now, and the owner ruled for it on the one cell that still differed. The attack pattern is `\\^/` -- N, NE and NW -- not the `\\ /` transcribed in 1b. The transformation therefore TRADES the forward attack away: Root-Induced Nobb is `\\ /` and cannot attack straight ahead. Recorded loudly because it reads like a transcription slip and is not one. Answered (Q5): the Teleport has NO Root cost. The frame's white (1) glyph is the once-per-turn marker (Q30), not a price, and reading it as one in 1b is what put a phantom cost here. No card in the set has a Root activation cost, so the notation for one stays deliberately undecided. Answered (1c): the transformation condition is the shared `compare` grammar over the closed query vocabulary, not a bespoke `stat_at_most`. All four printed conditions collapse onto this one shape -- see shared/protocol/effect_shapes.json. Summon pattern is all zeros rather than null: normal Nobb HAS a summon step and it reaches nowhere, which is a different card from one with no summon step at all. This is the real transformation incentive, far stronger than the stat delta. 'Deal 1 damage to Nobb' is self-damage as a deliberate drawback, and it is the mechanism that drives him toward his own transformation threshold. That is a designed feedback loop, not incidental. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
   "id": "nobb_apprentice",
   "name_key": "card.nobb_apprentice.name",
+  "subtitle_key": "card.nobb_apprentice.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "forest",
@@ -65,6 +66,7 @@
   ],
   "transformation": {
     "into": "nobb_root_induced",
+    "text_key": "card.nobb_apprentice.transformation.text",
     "condition": {
       "compare": {
         "left": {

@@ -50,6 +50,18 @@ def card_name(card_id: str, language: str = DEFAULT_LANGUAGE) -> str:
     return text(cards.card(card_id)["name_key"], language)
 
 
+def card_subtitle(card_id: str, language: str = DEFAULT_LANGUAGE) -> str | None:
+    """A card's epithet -- the second line of the frame's name bar -- or None if it has none.
+
+    The one lookup here that does NOT raise on a missing key, because most cards genuinely have
+    no subtitle: only the twenty-four Harvesters carry one. A card without a `subtitle_key` is
+    saying so, which is different from a card whose key points at nothing -- and that second case
+    still raises, from `text()`.
+    """
+    key = cards.card(card_id).get("subtitle_key")
+    return None if key is None else text(key, language)
+
+
 def keyword_name(keyword: str, language: str = DEFAULT_LANGUAGE) -> str:
     entry = registry.entry(keyword)
     if entry is None:

@@ -168,6 +168,8 @@
   "tribe.shieldog.name": "Shieldog",
 
   "$comment.cards": "Card strings. Effect text is hand-authored for now; whether it should instead be GENERATED from the effect atoms is the open Phase 1c question about text-vs-data drift.",
+  "$comment.card_name": "A name is TWO strings, `name` and an optional `subtitle`, because the frame's name bar prints two lines -- `Nobb` over `the Forest's Apprentice`. Only the twenty-four Harvesters carry a subtitle. Do not merge them back into one string and split it at render time: the epithets here are punctuated three different ways, and a translator cannot see a formatting rule that lives inside the string. Tribe membership reads the NAME (see $comment.tribes), so a tribe word must never be demoted into a subtitle.",
+  "$comment.card_transformation": "A Harvester's DNA row -- the fourth printed row, and the only one that is not an effect. Transcribed from the sheet's `Effect 4 (Evolution, Harvester specific)` column; the four sentences are the four transformation conditions in shared/protocol/effect_shapes.json, three Harvesters each.",
 
   "card.provisions_forest.name": "Provisions",
   "card.provisions_forest.effect.1.text": "Gain 1 Root.",
@@ -175,10 +177,13 @@
   "card.chomper.name": "Chomper",
   "card.chomper.effect.1.text": "Gain 2 Root.",
 
-  "card.nobb_apprentice.name": "Nobb, the Forest's Apprentice",
+  "card.nobb_apprentice.name": "Nobb",
+  "card.nobb_apprentice.subtitle": "the Forest's Apprentice",
+  "card.nobb_apprentice.transformation.text": "Enter Root-Induced State when your HP is 3 or less.",
   "card.nobb_apprentice.effect.1.text": "Teleport. Deal 1 damage to Nobb.",
 
-  "card.nobb_root_induced.name": "Nobb, Root-Induced",
+  "card.nobb_root_induced.name": "Nobb",
+  "card.nobb_root_induced.subtitle": "Root-Induced",
   "card.nobb_root_induced.effect.1.text": "Enter: Heal 2.",
   "card.nobb_root_induced.effect.2.text": "Teleport.",
 
@@ -203,16 +208,22 @@
   "keyword.grant_keyword.name": "Keyword Grant",
   "keyword.grant_keyword.text": "The target card gains the named keyword for the given duration.",
 
-  "card.dalora.name": "Dalora the Tactician",
+  "card.dalora.name": "Dalora",
+  "card.dalora.subtitle": "the Tactician",
+  "card.dalora.transformation.text": "Enter Root-Induced State when your HP is 3 or less.",
   "card.dalora.effect.1.text": "Swap tiles with a creature in range.",
 
-  "card.dalora_root_induced.name": "Dalora Root-Induced",
+  "card.dalora_root_induced.name": "Dalora",
+  "card.dalora_root_induced.subtitle": "Root-Induced",
   "card.dalora_root_induced.effect.1.text": "Swap tiles with a creature in range.",
 
-  "card.dan.name": "Dan, Chief of the North Tribe",
+  "card.dan.name": "Dan",
+  "card.dan.subtitle": "Chief of the North Tribe",
+  "card.dan.transformation.text": "Enter Root-Induced State when your HP is 3 or less.",
   "card.dan.effect.1.text": "Teleport. Can't summon until end of turn after using this effect.",
 
-  "card.dan_root_induced.name": "Dan Root-Induced",
+  "card.dan_root_induced.name": "Dan",
+  "card.dan_root_induced.subtitle": "Root-Induced",
   "card.dan_root_induced.effect.1.text": "Your Forest creatures gain: Strike: +1/0/0.",
 
   "card.supersonic_beetle.name": "Supersonic Beetle",
@@ -252,22 +263,31 @@
   "card.beetle_matriarch.effect.1.text": "Your creatures gain Swift.",
   "card.beetle_matriarch.effect.2.text": "Draw (1) for each drained Beetle.",
 
-  "card.tharo.name": "Tharo, Mauler of Iron",
+  "card.tharo.name": "Tharo",
+  "card.tharo.subtitle": "Mauler of Iron",
+  "card.tharo.transformation.text": "Enter Root-Induced State when you get a 7+ card from the Observation.",
   "card.tharo.effect.1.text": "Frenzy: Heal (1).",
 
-  "card.tharo_root_induced.name": "Tharo Root-Induced",
+  "card.tharo_root_induced.name": "Tharo",
+  "card.tharo_root_induced.subtitle": "Root-Induced",
   "card.tharo_root_induced.effect.1.text": "Frenzy: Heal (1).",
 
-  "card.doralu.name": "Doralu Twinhorn",
+  "card.doralu.name": "Doralu",
+  "card.doralu.subtitle": "Twinhorn",
+  "card.doralu.transformation.text": "Enter Root-Induced State when you get a 7+ card from the Observation.",
   "card.doralu.effect.1.text": "After a creature triggers Conqueror, it may attack again.",
 
-  "card.doralu_root_induced.name": "Doralu Root-Induced",
+  "card.doralu_root_induced.name": "Doralu",
+  "card.doralu_root_induced.subtitle": "Root-Induced",
   "card.doralu_root_induced.effect.1.text": "After a creature triggers Conqueror, it may attack again.",
 
-  "card.bronn.name": "Bronn Houndmaster",
+  "card.bronn.name": "Bronn",
+  "card.bronn.subtitle": "Houndmaster",
+  "card.bronn.transformation.text": "Enter Root-Induced State when you get a 7+ card from the Observation.",
   "card.bronn.effect.1.text": "In your opponent's turn: Summon a Shieldog in front of this card; it decays at the end of that turn.",
 
-  "card.bronn_root_induced.name": "Bronn Root-Induced",
+  "card.bronn_root_induced.name": "Bronn",
+  "card.bronn_root_induced.subtitle": "Root-Induced",
   "card.bronn_root_induced.effect.1.text": "Your Shieldogs gain 0/+1/+1.",
   "card.bronn_root_induced.effect.2.text": "In your opponent's turn: Summon a Shieldog in front of this card; it decays at the end of that turn.",
 
@@ -314,21 +334,30 @@
   "card.apex_ibex.effect.2.text": "Frenzy: The killed creature decays.",
   "card.apex_ibex.effect.3.text": "Draw (X), then X cards in your hand decay.",
 
-  "card.ricon.name": "Ricon, Genius Unbound",
+  "card.ricon.name": "Ricon",
+  "card.ricon.subtitle": "Genius Unbound",
+  "card.ricon.transformation.text": "Enter Root-Induced State when there are 3+ Symbiosis cards nearby.",
   "card.ricon.effect.1.text": "Each time you play a creature, drain a card from your hand.",
 
-  "card.ricon_root_induced.name": "Ricon Root-Induced",
+  "card.ricon_root_induced.name": "Ricon",
+  "card.ricon_root_induced.subtitle": "Root-Induced",
 
-  "card.ember.name": "Ember, the bold Hare of Lowica",
+  "card.ember.name": "Ember",
+  "card.ember.subtitle": "the bold Hare of Lowica",
+  "card.ember.transformation.text": "Enter Root-Induced State when there are 3+ Symbiosis cards nearby.",
   "card.ember.effect.1.text": "Symbiosis. Gain 0/0/+1 for each nearby card with Symbiosis until end of turn.",
 
-  "card.ember_root_induced.name": "Ember Root-Induced",
+  "card.ember_root_induced.name": "Ember",
+  "card.ember_root_induced.subtitle": "Root-Induced",
   "card.ember_root_induced.effect.1.text": "Symbiosis. Gain 0/0/+1 for each nearby card until end of turn.",
 
-  "card.frost.name": "Frost, Royal Guardian",
+  "card.frost.name": "Frost",
+  "card.frost.subtitle": "Royal Guardian",
+  "card.frost.transformation.text": "Enter Root-Induced State when there are 3+ Symbiosis cards nearby.",
   "card.frost.effect.1.text": "Nearby cards with Symbiosis gain +1/+1/0.",
 
-  "card.frost_root_induced.name": "Frost Root-Induced",
+  "card.frost_root_induced.name": "Frost",
+  "card.frost_root_induced.subtitle": "Root-Induced",
   "card.frost_root_induced.effect.1.text": "Nearby cards with Symbiosis gain +1/+1/0.",
 
   "card.provisions_valley.name": "Provisions",
@@ -363,23 +392,32 @@
   "card.valorheart_berries.name": "Valorheart Berries",
   "card.valorheart_berries.effect.1.text": "Gain 3 Root. Put the next card you acquire this turn on top of your deck.",
 
-  "card.eery.name": "Eery, Heir to the Throne",
+  "card.eery.name": "Eery",
+  "card.eery.subtitle": "Heir to the Throne",
+  "card.eery.transformation.text": "Enter Root-Induced State when the enemy Harvester does so too.",
   "card.eery.effect.1.text": "Lie in Wait effects trigger twice.",
 
-  "card.eery_root_induced.name": "Eery Root-Induced",
+  "card.eery_root_induced.name": "Eery",
+  "card.eery_root_induced.subtitle": "Root-Induced",
   "card.eery_root_induced.effect.1.text": "Lie in Wait effects trigger twice.",
 
-  "card.marco.name": "Marco, Outer Ring Hunter",
+  "card.marco.name": "Marco",
+  "card.marco.subtitle": "Outer Ring Hunter",
+  "card.marco.transformation.text": "Enter Root-Induced State when the enemy Harvester does so too.",
   "card.marco.effect.1.text": "Strike: Exhaust the attacked card.",
 
-  "card.marco_root_induced.name": "Marco Root-Induced",
+  "card.marco_root_induced.name": "Marco",
+  "card.marco_root_induced.subtitle": "Root-Induced",
   "card.marco_root_induced.effect.1.text": "Dive (1).",
   "card.marco_root_induced.effect.2.text": "Strike: Exhaust the attacked card.",
 
-  "card.butch.name": "Butch, Executive of the Sunken",
+  "card.butch.name": "Butch",
+  "card.butch.subtitle": "Executive of the Sunken",
+  "card.butch.transformation.text": "Enter Root-Induced State when the enemy Harvester does so too.",
   "card.butch.effect.1.text": "Whirl either Butch or a card in range.",
 
-  "card.butch_root_induced.name": "Butch Root-Induced",
+  "card.butch_root_induced.name": "Butch",
+  "card.butch_root_induced.subtitle": "Root-Induced",
   "card.butch_root_induced.effect.1.text": "Whirl Butch and/or a card in range.",
 
   "card.provisions_water.name": "Provisions",
