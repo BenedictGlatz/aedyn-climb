@@ -58,13 +58,14 @@ const CAMERA_AIM_HEIGHT := -0.9
 ## Vertical field of view. See the note above: this is the third part of the framing.
 const CAMERA_FOV := 38.0
 
-## How far a card piece leans back from the table, in degrees. Flat on the table is authentic to
-## the physical game, but across six rows the far ones foreshorten into nothing; upright reads
-## well and stops feeling like a table. This is the compromise.
-const PIECE_LEAN_DEGREES := 65.0
+## How far a card sits above the slab it lies on. Small: it is lying on the board, not standing on
+## it. Enough to stop it z-fighting with the slab's top face and no more.
+const PIECE_RISE := 0.014
 
-## Height of a piece's centre above the table, so it stands on the tile rather than through it.
-const PIECE_RISE := 0.48
+## Cards on the board are shrunk to fit inside a tile. The printed card is taller than a tile is
+## deep, so at full size a card would overhang into the row in front of it and the grid would stop
+## reading as a grid.
+const BOARD_CARD_SCALE := 0.86
 
 
 ## The centre of tile (x, y), on the table plane.
@@ -97,12 +98,18 @@ static func camera_transform(seat: int) -> Transform3D:
 	return Transform3D(Basis(), eye).looking_at(aim, Vector3.UP)
 
 
-## How a card piece is oriented for a seat: leaned back off the table and turned to face whichever
-## end the camera is at, so the art and the labels read the right way up for the player looking.
-static func piece_basis(seat: int) -> Basis:
-	var yaw := Basis(Vector3.UP, 0.0 if seat == 0 else PI)
-	var lean := Basis(Vector3.RIGHT, -deg_to_rad(90.0 - PIECE_LEAN_DEGREES))
-	return yaw * lean
+## How a card on the board is laid out, from **its own facing** rather than from who is looking.
+##
+## This is the point of laying cards flat instead of standing them up. Facing is a rule here --
+## attack and summon patterns are printed card-local, so which way a card points decides what it
+## can hit -- and a flat card states it the way the physical game does, by which way round it lies.
+## A card tilted up towards the viewer has to say it in a glyph instead, which is a worse way to
+## show the thing this game is mostly about.
+##
+## `facing` is the state's own "N" or "S". Board +y runs toward player 1 and maps to world -z, so
+## N lies the same way round as a card belonging to the player at +z.
+static func facing_basis(facing: String) -> Basis:
+	return flat_basis(0 if facing == "N" else 1)
 
 
 ## How a card lying in a pile beside the board is oriented: flat on the table, with its top edge
