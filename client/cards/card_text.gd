@@ -11,6 +11,11 @@
 class_name CardText
 extends RefCounted
 
+## The keyword kinds a player reads as a NAMED ABILITY -- the words that belong in the
+## glossary. Everything else in the registry's `kind` vocabulary is an action the card
+## performs, and the printed frame writes those as ordinary verbs.
+const NAMED_KINDS := ["static", "combat", "trigger", "movement"]
+
 
 ## The text for one printed row: its own clause, plus -- on the permanent row -- the card's
 ## declared keywords after it.
@@ -23,17 +28,19 @@ extends RefCounted
 static func row_text(row: Dictionary, keywords: PackedStringArray, is_first_permanent: bool,
 		db: CardDatabase) -> String:
 	var parts: PackedStringArray = []
+
+	# The card's own keywords come FIRST -- `SWIFT, LIE IN WAIT: DIVE (0).` -- which is how the
+	# printed Timid Megalodon reads. Always in caps: a declared keyword IS the named ability, so
+	# the rule below about which words get capitalised does not need consulting for these.
+	if is_first_permanent:
+		for keyword in keywords:
+			parts.append(db.keyword_name(keyword).to_upper())
+
 	var clause := _localised(str(row.get("text_key", "")))
 	if clause != "":
 		parts.append(clause)
 
-	if is_first_permanent and not keywords.is_empty():
-		var names: PackedStringArray = []
-		for keyword in keywords:
-			names.append(db.keyword_name(keyword).to_upper())
-		parts.append(", ".join(names))
-
-	return " ".join(parts)
+	return ", ".join(parts)
 
 
 ## The same, for a Harvester's DNA row. It has no keywords to carry and no `quick` to print --
@@ -48,26 +55,39 @@ static func _localised(key: String) -> String:
 	return "" if key == "" else TranslationServer.translate(key)
 
 
-## Wrap every keyword name that appears in `text` in BBCode bold, in CAPS.
+## Set the keywords a player is meant to look up in bold CAPS, and leave every other word alone.
 ##
-## Cosmetic, and deliberately forgiving: cards inflect what they print (`Gain Root` becomes `Gain
-## 1 Root`), locales word things differently, and a name that fails to match simply stays plain.
-## Nothing about the card's meaning depends on the match -- the engine reads `keywords` and the
-## effect atoms, never this string.
-static func emphasise(text: String, names: PackedStringArray) -> String:
+## **Not every keyword qualifies.** The printed card sets a NAMED ABILITY in caps -- `LIE IN WAIT`,
+## `BREAKTHROUGH`, `SWIFT`, `FRENZY` -- and writes a plain action verb as authored: `decay`,
+## `drain`, `Trigger`. Two things separate them, and both are needed:
+##
+## * the keyword's `kind` is one of NAMED_KINDS, so it is an ability rather than an action; or
+## * it carries a parenthesised parameter right after it -- `DRAW (X)`, `DIVE (0)`, `SCOUT (3)` --
+##   which is the form an action takes when the card is naming it rather than using it as a verb.
+##
+## A keyword that meets neither is left completely untouched: not capitalised and not bolded. That
+## is what the printed cards do, and bolding it lowercase would emphasise the wrong half.
+##
+## Cosmetic, and deliberately forgiving: cards inflect what they print, locales word things
+## differently, and a name that fails to match simply stays plain. Nothing about the card's meaning
+## depends on the match -- the engine reads `keywords` and the effect atoms, never this string.
+static func emphasise(text: String, keywords: Array) -> String:
 	if text == "":
 		return text
 	var marked := text
-	for display in names:
+	for entry in keywords:
+		var display := str(entry.get("name", ""))
 		if display == "" or not marked.containsn(display):
 			continue
-		marked = _bold_occurrences(marked, display)
+		marked = _mark_occurrences(marked, display, str(entry.get("kind", "")))
 	return marked
 
 
-## Replace each case-insensitive occurrence of `needle`, keeping the casing that was printed --
-## the card says `Teleport`, the glossary says `Teleport`, and a locale may capitalise either.
-static func _bold_occurrences(text: String, needle: String) -> String:
+## Mark each whole-word occurrence of `needle` that qualifies, and pass the rest through as
+## authored. Matched case-insensitively, because a card may capitalise a keyword at the start of a
+## sentence where the glossary does not.
+static func _mark_occurrences(text: String, needle: String, kind: String) -> String:
+	var named := kind in NAMED_KINDS
 	var out := ""
 	var rest := text
 	while true:
@@ -81,11 +101,21 @@ static func _bold_occurrences(text: String, needle: String) -> String:
 		var after := rest[after_index] if after_index < rest.length() else " "
 		var whole := not _is_word_character(before) and not _is_word_character(after)
 		var found := rest.substr(at, needle.length())
-		# Bold AND upper case: the printed frame writes a keyword as SHOOT HIGH, LIE IN WAIT, so a
-		# player finds the glossary word without having to parse the sentence around it.
-		out += rest.substr(0, at) + ("[b]%s[/b]" % found.to_upper() if whole else found)
+		if whole and (named or _parameterised(rest, after_index)):
+			out += rest.substr(0, at) + "[b]%s[/b]" % found.to_upper()
+		else:
+			out += rest.substr(0, at) + found
 		rest = rest.substr(after_index)
 	return out
+
+
+## Is this occurrence followed by a parenthesised parameter? `DRAW (X)` and `DIVE (0)` are the
+## card naming an action with its value; `decay` on its own is the card using the word as a verb.
+static func _parameterised(text: String, from: int) -> bool:
+	var index := from
+	while index < text.length() and text[index] == " ":
+		index += 1
+	return index < text.length() and text[index] == "("
 
 
 static func _is_word_character(character: String) -> bool:

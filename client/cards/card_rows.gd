@@ -25,7 +25,7 @@ func show_card(card: Dictionary, db: CardDatabase, height: float) -> void:
 	add_theme_constant_override("separation", int(height * CardLayout.ROW_GAP))
 
 	var keywords: PackedStringArray = PackedStringArray(card.get("keywords", []))
-	var names := _keyword_display_names(db)
+	var names := _keyword_entries(db)
 
 	# Sorted into the frame's row order, not left in the card's effect order. Nobb lists only his
 	# activated Teleport, and his Jump prints ABOVE it under the infinity glyph -- so a card whose
@@ -85,7 +85,7 @@ func _fit() -> void:
 				child.add_theme_font_size_override("bold_font_size", scaled)
 
 
-func _add_row(glyph: String, text: String, names: PackedStringArray, height: float) -> void:
+func _add_row(glyph: String, text: String, names: Array, height: float) -> void:
 	var row := RowBand.new()
 	# Rows take the height their own text needs and no more, so a one-line card leaves the bottom
 	# of the box empty instead of spreading three lines of air between two clauses.
@@ -97,12 +97,11 @@ func _add_row(glyph: String, text: String, names: PackedStringArray, height: flo
 	row.wedge_width = column
 	var box := GlyphBox.new()
 	box.setup(glyph, _glyph_size)
-	# Square, at the top of the row: the glyph belongs beside the FIRST line of its clause, not
-	# floating in the middle of a paragraph.
-	# Just taller than the glyph. Any more and a one-line row gets a band twice the height of
-	# its own sentence, which is what makes the text look stranded at the top of it.
-	box.custom_minimum_size = Vector2(column, _glyph_size * 1.12)
-	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	# Barely taller than the glyph, and FILLING the row's height. Any taller and a one-line row
+	# gets a band with a blank line under it; shrinking instead of filling is what left the glyph
+	# sitting below its own sentence rather than beside it.
+	box.custom_minimum_size = Vector2(column, _glyph_size * 0.95)
+	box.size_flags_vertical = Control.SIZE_FILL
 	row.add_child(box)
 
 	var label := RichTextLabel.new()
@@ -112,7 +111,8 @@ func _add_row(glyph: String, text: String, names: PackedStringArray, height: flo
 	label.scroll_active = false
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	# Centred, so a one-line clause sits level with its glyph and a two-line one straddles it.
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	label.add_theme_font_size_override("normal_font_size", int(height * CardLayout.ROW_TEXT_SIZE))
 	label.add_theme_font_size_override("bold_font_size", int(height * CardLayout.ROW_TEXT_SIZE))
 	label.add_theme_color_override("default_color", CardLayout.ROW_INK)
@@ -122,16 +122,20 @@ func _add_row(glyph: String, text: String, names: PackedStringArray, height: flo
 	add_child(row)
 
 
-## Every keyword name the locale knows, longest first. Longest first matters: `Move Diagonally`
-## has to be matched before `Move`, or the shorter name eats the front of the longer one.
-func _keyword_display_names(db: CardDatabase) -> PackedStringArray:
-	var names: Array[String] = []
+## Every keyword the locale knows, as `{name, kind}`, longest name first.
+##
+## Longest first matters: `Move Diagonally` has to be matched before `Move`, or the shorter name
+## eats the front of the longer one. The kind rides along because it decides whether an occurrence
+## is set in caps -- see `CardText.emphasise`.
+func _keyword_entries(db: CardDatabase) -> Array:
+	var entries: Array = []
 	for keyword in db.keyword_ids():
 		var display := db.keyword_name(keyword)
 		if display != "":
-			names.append(display)
-	names.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
-	return PackedStringArray(names)
+			entries.append({"name": display, "kind": db.keyword_kind(keyword)})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a["name"]).length() > str(b["name"]).length())
+	return entries
 
 
 ## One printed row: a light band with dark text, and a dark wedge on its left holding the glyph.
@@ -170,5 +174,7 @@ class GlyphBox extends Control:
 		if _glyph == "":
 			return
 		var font := ThemeDB.fallback_font
-		CardGlyphs.draw_glyph(self, _glyph, Vector2(size.x * 0.46, _size * 0.8), _size,
+		# Its own centre, horizontally biased left of the wedge's slant so it does not crowd the
+		# text. Vertically centred, which is what puts it beside its clause rather than under it.
+		CardGlyphs.draw_glyph(self, _glyph, Vector2(size.x * 0.46, size.y * 0.5), _size,
 			CardLayout.INK, font)

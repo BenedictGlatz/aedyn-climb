@@ -920,6 +920,19 @@ the glyph's NAME and `card_glyphs.gd` draws the symbol. Same family of decision 
 tile glow: the thing that would have been easy is the thing that renders differently per
 machine.
 
+**`project.godot` is Godot's file, and it strips comments.** Anything explained in it is lost
+the next time the editor or an `--import` run saves settings, so the two decisions that were
+commented there live here instead:
+
+- **`canvas_items` stretch, `expand` aspect.** The design resolution is 1920x1080 and that is
+  NOT a cap: with `canvas_items` the 3D scene renders at the window's true pixel size, and the
+  number only says what the 2D HUD is laid out against before being scaled. `viewport` stretch
+  would cap 3D at that size and upscale it, which is the mode to avoid here. `expand` means a
+  wider window shows MORE board rather than letterboxing.
+- **`locale/translations` points at a compiled `.translation`**, which is gitignored: Godot
+  builds it on import from `res://locale/strings.csv`, and that CSV is the tracked build
+  product `gen_translations.py` writes. One source, two consumers.
+
 **One renderer feeds the board.** The 2D face is baked into a texture once per card id and
 worn by the board pieces and the market, which is what Q54 meant by one implementation rather
 than two -- a later hand or inspector UI is the same scene again. Step 6's ruling survives it

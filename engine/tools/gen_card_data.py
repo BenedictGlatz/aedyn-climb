@@ -41,7 +41,7 @@ OUTPUT_PATH = REPO_ROOT / "client" / "cards" / "card_data.json"
 
 #: Bumped when the SHAPE below changes, so a client built against an older bundle says so instead
 #: of silently missing a field. Not the protocol version: nothing here travels on the wire.
-BUNDLE_VERSION = 1
+BUNDLE_VERSION = 2
 
 HEADER = (
     "GENERATED FILE -- DO NOT EDIT. Produced by engine/tools/gen_card_data.py from "
@@ -105,11 +105,20 @@ def entry(card: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def keyword_names(registry: dict[str, Any]) -> dict[str, str]:
-    """`{"TAUNT": "keyword.taunt.name"}`. The frame prints a card's declared keywords in the
-    permanent row, and it resolves them through the registry's own key so the glossary and the
-    card cannot drift -- the same reason effect text never repeats a declared keyword."""
-    return {e["id"]: e["name_key"] for e in registry["keywords"]}
+def keyword_records(registry: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """`{"TAUNT": {"name_key": "keyword.taunt.name", "kind": "combat"}}`.
+
+    The frame prints a card's declared keywords in the permanent row, and resolves them through the
+    registry's own key so the glossary and the card cannot drift -- the same reason effect text
+    never repeats a declared keyword.
+
+    **`kind` rides along because it decides typography.** The printed card sets a NAMED ABILITY in
+    caps -- `LIE IN WAIT`, `BREAKTHROUGH`, `SWIFT`, `FRENZY` -- and leaves a plain action verb as
+    written: `decay`, `drain`, `Trigger`. Those two groups are exactly `kind`, so sending it saves
+    the client from carrying a hand-kept list of which words are which.
+    """
+    return {e["id"]: {"name_key": e["name_key"], "kind": e["kind"]}
+            for e in registry["keywords"]}
 
 
 def build() -> dict[str, Any]:
@@ -125,7 +134,7 @@ def build() -> dict[str, Any]:
         # activated and exhaust, and the frame happens to agree; Nobb lists only his activated
         # effect and his Jump prints above it.
         "row_order": list(ROWS),
-        "keyword_names": keyword_names(registry),
+        "keywords": keyword_records(registry),
         "cards": {card["id"]: entry(card) for card in sorted(cards, key=lambda c: c["id"])},
     }
 

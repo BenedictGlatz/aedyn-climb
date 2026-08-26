@@ -1,67 +1,232 @@
 {
   "$comment": "GENERATED FILE -- DO NOT EDIT. Produced by engine/tools/gen_card_data.py from shared/cards/ and shared/protocol/keywords.json; engine/tests/test_card_data.py fails if it is out of date. Holds the PRINTED card only -- what never changes during a game. Live state arrives on the wire and is drawn over the top. The `row` and `glyph` on each effect are DERIVED by aedyn_climb.frame.frame_row, the single implementation of Q30's row rule; the client is handed the answer rather than deriving it a second time (Q54).",
-  "version": 1,
+  "version": 2,
   "row_order": [
     "permanent",
     "once_per_turn",
     "spend"
   ],
-  "keyword_names": {
-    "DRAW": "keyword.draw.name",
-    "ENTER": "keyword.enter.name",
-    "EXHAUST": "keyword.exhaust.name",
-    "FRENZY": "keyword.frenzy.name",
-    "IN_RANGE": "keyword.in_range.name",
-    "NEARBY": "keyword.nearby.name",
-    "SCOUT": "keyword.scout.name",
-    "STRIKE": "keyword.strike.name",
-    "SWIFT": "keyword.swift.name",
-    "BREAKTHROUGH": "keyword.breakthrough.name",
-    "CONQUEROR": "keyword.conqueror.name",
-    "DIVE": "keyword.dive.name",
-    "FLY": "keyword.fly.name",
-    "JUMP": "keyword.jump.name",
-    "LIE_IN_WAIT": "keyword.lie_in_wait.name",
-    "MOBILIZE": "keyword.mobilize.name",
-    "PUSH": "keyword.push.name",
-    "SHOOT_HIGH": "keyword.shoot_high.name",
-    "SWAP": "keyword.swap.name",
-    "SYMBIOSIS": "keyword.symbiosis.name",
-    "TAUNT": "keyword.taunt.name",
-    "TELEPORT": "keyword.teleport.name",
-    "VENOMOUS": "keyword.venomous.name",
-    "WHIRL": "keyword.whirl.name",
-    "BLIND_SPOT": "keyword.blind_spot.name",
-    "HEAL": "keyword.heal.name",
-    "DRAIN": "keyword.drain.name",
-    "DECAY": "keyword.decay.name",
-    "UNTAP": "keyword.untap.name",
-    "ABSORB": "keyword.absorb.name",
-    "PREVENT_SUMMON": "keyword.prevent_summon.name",
-    "SUMMON": "keyword.summon.name",
-    "OBSERVE": "keyword.observe.name",
-    "MOVE_DIAGONALLY": "keyword.move_diagonally.name",
-    "MOVE": "keyword.move.name",
-    "MOVED_BY_EFFECT": "keyword.moved_by_effect.name",
-    "MODIFY_STATS": "keyword.modify_stats.name",
-    "IMMOVABLE": "keyword.immovable.name",
-    "HURT": "keyword.hurt.name",
-    "DOUBLE_STRIKE": "keyword.double_strike.name",
-    "AMBUSH": "keyword.ambush.name",
-    "CHARM": "keyword.charm.name",
-    "LEAP": "keyword.leap.name",
-    "SWEEPING_BLOW": "keyword.sweeping_blow.name",
-    "HIDE": "keyword.hide.name",
-    "BOND": "keyword.bond.name",
-    "FORMATION": "keyword.formation.name",
-    "GAIN_ROOT": "keyword.gain_root.name",
-    "TRIGGER_EFFECT": "keyword.trigger_effect.name",
-    "MODIFY_EFFECT": "keyword.modify_effect.name",
-    "EXTRA_ATTACKS": "keyword.extra_attacks.name",
-    "EXTEND_RANGE": "keyword.extend_range.name",
-    "DAMAGE": "keyword.damage.name",
-    "GRANT_KEYWORD": "keyword.grant_keyword.name",
-    "GRANT_EFFECT": "keyword.grant_effect.name"
+  "keywords": {
+    "DRAW": {
+      "name_key": "keyword.draw.name",
+      "kind": "activated"
+    },
+    "ENTER": {
+      "name_key": "keyword.enter.name",
+      "kind": "trigger"
+    },
+    "EXHAUST": {
+      "name_key": "keyword.exhaust.name",
+      "kind": "activated"
+    },
+    "FRENZY": {
+      "name_key": "keyword.frenzy.name",
+      "kind": "trigger"
+    },
+    "IN_RANGE": {
+      "name_key": "keyword.in_range.name",
+      "kind": "term"
+    },
+    "NEARBY": {
+      "name_key": "keyword.nearby.name",
+      "kind": "term"
+    },
+    "SCOUT": {
+      "name_key": "keyword.scout.name",
+      "kind": "activated"
+    },
+    "STRIKE": {
+      "name_key": "keyword.strike.name",
+      "kind": "trigger"
+    },
+    "SWIFT": {
+      "name_key": "keyword.swift.name",
+      "kind": "static"
+    },
+    "BREAKTHROUGH": {
+      "name_key": "keyword.breakthrough.name",
+      "kind": "combat"
+    },
+    "CONQUEROR": {
+      "name_key": "keyword.conqueror.name",
+      "kind": "combat"
+    },
+    "DIVE": {
+      "name_key": "keyword.dive.name",
+      "kind": "activated"
+    },
+    "FLY": {
+      "name_key": "keyword.fly.name",
+      "kind": "movement"
+    },
+    "JUMP": {
+      "name_key": "keyword.jump.name",
+      "kind": "movement"
+    },
+    "LIE_IN_WAIT": {
+      "name_key": "keyword.lie_in_wait.name",
+      "kind": "trigger"
+    },
+    "MOBILIZE": {
+      "name_key": "keyword.mobilize.name",
+      "kind": "static"
+    },
+    "PUSH": {
+      "name_key": "keyword.push.name",
+      "kind": "movement"
+    },
+    "SHOOT_HIGH": {
+      "name_key": "keyword.shoot_high.name",
+      "kind": "combat"
+    },
+    "SWAP": {
+      "name_key": "keyword.swap.name",
+      "kind": "movement"
+    },
+    "SYMBIOSIS": {
+      "name_key": "keyword.symbiosis.name",
+      "kind": "trigger"
+    },
+    "TAUNT": {
+      "name_key": "keyword.taunt.name",
+      "kind": "combat"
+    },
+    "TELEPORT": {
+      "name_key": "keyword.teleport.name",
+      "kind": "movement"
+    },
+    "VENOMOUS": {
+      "name_key": "keyword.venomous.name",
+      "kind": "combat"
+    },
+    "WHIRL": {
+      "name_key": "keyword.whirl.name",
+      "kind": "activated"
+    },
+    "BLIND_SPOT": {
+      "name_key": "keyword.blind_spot.name",
+      "kind": "combat"
+    },
+    "HEAL": {
+      "name_key": "keyword.heal.name",
+      "kind": "activated"
+    },
+    "DRAIN": {
+      "name_key": "keyword.drain.name",
+      "kind": "activated"
+    },
+    "DECAY": {
+      "name_key": "keyword.decay.name",
+      "kind": "activated"
+    },
+    "UNTAP": {
+      "name_key": "keyword.untap.name",
+      "kind": "activated"
+    },
+    "ABSORB": {
+      "name_key": "keyword.absorb.name",
+      "kind": "combat"
+    },
+    "PREVENT_SUMMON": {
+      "name_key": "keyword.prevent_summon.name",
+      "kind": "modifier"
+    },
+    "SUMMON": {
+      "name_key": "keyword.summon.name",
+      "kind": "activated"
+    },
+    "OBSERVE": {
+      "name_key": "keyword.observe.name",
+      "kind": "activated"
+    },
+    "MOVE_DIAGONALLY": {
+      "name_key": "keyword.move_diagonally.name",
+      "kind": "movement"
+    },
+    "MOVE": {
+      "name_key": "keyword.move.name",
+      "kind": "movement"
+    },
+    "MOVED_BY_EFFECT": {
+      "name_key": "keyword.moved_by_effect.name",
+      "kind": "term"
+    },
+    "MODIFY_STATS": {
+      "name_key": "keyword.modify_stats.name",
+      "kind": "modifier"
+    },
+    "IMMOVABLE": {
+      "name_key": "keyword.immovable.name",
+      "kind": "static"
+    },
+    "HURT": {
+      "name_key": "keyword.hurt.name",
+      "kind": "trigger"
+    },
+    "DOUBLE_STRIKE": {
+      "name_key": "keyword.double_strike.name",
+      "kind": "combat"
+    },
+    "AMBUSH": {
+      "name_key": "keyword.ambush.name",
+      "kind": "combat"
+    },
+    "CHARM": {
+      "name_key": "keyword.charm.name",
+      "kind": "combat"
+    },
+    "LEAP": {
+      "name_key": "keyword.leap.name",
+      "kind": "movement"
+    },
+    "SWEEPING_BLOW": {
+      "name_key": "keyword.sweeping_blow.name",
+      "kind": "combat"
+    },
+    "HIDE": {
+      "name_key": "keyword.hide.name",
+      "kind": "static"
+    },
+    "BOND": {
+      "name_key": "keyword.bond.name",
+      "kind": "static"
+    },
+    "FORMATION": {
+      "name_key": "keyword.formation.name",
+      "kind": "static"
+    },
+    "GAIN_ROOT": {
+      "name_key": "keyword.gain_root.name",
+      "kind": "activated"
+    },
+    "TRIGGER_EFFECT": {
+      "name_key": "keyword.trigger_effect.name",
+      "kind": "activated"
+    },
+    "MODIFY_EFFECT": {
+      "name_key": "keyword.modify_effect.name",
+      "kind": "modifier"
+    },
+    "EXTRA_ATTACKS": {
+      "name_key": "keyword.extra_attacks.name",
+      "kind": "combat"
+    },
+    "EXTEND_RANGE": {
+      "name_key": "keyword.extend_range.name",
+      "kind": "combat"
+    },
+    "DAMAGE": {
+      "name_key": "keyword.damage.name",
+      "kind": "activated"
+    },
+    "GRANT_KEYWORD": {
+      "name_key": "keyword.grant_keyword.name",
+      "kind": "modifier"
+    },
+    "GRANT_EFFECT": {
+      "name_key": "keyword.grant_effect.name",
+      "kind": "modifier"
+    }
   },
   "cards": {
     "abyssal_tempora": {

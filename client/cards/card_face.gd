@@ -28,7 +28,7 @@ var _card: Dictionary = {}
 
 var _frame: CardFrame
 var _ground: ColorRect
-var _art: TextureRect
+var _art: ArtPanel
 var _name: Label
 var _subtitle: Label
 var _stats: CardBadges
@@ -52,9 +52,7 @@ func _build() -> void:
 	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_ground)
 
-	_art = TextureRect.new()
-	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_art = ArtPanel.new()
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.clip_contents = true
 	add_child(_art)
@@ -122,7 +120,7 @@ func _place_art() -> void:
 	# `engine/tools/sync_assets.py`, so a missing file is the normal case rather than an error.
 	# Same graceful degrade as the arena backdrop.
 	var path := "res://assets/art/%s" % str(_card.get("art", ""))
-	_art.texture = load(path) if ResourceLoader.exists(path) else null
+	_art.show_texture(load(path) if ResourceLoader.exists(path) else null)
 	_art.visible = _art.texture != null
 	# No art yet: the frame's own dark ground shows instead. Drawn here rather than in the frame
 	# so the art, when it arrives, is what covers it.
@@ -148,11 +146,31 @@ func _place_name_bar() -> void:
 		stat_width = CardLayout.stat_cluster_width(size) + margin
 	var text_width := size.x - inset - margin * 2.0 - stat_width
 
-	for label in [_name, _subtitle]:
-		label.add_theme_font_size_override("font_size", _fitted_size(label, text_width))
-		# Clipping is the backstop, not the plan: a name that has shrunk as far as it may and is
-		# still too wide loses its tail rather than printing over the HP badge.
-		label.clip_text = true
+	# A name with no epithet gets BOTH lines of the bar -- `Timid` over `Megalodon`, as the printed
+	# card sets it. A name with one shares the bar and stays on a single line, shrinking to fit.
+	#
+	# **The break is placed here rather than by `autowrap_mode`.** A Label's minimum size with
+	# autowrap on is circular -- it needs a width to know its height, and its height is what the
+	# layout uses to give it a width -- and it latches whatever it computed while the width was
+	# still zero. That is a 1000px-tall label centring its text somewhere down in the text box.
+	if not has_subtitle:
+		_name.text = _broken(_name.text, int(size.y * CardLayout.NAME_SIZE), text_width)
+	_name.clip_text = has_subtitle
+	# Width first, then height: a broken name has to answer to the bar's height as well, or the
+	# second line prints under the bar and off the bottom of it -- which is what `Thunderstorm
+	# Behemoth` did. The bar is the same height on every card, so the font is what gives.
+	var name_size := _fitted_size(_name, text_width)
+	if _name.text.contains("
+"):
+		var stacked := _name.get_theme_font("font").get_height(name_size) * 2.0
+		if stacked > height * 0.94:
+			name_size = maxi(6, int(name_size * height * 0.94 / stacked))
+	_name.add_theme_font_size_override("font_size", name_size)
+
+	_subtitle.add_theme_font_size_override("font_size", _fitted_size(_subtitle, text_width))
+	# Clipping is the backstop, not the plan: a subtitle that has shrunk as far as it may and is
+	# still too wide loses its tail rather than printing over the HP badge.
+	_subtitle.clip_text = true
 
 	# Two lines when there is an epithet, one centred line when there is not. The bar is the same
 	# height either way, because a row of cards with bars at two different heights reads as a
@@ -163,6 +181,7 @@ func _place_name_bar() -> void:
 		_subtitle.position = Vector2(inset + margin, top + height * 0.56)
 		_subtitle.size = Vector2(text_width, height * 0.42)
 	else:
+		# The whole bar, so two wrapped lines have somewhere to go and one line still centres.
 		_name.position = Vector2(inset + margin, top)
 		_name.size = Vector2(text_width, height)
 
@@ -184,11 +203,41 @@ func _fitted_size(label: Label, available: float) -> int:
 	if label.text == "" or available <= 0.0:
 		return base
 	var font := label.get_theme_font("font")
-	var wanted := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, base).x
+	var wanted := 0.0
+	for line in label.text.split("
+"):
+		wanted = maxf(wanted, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, base).x)
 	if wanted <= available:
 		return base
 	var scale := maxf(CardLayout.NAME_SIZE_FLOOR, available / wanted)
 	return maxi(6, int(base * scale))
+
+
+## Break a name across two lines if it will not fit on one, at the space that balances them best.
+##
+## Two lines and no more: the bar is sized for two, and a name that needs three is one that wants
+## a smaller font, which `_fitted_size` then supplies. A name with no space in it comes back
+## unbroken and takes the same route.
+func _broken(text: String, font_size: int, available: float) -> String:
+	var font := _name.get_theme_font("font")
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x <= available:
+		return text
+
+	var best := ""
+	var best_width := INF
+	var words := text.split(" ")
+	for split in range(1, words.size()):
+		var head := " ".join(words.slice(0, split))
+		var tail := " ".join(words.slice(split))
+		# The widest of the two lines is what has to fit, so that is what is minimised.
+		var width := maxf(
+			font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x,
+			font.get_string_size(tail, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
+		if width < best_width:
+			best_width = width
+			best = "%s
+%s" % [head, tail]
+	return best if best != "" else text
 
 
 func _place_rows() -> void:
@@ -198,3 +247,28 @@ func _place_rows() -> void:
 	_rows.size = Vector2(size.x - inset * 2.0,
 		size.y * (1.0 - CardLayout.NAME_BAR_BOTTOM) - inset - margin * 2.0)
 	_rows.show_card(_card, Cards, size.y)
+
+
+## The illustration, cover-cropped and anchored to the TOP.
+##
+## A `TextureRect` set to cover crops from the CENTRE, which eats the sky and the ground in equal
+## measure and zooms in for nothing. These are creature portraits: the subject is in the upper
+## half, and the printed card shows the sky above it. So the overflow all comes off the bottom,
+## where the name bar and the text box are covering the artwork anyway.
+class ArtPanel extends Control:
+	var texture: Texture2D = null
+
+	func show_texture(art: Texture2D) -> void:
+		texture = art
+		queue_redraw()
+
+	func _draw() -> void:
+		if texture == null:
+			return
+		var source := Vector2(texture.get_size())
+		if source.x <= 0.0 or source.y <= 0.0:
+			return
+		var scale := maxf(size.x / source.x, size.y / source.y)
+		var drawn := source * scale
+		# Centred across, flush with the top.
+		draw_texture_rect(texture, Rect2(Vector2((size.x - drawn.x) * 0.5, 0.0), drawn), false)

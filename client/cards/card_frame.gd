@@ -79,6 +79,12 @@ func _draw_ground(box: Rect2, faction: Color) -> void:
 	# ...and its own dark edge, the same grey as the border.
 	draw_rect(bar_box, CardLayout.FRAME, false, line)
 
+	# The rows region goes darker still. The bands are drawn on top of this, so what it governs is
+	# the GAP between two of them -- which was showing whatever the illustration was doing there.
+	var rows_top := box.size.y * CardLayout.NAME_BAR_BOTTOM
+	draw_rect(Rect2(inner.position.x, rows_top, inner.size.x, inner.end.y - rows_top),
+		CardLayout.ROWS_DIM, true)
+
 
 ## The card's two frames: the dark outer edge, notched at eight fixed positions, and a lighter
 ## inner band around the art. The notches are part of the FRAME and are always cut, whether the
@@ -96,9 +102,11 @@ func _draw_border(box: Rect2) -> void:
 	# An empty direction gets its notch here. A direction the card DOES reach gets one notch per
 	# arrow instead, cut where that arrow sits -- otherwise a reach of 2 leaves an unfilled notch
 	# stranded between its own two arrows.
+	# Narrower than an arrow. The arrow is wide because it has to be read across a table; the notch
+	# only has to say "nothing reaches here", and at full width it competes with the arrows.
 	for direction in CardLayout.DIRECTIONS:
 		if _run(direction).is_empty():
-			draw_colored_polygon(_notch(box, direction, 1.0, 0.0), CardLayout.FRAME)
+			draw_colored_polygon(_notch(box, direction, CardLayout.NOTCH, 0.0), CardLayout.FRAME)
 
 
 

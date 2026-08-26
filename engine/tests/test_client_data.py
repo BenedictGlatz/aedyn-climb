@@ -140,8 +140,8 @@ def test_every_key_in_the_bundle_resolves(bundle: dict[str, Any],
         if "transformation_row" in entry:
             keys.append(entry["transformation_row"]["text_key"])
         missing += [(card_id, key) for key in keys if key not in csv_keys]
-    missing += [("keyword_names", key) for key in bundle["keyword_names"].values()
-                if key not in csv_keys]
+    missing += [("keywords", record["name_key"]) for record in bundle["keywords"].values()
+                if record["name_key"] not in csv_keys]
     assert not missing, f"keys the client cannot resolve: {missing}"
 
 
@@ -150,8 +150,27 @@ def test_every_declared_keyword_has_a_name_to_print(bundle: dict[str, Any]) -> N
     the glossary and the card cannot drift. A card naming a keyword the bundle cannot name would
     print a gap."""
     unnamed = {keyword for entry in bundle["cards"].values() for keyword in entry["keywords"]
-               if keyword not in bundle["keyword_names"]}
+               if keyword not in bundle["keywords"]}
     assert not unnamed, f"declared keywords with no display name: {sorted(unnamed)}"
+
+
+def test_every_keyword_carries_its_kind(bundle: dict[str, Any]) -> None:
+    """`kind` is in the bundle for one reason: the frame sets a NAMED ABILITY in caps and leaves a
+    plain action verb as authored, and that split is exactly this field.
+
+    Checked against the registry's own vocabulary rather than a list written here, so a new kind
+    cannot arrive without the client being told about it -- the same arrangement `protocol.gd` has
+    for every other word the client reads.
+    """
+    registry = json.loads(
+        (REPO_ROOT / "shared" / "protocol" / "keywords.json").read_text(encoding="utf-8"))
+    allowed = set(registry["vocabularies"]["kind"])
+    expected = {e["id"]: e["kind"] for e in registry["keywords"]}
+
+    assert set(bundle["keywords"]) == set(expected)
+    bad = {keyword: record.get("kind") for keyword, record in bundle["keywords"].items()
+           if record.get("kind") != expected[keyword] or record.get("kind") not in allowed}
+    assert not bad, f"keyword kinds that disagree with the registry: {bad}"
 
 
 # --- the CSV is a locale ------------------------------------------------------------------------

@@ -11,25 +11,26 @@ config_version=5
 [application]
 
 config/name="Aedyn Climb"
+run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
-run/main_scene="res://main.tscn"
+
+[autoload]
+
+Net="*res://net/socket.gd"
+Cards="*res://cards/card_db.gd"
 
 [display]
 
-; The DESIGN resolution, not a cap. With stretch mode `canvas_items` the 3D scene renders at the
-; window's true pixel size -- 4K on a 4K display, natively, no upscaling -- and this number is only
-; what the 2D HUD is laid out against before being scaled to fit. 1080p is the sane base for that.
-;
-; (`viewport` stretch mode WOULD cap 3D at this size and upscale. That is the mode to avoid here.)
 window/size/viewport_width=1920
 window/size/viewport_height=1080
-; Open filling the display rather than at the design size. 0=windowed, 2=maximized, 3=fullscreen.
 window/size/mode=2
-; `canvas_items` scales the HUD with the window instead of leaving it tiny on a 4K display;
-; `expand` means a wider window shows MORE rather than letterboxing, which is what a board wants.
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://locale/strings.en.translation")
 
 [physics]
 
@@ -41,16 +42,3 @@ rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
-
-[internationalization]
-
-; Generated from shared/locales/*.json by engine/tools/gen_translations.py, which writes
-; res://locale/strings.csv; Godot compiles one .translation per column on import, and those
-; are gitignored as build products of a build product. Q54: one source, two consumers -- the
-; engine reads the JSON through aedyn_climb.locale, the client reads this.
-locale/translations=PackedStringArray("res://locale/strings.en.translation")
-
-[autoload]
-
-Net="*res://net/socket.gd"
-Cards="*res://cards/card_db.gd"

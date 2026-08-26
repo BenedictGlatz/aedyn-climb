@@ -71,12 +71,12 @@ func _draw_cost() -> void:
 
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = CardLayout.FRAME
-	var radius := int(badge * 0.42)
+	var radius := int(badge * 0.52)
 	plate.corner_radius_top_left = radius
 	plate.corner_radius_top_right = radius
 	plate.corner_radius_bottom_left = radius
 	plate.corner_radius_bottom_right = radius
-	var half := Vector2(badge * 1.05, badge * 1.05)
+	var half := Vector2(badge * 0.98, badge * 0.98)
 	plate.draw(get_canvas_item(), Rect2(centre - half, half * 2.0))
 
 	_badge(centre, badge, CardLayout.ROOT, int(_card["cost"]), "circle", "root")

@@ -23,10 +23,10 @@ const DATA_PATH := "res://cards/card_data.json"
 
 ## The bundle shape this script understands. `gen_card_data.py` bumps its own BUNDLE_VERSION when
 ## the shape changes, so an old client says which half is stale instead of quietly missing a field.
-const EXPECTED_VERSION := 1
+const EXPECTED_VERSION := 2
 
 var _cards: Dictionary = {}
-var _keyword_names: Dictionary = {}
+var _keywords: Dictionary = {}
 var _row_order: PackedStringArray = PackedStringArray()
 
 
@@ -54,7 +54,7 @@ func _load() -> void:
 			% [version, EXPECTED_VERSION])
 
 	_cards = bundle.get("cards", {})
-	_keyword_names = bundle.get("keyword_names", {})
+	_keywords = bundle.get("keywords", {})
 	_row_order = PackedStringArray(bundle.get("row_order", []))
 
 
@@ -78,18 +78,30 @@ func ids() -> PackedStringArray:
 ## The display name of a declared keyword, localised. Resolved through the registry's own key so
 ## the glossary and the card cannot drift -- the same reason effect text never repeats a keyword.
 func keyword_name(keyword: String) -> String:
-	if not _keyword_names.has(keyword):
+	if not _keywords.has(keyword):
 		# The bundle is generated from the same registry the cards validate against, so this can
 		# only mean a stale bundle. Show the id rather than nothing: it is at least diagnosable.
 		push_warning("cards: no display name for keyword %s" % keyword)
 		return keyword
-	return tr(_keyword_names[keyword])
+	return tr(str(_keywords[keyword].get("name_key", "")))
+
+
+## What KIND of keyword this is -- `static`, `combat`, `trigger`, `movement`, `activated` and the
+## rest of the registry's vocabulary.
+##
+## The frame reads it for one reason: typography. A named ability is set in caps on the printed
+## card and a plain action verb is not, and that split is exactly this field. Empty string for an
+## unknown keyword, which reads as "not a named ability" and so changes nothing.
+func keyword_kind(keyword: String) -> String:
+	if not _keywords.has(keyword):
+		return ""
+	return str(_keywords[keyword].get("kind", ""))
 
 
 ## Every keyword id the registry declares. The frame uses these to find keyword names inside
 ## effect text and mark them up -- cosmetic, and it never changes what a card means.
 func keyword_ids() -> PackedStringArray:
-	return PackedStringArray(_keyword_names.keys())
+	return PackedStringArray(_keywords.keys())
 
 
 ## Where a row sits on the frame, top to bottom. Q30's table, carried in the bundle rather than

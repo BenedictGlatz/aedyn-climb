@@ -33,16 +33,21 @@ const TOOTH_DEPTH := 0.050       ## and how far it stands off the edge
 const TOOTH_PITCH := 0.86        ## the gap between two arrows of one direction, as a fraction of
                                  ## TOOTH -- under 1 so a reach of 2 reads as one group
 
+## An EMPTY direction's cut, as a fraction of an arrow. Narrower on purpose: the arrow is wide
+## because it has to be read across a table, where the notch only has to say "nothing reaches
+## here" -- and at full width the two compete.
+const NOTCH := 0.55
+
 ## The lighter band just inside the dark border, which the arrows meet. Two frames, not one: the
 ## outer one is the card's edge and the inner one is the art's, and an arrow spanning between them
 ## is what makes it look fixed to the card rather than floating on it.
 const INNER_BORDER := 0.008
 const ART_BOTTOM := 0.575        ## where the art panel ends and the name bar begins
 const NAME_BAR_BOTTOM := 0.678   ## and where the name bar ends and the rows begin
-const GLYPH_COLUMN := 0.155      ## the left-hand column of the text box, in fractions of the WIDTH
+const GLYPH_COLUMN := 0.132      ## the left-hand column of the text box, in fractions of the WIDTH
 
 const MARGIN := 0.045            ## the breathing room inside a panel, fractions of the WIDTH
-const ROW_GAP := 0.006           ## the gap between two printed rows, fractions of the HEIGHT
+const ROW_GAP := 0.004           ## the gap between two printed rows, fractions of the HEIGHT
 
 ## --- type sizes, as fractions of the card's HEIGHT ------------------------------------------------
 
@@ -53,7 +58,7 @@ const SUBTITLE_SIZE := 0.026
 ## set need it -- `Thunderstorm Behemoth`, `Trunkswinging Prowler` and two others -- and a name
 ## that has lost its tail is a card you cannot identify at a glance.
 const NAME_SIZE_FLOOR := 0.72
-const ROW_TEXT_SIZE := 0.027
+const ROW_TEXT_SIZE := 0.029
 
 ## The smallest the row text is allowed to shrink to when a card has more to say than its box
 ## holds. Below this it stops being readable, and a card that overruns is better seen than hidden.
@@ -63,7 +68,7 @@ const ROW_TEXT_FLOOR := 0.66
 const COST_SIZE := 0.062
 
 ## A stat badge, as a fraction of the NAME BAR's height, and the gap between two of them.
-const STAT_BADGE := 0.62
+const STAT_BADGE := 0.55
 const STAT_PITCH := 1.32
 
 ## --- colour ---------------------------------------------------------------------------------------
@@ -91,6 +96,10 @@ const FRAME := Color(0.16, 0.16, 0.17)
 ## left holding the glyph. So the text box is not a panel the frame draws -- every row draws its
 ## own, and what is between them is the dimmed artwork.
 const ROW_BAND := Color(0.87, 0.88, 0.89, 0.88)
+
+## Laid over the artwork behind the rows, so the gap BETWEEN two bands reads as a dark seam rather
+## than a stripe of whatever the illustration happens to be doing there.
+const ROWS_DIM := Color(0.16, 0.16, 0.17, 0.62)
 const ROW_INK := Color(0.13, 0.13, 0.15)
 const GLYPH_WEDGE := 0.62                       ## how far the wedge's foot cuts back, 0..1
 
