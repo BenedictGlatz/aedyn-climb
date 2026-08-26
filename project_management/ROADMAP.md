@@ -732,6 +732,26 @@ judgement; nothing else can do them.
 9. - [x] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
         with the state for exactly this reason. *Done when:* selecting a card lights only tiles
         the engine offered, and nothing lights when `legal` is empty. See below.
+9a. - [ ] **The steps, shown and switched.** A player has three Steps in the Action Phase --
+        Movement, Summon, Strike -- taken in any order, each once, and nothing on screen says
+        which is open or which have been spent. The state already carries `steps_used` and the
+        engine already offers `END_STEP`; the client shows neither. Master Duel's phase bar is the
+        reference. *Done when:* the open phase and the spent Steps are readable at a glance, a
+        Step can be ended from the client, and a card offers only what the current Step allows --
+        by reading `legal`, never by the client deciding what a Step permits.
+
+9b. - [ ] **Drag to act, not click-then-click.** Press on a Fruit in hand and drag it onto a
+        Harvester; press on a creature and see where it may move, attack or summon while the
+        button is held. The same `legal` list drives it -- dragging changes how an action is
+        *expressed*, never what is offered. *Done when:* every action reachable by clicking is
+        reachable by dragging, a drag released off a lit target cancels with nothing sent, and
+        the click path still works for anyone who prefers it.
+
+        **This inherits step 9's open question rather than answering it**: two routes to one tile
+        cost different movement, so a drag that lands on a square still has to choose a path. A
+        drag has a natural answer clicking does not -- the route the pointer actually traced --
+        which is a reason to settle the question here rather than in step 11.
+
 10. - [ ] **Chain / priority window UI** — the part players will find confusing, and the part the
         protocol reserved shape for since Phase 2. *Done when:* a Quick Fruit can be played in
         response to a Strike, and both windows in the Phase 2 fixtures are reachable by hand.
@@ -888,6 +908,10 @@ read. The empty band `CAMERA_AIM_HEIGHT` leaves under the arena is where it goes
   square underneath it lit nothing anybody could see. The piece grows a green halo outside the rim
   that says whose it is -- two rings, because whose card it is stays true while it is being aimed
   at.
+
+**Two steps came out of the first playtest of this**, both about how an action is expressed
+rather than about what is legal, and both are 9a and 9b above: nothing on screen says which Step
+is open, and clicking twice is the wrong verb for putting a Fruit on a card.
 
 **Clicking a lit tile does not send anything yet, and that is deliberate.** Two routes to one
 square cost different amounts of movement, which is why `action.json` makes MOVE carry the whole
