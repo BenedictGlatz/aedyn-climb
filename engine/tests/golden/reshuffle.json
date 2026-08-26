@@ -9018,7 +9018,7 @@
     "perspective": "god",
     "turn": 96,
     "active_player": 0,
-    "phase": "PREPARATION",
+    "phase": "ACTION",
     "rng": {
       "seed": 161803,
       "draws": 604

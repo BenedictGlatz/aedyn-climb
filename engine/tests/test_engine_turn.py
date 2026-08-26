@@ -178,3 +178,38 @@ def test_extra_attacks_buys_exactly_one_more() -> None:
     after = boards.settle(ac.apply(state, boards.action(state, type="STRIKE",
                                                         attacker=attacker, target=target)))
     assert boards.has_action(after, type="STRIKE", attacker=attacker)
+
+
+def _first(state: dict, kind: str) -> dict:
+    return next(action for action in ac.legal_actions(state) if action["action"]["type"] == kind)
+
+
+def test_taking_a_step_ends_the_preparation_phase() -> None:
+    """There is no action that ends Preparation, because there is nothing in it to end -- the
+    phase turns over the moment a Step is taken. Nothing in the rules reads `phase`, but the
+    client's phase bar prints it, and a bar still saying PREPARATION while a creature walks would
+    be telling the player something the engine does not believe."""
+    state = ac.new_game(4242)
+    assert state["phase"] == "PREPARATION"
+
+    assert ac.apply(state, _first(state, "MOVE"))["phase"] == "ACTION"
+    assert ac.apply(state, _first(state, "END_STEP"))["phase"] == "ACTION"
+
+
+def test_activating_an_exhaust_effect_stays_in_preparation() -> None:
+    """The other half of the same rule, and the reason it is a named list rather than "anything
+    that is not END_TURN": exhausting for Root and buying are legal on **both** sides of the line,
+    so taking one says nothing about which side the player is on."""
+    state = ac.new_game(4242)
+
+    assert ac.apply(state, _first(state, "ACTIVATE"))["phase"] == "PREPARATION"
+    assert ac.apply(state, _first(state, "EAT_FRUIT"))["phase"] == "PREPARATION"
+
+
+def test_ending_the_turn_hands_over_in_preparation() -> None:
+    """END_TURN is not a Step: it runs the End Phase and leaves the next player in theirs."""
+    state = ac.new_game(4242)
+    after = ac.apply(state, _first(state, "END_TURN"))
+
+    assert after["active_player"] != state["active_player"]
+    assert after["phase"] == "PREPARATION"

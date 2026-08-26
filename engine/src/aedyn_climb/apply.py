@@ -41,6 +41,12 @@ def apply(state: State, action: Action, *, check: bool = True) -> State:
         # decision standing would stop `advance` on a question nobody still owes an answer to.
         # CHOOSE is the exception because it reads the decision to know which frame it belongs to.
         working["pending"]["decision"] = None
+    if body["type"] in _STEP_ACTIONS:
+        # Taking a Step is what ends the Preparation Phase -- there is no action that ends it,
+        # because there is nothing in it to end (see `turn.py`). Only the three Step actions and
+        # the one that ends a Step do this: activating an exhaust effect and buying are legal on
+        # both sides of the line and so say nothing about which side we are on.
+        turn.enter_action_phase(working)
     _HANDLERS[body["type"]](working, player, body)
     return chain.advance(working)
 
@@ -49,6 +55,12 @@ def _is_legal(state: State, action: Action) -> bool:
     return any(candidate["action"] == action["action"]
                and candidate["player"] == action["player"]
                for candidate in legal.legal_actions(state))
+
+
+#: The actions that put a player into the Action Phase. `phase` is display only -- no rule reads
+#: it -- but the client's phase bar prints it, and a bar that still said PREPARATION while a
+#: creature was walking would be telling the player something the engine does not believe.
+_STEP_ACTIONS = frozenset({"MOVE", "SUMMON", "STRIKE", "END_STEP"})
 
 
 # --- the eleven action types ------------------------------------------------------------------
@@ -104,7 +116,6 @@ def _refresh(state: State, player: int, body: Action) -> None:
 
 
 def _end_step(state: State, player: int, body: Action) -> None:
-    turn.enter_action_phase(state)
     st.steps_used(state, player)[body["step"]] = True
 
 
