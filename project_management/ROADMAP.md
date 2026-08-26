@@ -710,8 +710,25 @@ judgement; nothing else can do them.
         first piece of client-side game state.
 6. - [x] **The board**, in 3D. See below.
 7. - [x] **The card scene** (Q54), built from the card JSON. See below.
-8. - [ ] **Card art** — owner. `assets/art/placeholder/` is empty, and the frame is the owner's
-        own work. *Done when:* the scene composites real layers rather than coloured rectangles.
+8. - [x] **Card art** — owner. The art is in and the owner's own frame, `assets/art/frame/frame.png`,
+        is now **pasted rather than redrawn**: the border, its zigzag arrow slots and its corner
+        chamfers are the artwork, and the client draws only the colour that fills a slot. Step 7's
+        procedural frame is gone; its layout did not move, which is what step 7 said would happen.
+
+        **The frame's geometry is absolute pixels, not fractions of the card** — the slot pitch is
+        94.5 px on the short edge AND on the long one, so no pair of fractions can say it. That is
+        why `card_layout.gd` measures in the artwork's own 744x1039 space. Two files describing one
+        thing is the drift this repo keeps paying for, so `test_frame_art.py` re-derives every one of
+        those constants **from the PNG** and fails if the two disagree — the same shape of guard as
+        the generated card bundle in step 7, and it caught the chamfer leg being 7 px short on the
+        first run. Re-export the frame with its slots anywhere else and the test says so, instead of
+        the arrows quietly sliding off them.
+
+        **A Root amount is one markup token**, `[root]N[/root]`, and it is the only markup a locale
+        string may carry — the green symbol *is* the word, so "Gain 2 Root" printed it twice. A token
+        rather than a search for the word "Root", which would also find `Root-Induced State` and
+        `Root Bat` and would stop working the moment a translator reworded the sentence. See
+        `effect-model.md`.
 9. - [ ] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
         with the state for exactly this reason. *Done when:* selecting a card lights only tiles
         the engine offered, and nothing lights when `legal` is empty.

@@ -116,10 +116,34 @@ func _add_row(glyph: String, text: String, names: Array, height: float) -> void:
 	label.add_theme_font_size_override("normal_font_size", int(height * CardLayout.ROW_TEXT_SIZE))
 	label.add_theme_font_size_override("bold_font_size", int(height * CardLayout.ROW_TEXT_SIZE))
 	label.add_theme_color_override("default_color", CardLayout.ROW_INK)
-	label.text = CardText.emphasise(text, names)
+	_write(label, text, names, int(height * CardLayout.ROW_TEXT_SIZE))
 	row.add_child(label)
 
 	add_child(row)
+
+
+## Put one row's sentence into its label, dropping a Root chip in wherever the locale marked an
+## amount.
+##
+## Built piece by piece rather than assigned as one string, because an amount prints as a SYMBOL with
+## the number inside it and `RichTextLabel` will only place a symbol as an inline image. The text
+## either side is still ordinary BBCode, so keyword emphasis works exactly as it did -- run per part,
+## which costs nothing because a keyword never straddles a token.
+##
+## A chip that has not been baked yet is skipped rather than left as a hole in the sentence; see
+## `CardChip.warm()`, which both entry points await before a face is built.
+func _write(label: RichTextLabel, text: String, names: Array, font_size: int) -> void:
+	# Taller than the line it sits on, so the symbol reads at the weight of a capital rather than
+	# sitting in the sentence like a full stop. Its width comes from the artwork's own shape.
+	var chip := float(font_size) * 1.75
+	for part in CardText.split_tokens(text):
+		if part.has("root"):
+			var art := CardChip.root(str(part["root"]))
+			if art != null:
+				label.add_image(art, int(CardChip.width(chip)), int(chip), Color.WHITE,
+					INLINE_ALIGNMENT_CENTER)
+			continue
+		label.append_text(CardText.emphasise(str(part["text"]), names))
 
 
 ## Every keyword the locale knows, as `{name, kind}`, longest name first.

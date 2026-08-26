@@ -19,11 +19,18 @@ const DIRECTORY := "res://assets/art/frame/"
 const EXTENSIONS: PackedStringArray = [".png", ".webp", ".svg"]
 
 ## The outline's thickness, as a fraction of the symbol's drawn size.
-const OUTLINE_WIDTH := 0.055
+##
+## **Thin on purpose, and not tied to the outline on the number inside it.** The symbol already has
+## its own silhouette against the name bar; all this does is keep it off a background that happens to
+## match. Matched to the number's heavier outline it stopped being an edge and became a dark collar
+## round the heart and the movement chevron.
+const OUTLINE_WIDTH := 0.045
 
 ## Every symbol the frame can ask for. Present here and missing on disk is fine -- that is the
 ## fallback path -- but a name NOT here is a mistake, because nothing will ever look for it.
 const NAMES := [
+	# the card's whole border, pasted rather than drawn -- see `card_frame.gd`
+	"frame",
 	# the glyph column, one per printed row
 	"permanent", "once_per_turn", "exhaust", "decay", "transformation", "fruit",
 	# the badges: three stats on the name bar, and the buy cost in the corner

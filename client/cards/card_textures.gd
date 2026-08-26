@@ -47,6 +47,9 @@ static func _render(card_id: String) -> Texture2D:
 	# yet -- and a SubViewport outside the tree has no tree to await a frame on.
 	if not stage.is_inside_tree():
 		await tree.process_frame
+	# The Root chips a row prints inline have to exist before the face is built. Returns at once
+	# once they have been baked, so only the first face on the board pays for it.
+	await CardChip.warm()
 
 	var height := CardLayout.TEXTURE_HEIGHT
 	var viewport := SubViewport.new()

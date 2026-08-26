@@ -29,6 +29,7 @@ var _card: Dictionary = {}
 var _frame: CardFrame
 var _ground: ColorRect
 var _art: ArtPanel
+var _cost: CardCost
 var _name: Label
 var _subtitle: Label
 var _stats: CardBadges
@@ -56,6 +57,13 @@ func _build() -> void:
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.clip_contents = true
 	add_child(_art)
+
+	# **The buy cost goes UNDER the frame**, so the NE arrow passes over its plate rather than
+	# disappearing behind it -- which is what the printed card does. Everything else on the card is
+	# inside the border and so has nothing to argue with.
+	_cost = CardCost.new()
+	_cost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_cost)
 
 	# The frame goes on top of the art: the border and the name bar overlap it, exactly as the
 	# printed card does.
@@ -106,13 +114,21 @@ func _apply() -> void:
 	_place_rows()
 
 
+## How far in the printed border reaches, on this card. **Different on the two axes**, because the
+## border is a fixed number of pixels wide in the frame artwork and the card is not square -- see
+## `CardLayout.DESIGN`. Using the width's fraction for both is what used to leave the art's top edge
+## sitting under the border and its side edges short of it.
+func _inset() -> Vector2:
+	return CardLayout.at(Vector2(CardLayout.WINDOW, CardLayout.WINDOW), size)
+
+
 func _place_art() -> void:
-	var inset := size.x * CardLayout.BORDER
+	var inset := _inset()
 	# FULL BLEED: the art runs the whole height of the card, and the name bar and the text box are
 	# translucent glazes over its lower two thirds. Sizing it to end at the name bar was what made
 	# the drawn card read as a picture in a box; the printed one is a picture with writing on it.
-	_art.position = Vector2(inset, inset)
-	_art.size = Vector2(size.x - inset * 2.0, size.y - inset * 2.0)
+	_art.position = inset
+	_art.size = size - inset * 2.0
 	_ground.position = _art.position
 	_ground.size = _art.size
 
@@ -128,7 +144,7 @@ func _place_art() -> void:
 
 
 func _place_name_bar() -> void:
-	var inset := size.x * CardLayout.BORDER
+	var inset := _inset().x
 	var margin := size.x * CardLayout.MARGIN
 	var top := size.y * CardLayout.ART_BOTTOM
 	var height := size.y * (CardLayout.NAME_BAR_BOTTOM - CardLayout.ART_BOTTOM)
@@ -185,11 +201,15 @@ func _place_name_bar() -> void:
 		_name.position = Vector2(inset + margin, top)
 		_name.size = Vector2(text_width, height)
 
-	# Spans the whole card, not just the bar: the stats sit on the name bar but the buy cost sits
-	# in the top-right corner, and both are the same kind of thing -- a number in a shape.
+	# Both span the whole card, not just the bar: the stats sit on the name bar and the buy cost
+	# sits in the top-right corner, and each finds its own place inside the card's rect.
 	_stats.position = Vector2.ZERO
 	_stats.size = size
 	_stats.show_card(_card)
+
+	_cost.position = Vector2.ZERO
+	_cost.size = size
+	_cost.show_card(_card)
 
 
 ## The font size a label can use and still fit `available`, down to NAME_SIZE_FLOOR.
@@ -241,11 +261,11 @@ func _broken(text: String, font_size: int, available: float) -> String:
 
 
 func _place_rows() -> void:
-	var inset := size.x * CardLayout.BORDER
+	var inset := _inset()
 	var margin := size.x * CardLayout.MARGIN * 0.5
-	_rows.position = Vector2(inset, size.y * CardLayout.NAME_BAR_BOTTOM + margin)
-	_rows.size = Vector2(size.x - inset * 2.0,
-		size.y * (1.0 - CardLayout.NAME_BAR_BOTTOM) - inset - margin * 2.0)
+	_rows.position = Vector2(inset.x, size.y * CardLayout.NAME_BAR_BOTTOM + margin)
+	_rows.size = Vector2(size.x - inset.x * 2.0,
+		size.y * (1.0 - CardLayout.NAME_BAR_BOTTOM) - inset.y - margin * 2.0)
 	_rows.show_card(_card, Cards, size.y)
 
 

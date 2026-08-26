@@ -20,6 +20,7 @@ needs an engine, so it lands in Phase 3.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -347,6 +348,13 @@ def test_card_text_mentions_every_printed_keyword_it_uses(
     GAIN_ROOT atom is named "Gain Root" and Provisions prints "Gain 1 Root". Keywords flagged
     `printed: false` are skipped -- their card-facing form is notation or a phrase, never the
     name, so requiring it would only teach people to disable this test."""
+    # `Gain [root]1[/root].` prints as the green Root symbol with the 1 inside it -- the symbol IS
+    # the word, so it satisfies this guard exactly as the spelled-out "1 Root" did. Expanded here
+    # rather than left to chance: the raw token happens to contain the letters "root", so without
+    # this the test would pass on its markup rather than on what a player can read.
+    def as_printed(text: str) -> str:
+        return re.sub(r"\[root\](.*?)\[/root\]", r"\1 root", text)
+
     printed = {
         entry["id"]: locale[entry["name_key"]]
         for entry in registry["keywords"]
@@ -355,7 +363,7 @@ def test_card_text_mentions_every_printed_keyword_it_uses(
     bad = []
     for card in cards:
         for effect in card["effects"]:
-            text = locale[effect["text_key"]].lower()
+            text = as_printed(locale[effect["text_key"]].lower())
             used = {atom["effect"] for atom in effect["atoms"]}
             # A cost is as player-facing as an atom: Inferno Phoenix's wipe is unavailable unless
             # you exhaust three creatures, and a player who cannot read that off the card is

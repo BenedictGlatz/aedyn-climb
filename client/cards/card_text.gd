@@ -16,6 +16,12 @@ extends RefCounted
 ## performs, and the printed frame writes those as ordinary verbs.
 const NAMED_KINDS := ["static", "combat", "trigger", "movement"]
 
+## The one piece of markup a locale string may carry: `Gain [root]2[/root].` prints the green Root
+## symbol with the 2 inside it. Documented in effect-model.md, and a translator keeps the token where
+## the amount goes in their own word order.
+const TOKEN_OPEN := "[root]"
+const TOKEN_CLOSE := "[/root]"
+
 
 ## The text for one printed row: its own clause, plus -- on the permanent row -- the card's
 ## declared keywords after it.
@@ -53,6 +59,36 @@ static func transformation_text(row: Dictionary) -> String:
 ## server directly. Same table, same result -- `tr()` is a thin wrapper over exactly this.
 static func _localised(key: String) -> String:
 	return "" if key == "" else TranslationServer.translate(key)
+
+
+## Break a sentence at its `[root]N[/root]` tokens, into the pieces a row prints one after another.
+##
+## Returns `[{"text": "Gain "}, {"root": "2"}, {"text": "."}]` -- text parts and symbol parts in the
+## order they read. `card_rows.gd` appends the text and drops a chip in for each symbol.
+##
+## **A token, not a pattern match on the words.** `Gain 2 Root.` prints as the green Root symbol with
+## the 2 inside it, and finding that clause by searching the sentence for "Root" would also find
+## `Root-Induced State`, `Root Bat` and the glossary's own explanation of what Root is -- and would
+## stop finding anything at all the moment a locale worded it differently. The locale marks the
+## amount and the frame draws it; that is the whole contract (effect-model.md).
+static func split_tokens(text: String) -> Array:
+	var parts: Array = []
+	var rest := text
+	while true:
+		var open := rest.find(TOKEN_OPEN)
+		if open < 0:
+			break
+		var close := rest.find(TOKEN_CLOSE, open)
+		if close < 0:
+			break
+		if open > 0:
+			parts.append({"text": rest.substr(0, open)})
+		var from := open + TOKEN_OPEN.length()
+		parts.append({"root": rest.substr(from, close - from)})
+		rest = rest.substr(close + TOKEN_CLOSE.length())
+	if rest != "":
+		parts.append({"text": rest})
+	return parts
 
 
 ## Set the keywords a player is meant to look up in bold CAPS, and leave every other word alone.

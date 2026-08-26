@@ -77,6 +77,9 @@ func _open_gallery(page: int) -> void:
 	# One frame, so the Control has been given the viewport's size before it lays cards out
 	# against it.
 	await get_tree().process_frame
+	# The Root chips have to exist before a row can put one in a sentence, and baking them needs a
+	# couple of frames of its own. Cheap and once per run -- see `CardChip.warm()`.
+	await CardChip.warm()
 	var one := _option("--card=", "")
 	if one != "":
 		_gallery.show_one(one)

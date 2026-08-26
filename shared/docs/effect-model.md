@@ -659,6 +659,25 @@ a single blob only had to mention Draw *somewhere*. It still catches the drift t
 *player*, not the drift that merely offends a schema — a card whose text says "gain 2 Root" while
 its atom gains 3 still passes.
 
+### One markup token: `[root]N[/root]` (Phase 5 step 7)
+
+A Root amount prints as the **green Root symbol with the number inside it** — `Gain (2).`, not
+`Gain 2 Root.` The symbol is the word, so printing both says it twice. The locale marks where the
+amount goes and the frame draws it:
+
+```json
+"card.chomper.effect.1.text": "Gain [root]2[/root]."
+"card.root_bat.effect.2.text": "Gain [root]X[/root], where X is the amount of nearby cards with Symbiosis."
+```
+
+**A token, not a pattern the renderer looks for.** Searching the sentence for "Root" would also find
+`Root-Induced State`, `Root Bat` and the glossary's own explanation of what Root is — and would stop
+finding anything the moment a locale worded it differently. A translator keeps the token where the
+amount belongs in their own word order, and everything outside it is ordinary prose.
+
+This is the *only* markup a locale string may carry. The drift test above expands it before matching,
+so a card printing the symbol still has to be one whose data actually gains Root.
+
 This needed a distinction between the vocabulary players read and the vocabulary the engine uses,
 so `keywords.json` carries a **`printed`** flag per entry. It is false for atoms whose card-facing
 form is notation or a phrase — `MODIFY_STATS` prints as `0/+3/0`, `MODIFY_EFFECT` as "double",

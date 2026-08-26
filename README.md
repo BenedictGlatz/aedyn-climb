@@ -147,6 +147,7 @@ server does not need to be running:
 ```
 godot --path client -- --gallery --shot=cards.png            # cards 1-24
 godot --path client -- --gallery --page=2 --shot=cards2.png  # and so on, three pages
+godot --path client -- --gallery --card=timid_megalodon --shot=megalodon.png
 ```
 
 The card set and the locale reach the client as generated files, because Godot cannot import
