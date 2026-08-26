@@ -46,8 +46,9 @@ const SLAB_DEPTH := 0.12
 
 const SLAB_COLOUR := Color(0.10, 0.14, 0.18)
 
-## Three states, and they have to be told apart across a table: the ordinary grid, the tile the
-## selected card is standing on, and a tile the ENGINE offered for it.
+## Four states, and they have to be told apart across a table: the ordinary grid, the tile the
+## selected card is standing on, and a tile the ENGINE offered for it -- green when it is yours or
+## empty, red when the opponent's card is standing on it.
 ##
 ## **Colour alone is not enough, and finding that out is what the first version was for.** Idle
 ## blue and offered green differ on paper, but a tile is a thin rim seen from 52 degrees away, and
@@ -55,13 +56,25 @@ const SLAB_COLOUR := Color(0.10, 0.14, 0.18)
 ## difference-checked against an unselected one to prove the highlight was there at all. So the
 ## states differ in how MUCH of the tile is lit as well: idle is a rim, offered floods the whole
 ## square. That difference survives the distance, the angle, and a colourblind player.
+##
+## **The green/red split is a different question, and it is about intent rather than legibility.**
+## The Consumer of a Fruit may be the opponent's card and a strike target always is -- both legal,
+## both offered by the engine, and opposite intentions. One colour for the pair makes feeding the
+## enemy Harvester look like feeding your own. An empty offered square is green: no card is
+## standing on it, so there is no side for it to take.
 const IDLE := {"tint": Color(0.33, 0.62, 0.78, 1.0), "thickness": 0.09, "fill": 0.03}
 const SELECTED := {"tint": Color(1.0, 0.78, 0.25, 1.0), "thickness": 0.16, "fill": 0.14}
 const OFFERED := {"tint": Color(0.40, 1.0, 0.55, 1.0), "thickness": 0.22, "fill": 0.30}
+const OFFERED_ENEMY := {"tint": Color(1.0, 0.42, 0.38, 1.0), "thickness": 0.22, "fill": 0.30}
 
-enum Lit {IDLE, SELECTED, OFFERED}
+enum Lit {IDLE, SELECTED, OFFERED, OFFERED_ENEMY}
 
-const LOOK := {Lit.IDLE: IDLE, Lit.SELECTED: SELECTED, Lit.OFFERED: OFFERED}
+const LOOK := {
+	Lit.IDLE: IDLE,
+	Lit.SELECTED: SELECTED,
+	Lit.OFFERED: OFFERED,
+	Lit.OFFERED_ENEMY: OFFERED_ENEMY,
+}
 
 ## The top face of a slab, in world units above the board plane. Pieces stand on this.
 const SURFACE := SLAB_DEPTH * 0.5

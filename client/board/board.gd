@@ -19,6 +19,7 @@ const OFF_BOARD := Vector2i(-1, -1)
 
 var _tiles: Dictionary = {}          ## Vector2i -> BoardTile
 var _piece_at: Dictionary = {}       ## Vector2i -> CardPiece, rebuilt with the pieces
+var _controller_at: Dictionary = {}  ## Vector2i -> int, the controller of the card standing there
 var _pieces: Node3D
 var _zones: ZoneView
 var _camera: Camera3D
@@ -129,16 +130,26 @@ func occupant_ids(state: Dictionary) -> Dictionary:
 ##
 ## A card standing on an offered tile is lit too, because it covers its own tile: a strike target
 ## whose square glows behind it is a highlight nobody can see. See `CardPiece.set_offered`.
+##
+## Offered splits green/red by whose card is standing there. That is read off `controller` in the
+## state against the viewing seat, not decided here -- the engine offered both, and the colour only
+## says which one you are about to do.
 func light(offered: Dictionary, selected: Variant = null) -> void:
 	for at in _tiles:
 		var how := BoardTile.Lit.IDLE
 		if offered.has(at):
-			how = BoardTile.Lit.OFFERED
+			how = BoardTile.Lit.OFFERED if _is_mine(at) else BoardTile.Lit.OFFERED_ENEMY
 		elif selected != null and at == selected:
 			how = BoardTile.Lit.SELECTED
 		_tiles[at].set_lit(how)
 	for at in _piece_at:
-		_piece_at[at].set_offered(offered.has(at))
+		_piece_at[at].set_offered(offered.has(at), _is_mine(at))
+
+
+## Whether the card on this tile is the viewing seat's. An empty tile counts as yours: there is no
+## card to belong to anyone, and a move destination is always somewhere you are going.
+func _is_mine(at: Vector2i) -> bool:
+	return int(_controller_at.get(at, _seat)) == _seat
 
 
 ## Which instance stands on which tile, as Vector2i -> instance.
@@ -166,6 +177,7 @@ func _refresh(state: Dictionary) -> void:
 	for child in _pieces.get_children():
 		child.queue_free()
 	_piece_at.clear()
+	_controller_at.clear()
 	var occupants := _field_occupants(state)
 	for tile in occupants:
 		var inst: Dictionary = occupants[tile]
@@ -179,6 +191,7 @@ func _refresh(state: Dictionary) -> void:
 		_pieces.add_child(piece)
 		piece.show_instance(inst)
 		_piece_at[tile] = piece
+		_controller_at[tile] = int(inst.get("controller", _seat))
 	_zones.refresh(state)
 
 

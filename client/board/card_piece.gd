@@ -38,9 +38,17 @@ const BACK_COLOUR := Color(0.18, 0.16, 0.22)
 ##
 ## It has to be on the CARD and not only on the tile, and that is what the first targeting render
 ## showed: a card covers its own tile almost entirely, so lighting the square underneath a strike
-## target lit nothing a player could see. The same green as `BoardTile.OFFERED`, because it means
-## the same thing.
-const OFFERED_COLOUR := Color(0.40, 1.0, 0.55)
+## target lit nothing a player could see.
+##
+## **Green for your own cards, red for the opponent's.** Both are legal -- the Consumer of a Fruit
+## may be your opponent's card, and a strike target always is -- but they are opposite intentions,
+## and one colour for both makes feeding the enemy Harvester look like feeding your own. The
+## controller is on the wire, so this is reading the state, not judging it: `SIDE_COLOUR` above
+## already says whose a card is, and this says the same thing at a moment when it matters more.
+const OFFERED_COLOUR := {
+	true: Color(0.40, 1.0, 0.55),   ## yours
+	false: Color(1.0, 0.42, 0.38),  ## theirs
+}
 const HALO := 1.22
 
 var _face: MeshInstance3D
@@ -57,7 +65,7 @@ func _init(orientation: Basis, scale_by: float = 1.0) -> void:
 
 
 func _ready() -> void:
-	# Behind the rim and wider still, so an offered card grows a green edge OUTSIDE the one that
+	# Behind the rim and wider still, so an offered card grows a second edge OUTSIDE the one that
 	# says whose it is. Two rings rather than a recoloured one: whose card it is stays true while
 	# it is being aimed at, which for a strike target is the half that matters.
 	_halo = _make_quad(SIZE * HALO, -0.002)
@@ -96,11 +104,12 @@ func _make_quad(quad_size: Vector2, lift: float) -> MeshInstance3D:
 
 
 ## Wear the offered halo, or stop wearing it. Set from `legal` by `board.gd` and never worked out
-## here -- this node knows what it is showing, not what may be done to it.
-func set_offered(on: bool) -> void:
+## here -- this node knows what it is showing, not what may be done to it. `mine` likewise arrives
+## already decided, from the viewing seat and this card's controller.
+func set_offered(on: bool, mine: bool = true) -> void:
 	_halo.visible = on
 	if on:
-		_halo.material_override = _flat(OFFERED_COLOUR)
+		_halo.material_override = _flat(OFFERED_COLOUR[mine])
 
 
 ## Show one instance from the state. `inst` is the raw dictionary off the wire.

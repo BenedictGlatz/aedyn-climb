@@ -905,9 +905,19 @@ read. The empty band `CAMERA_AIM_HEIGHT` leaves under the arena is where it goes
   tile is lit as well: idle is a rim, offered floods the square. That survives the distance, the
   angle and a colourblind player, and colour never has to carry it alone.
 - **A card covers its own tile.** A strike target or a Fruit's Consumer is a CARD, so lighting the
-  square underneath it lit nothing anybody could see. The piece grows a green halo outside the rim
-  that says whose it is -- two rings, because whose card it is stays true while it is being aimed
-  at.
+  square underneath it lit nothing anybody could see. The piece grows a halo outside the rim that
+  says whose it is -- two rings, because whose card it is stays true while it is being aimed at.
+
+**Offered splits green and red, and that is about intent rather than legibility.** The Consumer of
+a Fruit may be the opponent's card (`rules_overview.md`) and a strike target always is: both legal,
+both offered, and opposite intentions. One colour for the pair made feeding the enemy Harvester
+look like feeding your own. Read off `controller` against the viewing seat, so it is still the
+state talking. An empty offered square is green -- no card is standing on it, so it takes no side.
+
+That the rule is safe rests on two engine facts, and only one of them was under test. Root goes to
+the player *resolving*, never to the Consumer's controller, so a Fruit on an enemy card never funds
+them; and Root resets to 0 in Preparation, so nothing carries. The first now has a test of its own
+in `test_engine_effects.py` -- either half alone would let a Fruit pay the wrong player.
 
 **Two steps came out of the first playtest of this**, both about how an action is expressed
 rather than about what is legal, and both are 9a and 9b above: nothing on screen says which Step

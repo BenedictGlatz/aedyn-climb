@@ -78,6 +78,27 @@ def test_the_consumer_may_be_the_opponents_card() -> None:
     assert boards.has_action(state, type="EAT_FRUIT", consumer=theirs)
 
 
+def test_feeding_an_enemy_card_pays_the_player_who_ate_it() -> None:
+    """The half of the rule above that makes it safe rather than merely legal.
+
+    Root goes to the player *resolving*, never to the Consumer's controller -- so setting a Fruit
+    on an opponent's card never hands them the payout. That is what makes "the Consumer may be
+    your opponent's card" a targeting choice about Whirl and Teleport rather than a gift, and it
+    is the same rule that makes Coral Koi-Dragon firing an enemy card's effect pay you.
+
+    It also cannot be banked: Root resets to 0 in Preparation, tested in `test_engine_turn.py`.
+    Both halves have to hold, because either one alone would let a Fruit fund the wrong player.
+    """
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[(TAUNT, (2, 3))], root=(0, 0))
+    (fruit,) = boards.put_in_hand(state, 0, PROVISIONS)
+    theirs = boards.find(state, TAUNT, owner=1)
+
+    after = _eat(state, fruit, theirs)
+
+    assert st.root(after, 0) == 1, "the player who ate it gains the Root"
+    assert st.root(after, 1) == 0, "the Consumer's controller gains nothing"
+
+
 def test_a_spent_fruit_drains_at_the_end_of_the_turn() -> None:
     """Q19: a Fruit that has been eaten goes to its owner's **Drained Zone**, like any other
     spent card, and comes back on the next reshuffle. The `(Decay):` clause five cards print is
