@@ -37,11 +37,14 @@ right now, use the terminal. See
 
 Run everything from the repo root. Each step has the check that it worked.
 
-**If you use a virtualenv, activate it first and install into it.** `aedyn_climb` is a source tree,
-so `conftest.py` puts it on the path for pytest and nothing puts it there for anything else --
-which means the tests can pass in a venv that cannot start the server. `ModuleNotFoundError: No
-module named 'aedyn_climb'` from `engine.server.app` is step 2 having been run against a different
-interpreter.
+**If you use a virtualenv, activate it first and run steps 2, 3 and 4 inside it.** Each of them
+installs into whichever interpreter you invoke, so a venv that has had only some of them run
+against it fails in a different way each time: `ModuleNotFoundError: No module named
+'aedyn_climb'` from `engine.server.app` is step 2 against another interpreter, a pytest run that
+*errors during collection* is step 3, and a server that starts and then cannot import
+`websockets` is step 4. `aedyn_climb` is a source tree, so `conftest.py` puts it on the path for
+pytest and nothing puts it there for anything else -- which is why the tests can pass in a venv
+that cannot start the server.
 
 **1. Python 3.12 or newer**
 
@@ -62,21 +65,31 @@ import path. Without it nothing below works.
 **3. The test dependencies**
 
 ```
-python -m pip install pytest jsonschema openpyxl
+python -m pip install --group engine/pyproject.toml:dev
 python -m pytest -q
 ```
 
-471 tests, and a green run should report **no skips**. A skip means Godot is not on PATH — see
-step 5.
+`engine/pyproject.toml` declares that group, so this installs whatever the suite currently needs
+rather than a list copied into this file that then falls behind it. Today that is
+`pytest jsonschema openpyxl pillow`; if your pip is older than 25.1 it has no `--group`, so
+install those four by name and check back here when a test starts erroring on an import.
+
+471 tests, and a green run should report **no skips**. Two things cause a skip and neither is
+optional: **Godot not on PATH** (step 5) skips the GDScript-side checks, and **Pillow missing**
+skips `test_frame_art.py`, which is the guard that re-derives the card frame's geometry from the
+PNG. A missing test dependency does not fail — it disappears, which is why the "no skips" line is
+here.
 
 **That is everything you need for the terminal game.** The rest is only for the Godot client.
 
 **4. `websockets`, for the client's server**
 
 ```
-python -m pip install "websockets>=13"
+python -m pip install --group engine/pyproject.toml:server
 python -m engine.server.app --help
 ```
+
+Same reasoning as step 3; by name it is `websockets>=13`.
 
 **5. Godot 4.7 — the standard build, not .NET**
 
@@ -154,6 +167,18 @@ engine offered for it light up, so `--select` renders that without a hand on the
 is the same handle for the phase bar -- `movement`, `summon`, `strike` or `end_turn` -- and it is
 the one that actually sends an action, so it is how the whole round trip gets checked from a
 terminal.
+
+**What to click.** The bar across the top is the only part that sends anything yet.
+
+* A chip with a **hollow square** is a Step you may begin or skip; a **filled square and an amber
+  fill** is the Step you are in the middle of, and while it is open the other two are dark because
+  the engine is offering nothing from them. A **struck-through** chip is spent for this turn.
+* **Pressing a chip ends that Step** -- there is no action that begins one, since you begin a Step
+  by acting. Ending Movement is what lets you Summon.
+* **End Phase** ends your turn. The bar then reads *opponent's turn* and everything goes dark,
+  which is the same emptiness a board with nothing lit is showing.
+
+Clicking a card still only lights tiles. Clicking a lit tile sends nothing -- that is step 11.
 
 **Nothing lights when the engine offered nothing.** A dark board and a hand of dimmed cards is the
 correct picture for the seat that may not act -- see `client/board/targets.gd`, which reads tiles
