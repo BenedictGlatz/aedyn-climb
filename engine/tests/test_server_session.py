@@ -89,6 +89,24 @@ def test_an_illegal_action_is_refused_by_the_engine_not_by_the_server(session) -
     assert session.log == []
 
 
+def test_an_action_the_engine_cannot_evaluate_leaves_the_game_standing(session) -> None:
+    """`legal_actions` answers legality, not shape, so a well-formed-looking action with the
+    wrong KIND of value reaches the engine and blows up inside it.
+
+    A float seat is the case that found this: every number Godot parses out of JSON is a float,
+    and Python thinks `0.0 == 0`, so the action passes the legality comparison and then indexes a
+    list with it. The client now sends integers; this is the other half, because a server that
+    dies on one client's frame ends a game the other player was in the middle of.
+    """
+    before = session.state
+    chosen = session.legal_for(0)[0]
+    misshapen = dict(chosen, player=float(chosen["player"]))
+
+    body = only(session.handle(0, frame({"type": "ACT", "action": misshapen})))
+    assert body == {"type": "ERROR", "reason": "error.bad_message"}
+    assert session.state is before and session.log == []
+
+
 def test_a_malformed_frame_is_refused_rather_than_crashing(session) -> None:
     for bad in ({}, {"message": "hello"}, {"protocol_version": "2.2"}, []):
         body = only(session.handle(0, bad))

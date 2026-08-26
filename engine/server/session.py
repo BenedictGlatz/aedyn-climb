@@ -18,6 +18,7 @@ own view and the list the engine produced.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from aedyn_climb import game, state as st
@@ -25,6 +26,8 @@ from aedyn_climb.apply import IllegalAction
 
 State = dict[str, Any]
 Message = dict[str, Any]
+
+log = logging.getLogger("aedyn.server")
 
 PROTOCOL_VERSION = "2.2"
 
@@ -126,6 +129,18 @@ class Session:
             # The engine is the only thing that decides this, which is why the check is a caught
             # exception rather than a rule restated here.
             return [(seat, error("error.illegal_action"))]
+        except Exception:
+            # A well-formed action the engine cannot even evaluate -- a tile that is not a pair
+            # of numbers, a seat that arrived as a float. `legal_actions` answers *legality*, not
+            # *shape*, so nothing upstream of here rejects those, and letting one propagate takes
+            # down the connection and ends a game somebody was playing.
+            #
+            # Logged with its traceback rather than swallowed: the reason for this arm is a
+            # malformed client, but it is also where an engine bug would surface, and the two
+            # must not look the same from the server's console. The state is untouched either
+            # way -- `apply` works on a copy, so the assignment above never happened.
+            log.exception("action could not be evaluated; the seat is told and the game stands")
+            return [(seat, error("error.bad_message"))]
         self.log.append(action)
         return self.broadcast()
 
