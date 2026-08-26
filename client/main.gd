@@ -1,15 +1,16 @@
 ## The root scene: connect, join, and hand every state to the board.
 ##
 ## Thin on purpose. It owns no rule and no state of its own -- it wires the socket to the board and
-## logs what arrives, and that is all. Step 9's selection lives in `targeting.gd` and the hand in
-## `hand_bar.gd`, both built here and neither reached into afterwards; step 10's chain window joins
-## them on the HUD layer rather than in this file.
+## logs what arrives, and that is all. Step 9's selection lives in `targeting.gd`, the hand in
+## `hand_bar.gd` and step 9a's phase bar in `steps_bar.gd` -- all built here and none reached into
+## afterwards; step 10's chain window joins them on the HUD layer rather than in this file.
 ##
 ## Command-line options, all after a bare `--`, so the client can be driven from a terminal:
 ##
 ##     godot --path client -- --seat=1
 ##     godot --path client -- --shot=board.png
 ##     godot --path client -- --select=p0_harvester --shot=board.png
+##     godot --path client -- --press=movement --shot=board.png
 ##     godot --path client -- --gallery --page=1 --shot=cards.png
 ##     godot --path client -- --gallery --card=coral_koi_dragon --shot=one.png
 ##     godot --path client -- --plain-cards
@@ -33,6 +34,7 @@ const SHOT_SETTLE_SECONDS := 1.5
 var _gallery: CardGallery = null
 var _page := 0
 var _hand: HandBar = null
+var _steps: StepsBar = null
 
 
 func _ready() -> void:
@@ -74,12 +76,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The hand, and the thing that decides what is selected. Built together because neither is any
-## use without the other: a hand with nothing to light is a picture, and a targeting layer with
-## nothing but the board can only ever select a card already in play.
+## The hand, the steps bar, and the thing that decides what is selected. Built together because
+## neither is any use without the other: a hand with nothing to light is a picture, and a
+## targeting layer with nothing but the board can only ever select a card already in play.
+##
+## **The one place the client speaks to the server is the line below.** `action_chosen` carries a
+## `legal` entry the engine itself wrote, so `Net.act` forwards a document rather than composing
+## one -- which is what keeps hard rule 1 true of a client that has started sending actions.
 func _build_table() -> void:
 	_hand = HandBar.new()
 	$HUD.add_child(_hand)
+	_steps = StepsBar.new()
+	# `--press=movement` alongside `--shot`, so what a spent Step looks like -- and that pressing
+	# a chip really does send -- can be checked from a terminal. `--press=end_turn` ends the turn.
+	_steps.press_on_arrival = _option("--press=", "")
+	$HUD.add_child(_steps)
+	Net.state_received.connect(_steps.show_turn)
+	_steps.action_chosen.connect(Net.act)
 	var targeting := Targeting.new(_board, _hand)
 	# `--select=p0_harvester` alongside `--shot`, so what a selection lights can be looked at from
 	# a terminal. Without it the only way to photograph a highlight is to click one by hand.

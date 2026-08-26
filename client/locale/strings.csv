@@ -338,6 +338,9 @@ ui.phase.end,End Phase
 ui.step.movement,Movement
 ui.step.summon,Summon
 ui.step.strike,Strike
+ui.bar.turn,Turn {turn}
+ui.bar.your_turn,your turn
+ui.bar.their_turn,opponent's turn
 ui.zone.hand,Hand
 ui.zone.deck,Sproutbag
 ui.zone.drained,Drained Zone
