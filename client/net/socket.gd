@@ -65,6 +65,17 @@ func act(action: Dictionary) -> void:
 	_send(Envelope.act_message(action))
 
 
+## Announce a state that did not come off the wire. **The one way in that is not a socket**, and
+## it exists so a position can be put on screen without a server: `--fixture=` renders the Phase 2
+## examples, and a position a real game would take twenty turns to reach.
+##
+## It is here rather than in `main.gd` so that everything downstream -- the board, the hand, the
+## steps bar, targeting -- is reached by exactly the path a real STATE takes. A fixture that
+## arrived by some other route would be checking a second wiring that no player ever uses.
+func feed(state: Dictionary, legal: Array) -> void:
+	state_received.emit(state, legal)
+
+
 ## `WebSocketPeer` is driven by hand -- nothing arrives until `poll()` is called -- so this runs
 ## every frame rather than on a Timer. A timer would only add latency and a second clock to reason
 ## about, and `_process` is what the single-threaded web export wants anyway.

@@ -137,6 +137,39 @@ def test_an_empty_legal_list_lights_nothing(
     assert answer["p0_harvester"] == []
 
 
+def test_a_tile_reached_two_ways_hands_the_client_two_actions(tmp_path: Path) -> None:
+    """Releasing on a tile sends the action that lands there -- and the client is only entitled to
+    send without asking when there is exactly one.
+
+    Since `movement.offered_paths` the engine offers one MOVE per distinguishable move, so that is
+    almost always true. What survives the pruning is walking to a tile versus JUMPING there off a
+    friendly card, which differ by Moved by Effect and are a real decision. This builds that
+    position and checks the client sees two candidates on the one square and one everywhere else
+    -- which is what makes it open the chooser there and only there.
+    """
+    import boards
+    from aedyn_climb import game, state as st
+
+    state = boards.scenario(p0=[("supersonic_beetle", (2, 2))],
+                            harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((2, 1), (4, 5)))
+    nobb = st.harvester(state, 0)
+    # Movement enough to walk round the Beetle as well as hop over it; Nobb prints one point,
+    # which reaches the springboard and nothing past it.
+    st.instance(state, nobb)["modifiers"] = [
+        {"source": nobb, "duration": "PERMANENT",
+         "stats": {"attack": 0, "hp": 0, "movement": 3}}
+    ]
+    legal = [entry for entry in game.legal_actions(state) if entry["player"] == 0]
+
+    answer = _run(tmp_path, game.view(state, 0), legal, [nobb])
+    counts = {(tile["x"], tile["y"]): tile["n"] for tile in answer[nobb]}
+    assert counts.pop((2, 3)) == 2, "walking and jumping to one tile are two offers"
+    assert counts and set(counts.values()) == {1}, (
+        f"every other tile is one action and needs no question: {counts}"
+    )
+
+
 def test_every_tile_picks_back_as_itself() -> None:
     """The other half of targeting: a click on a square has to find the card standing on it.
 

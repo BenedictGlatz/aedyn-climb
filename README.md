@@ -20,15 +20,19 @@ to *run* the thing.
 |---|---|---|
 | Play a full game against the greedy bot, in the terminal | `engine/tools/play.py` | **works** |
 | Watch a bot game, turn by turn | `engine/tools/watch_game.py` | **works** |
-| See the board in Godot, and what you may do with a card | server + client | **renders**, barely playable |
+| Move, summon, strike and feed Fruit in Godot, by dragging | server + client | **works** |
+| Buy from the Observation, or exhaust a card for Root, in Godot | server + client | not yet (Phase 5, step 11) |
 | Play in a browser | web export | not yet (Phase 5, step 12) |
 
-The Godot client **draws** the board and the hand, selecting a card lights the tiles the engine
-offered for it, and the phase bar across the top says which of the three Steps is open and which
-are spent. That bar is also the only thing that **sends** yet: it can end a Step and end the turn.
-Clicking a lit tile still sends nothing, because two routes to one square cost different movement
-and choosing between them for you would be a rule in the client. That is step 11. To actually play
-right now, use the terminal. See
+The Godot client draws the board and your hand, lights the tiles the engine offered for whatever
+you are pointing at, and **acts**: pick a card up and drop it where you want it, or click it and
+click there. The phase bar across the top says which of the three Steps is open, which are spent,
+and lets you end either a Step or your turn.
+
+**What is still missing is everything off the board.** Buying from the Observation, spending the
+refresh valve and exhausting a card for Root have no tile to be dropped on and no place on screen
+yet, so a game cannot be finished in the client -- that is step 11. To play a whole game right
+now, use the terminal. See
 [`project_management/ROADMAP.md`](project_management/ROADMAP.md) for what is being built next.
 
 ---
@@ -74,7 +78,7 @@ rather than a list copied into this file that then falls behind it. Today that i
 `pytest jsonschema openpyxl pillow`; if your pip is older than 25.1 it has no `--group`, so
 install those four by name and check back here when a test starts erroring on an import.
 
-471 tests, and a green run should report **no skips**. Two things cause a skip and neither is
+475 tests, and a green run should report **no skips**. Two things cause a skip and neither is
 optional: **Godot not on PATH** (step 5) skips the GDScript-side checks, and **Pillow missing**
 skips `test_frame_art.py`, which is the guard that re-derives the card frame's geometry from the
 PNG. A missing test dependency does not fail — it disappears, which is why the "no skips" line is
@@ -159,6 +163,11 @@ godot --path client -- --shot=board.png    # render once to a PNG and quit
 godot --path client -- --plain-cards       # card frames without the decoration (F2 toggles)
 godot --path client -- --select=p0_harvester --shot=t.png   # with a card selected
 godot --path client -- --press=movement --shot=t.png        # end a Step, then render
+godot --path client -- --drag=2,0:2,1 --shot=t.png          # drag a card from one tile to another
+godot --path client -- --drag-hand=1:2,0 --shot=t.png       # drag the 2nd card in hand onto a tile
+godot --path client -- --tap=2,0 --tap=2,1 --shot=t.png     # the click path instead of the drag
+godot --path client -- --server=ws://127.0.0.1:8766         # a server other than the default
+godot --path client -- --fixture=position.json --shot=t.png # a position from a file, no server
 ```
 
 `--shot` is how a rendering change gets checked without a human looking at a window, and
@@ -168,7 +177,23 @@ is the same handle for the phase bar -- `movement`, `summon`, `strike` or `end_t
 the one that actually sends an action, so it is how the whole round trip gets checked from a
 terminal.
 
-**What to click.** The bar across the top is the only part that sends anything yet.
+`--fixture` takes a `{"state": ..., "legal": ...}` file -- the two halves of a STATE message, so
+it is the same document the socket would have delivered. It is how a position a real game would
+take twenty turns to reach gets onto the screen, and the Phase 2 examples in
+`shared/protocol/examples/` are readable this way.
+
+**What to do with the mouse.**
+
+* **Drag a card where you want it.** Press on a creature and the tiles it may reach light up;
+  release on one and it goes. Press on a Fruit in hand and drop it on the card that should eat it.
+  Green is your side of a move, red is the opponent's card you are about to strike or feed.
+* **Or click twice**, if you prefer: click the card, then click a lit tile. Same actions.
+* **Release anywhere unlit to change your mind.** Nothing is sent.
+* Occasionally a tile lights that you can reach **two different ways** -- walking there, or
+  jumping off one of your own cards. The client will not choose for you: it draws both routes and
+  puts a numbered chip above the square, and you press the one you meant.
+
+**What to click.** The bar across the top ends Steps and turns.
 
 * A chip with a **hollow square** is a Step you may begin or skip; a **filled square and an amber
   fill** is the Step you are in the middle of, and while it is open the other two are dark because
@@ -178,7 +203,7 @@ terminal.
 * **End Phase** ends your turn. The bar then reads *opponent's turn* and everything goes dark,
   which is the same emptiness a board with nothing lit is showing.
 
-Clicking a card still only lights tiles. Clicking a lit tile sends nothing -- that is step 11.
+Buying, refreshing and exhausting a card for Root are not on screen yet -- step 11.
 
 **Nothing lights when the engine offered nothing.** A dark board and a hand of dimmed cards is the
 correct picture for the seat that may not act -- see `client/board/targets.gd`, which reads tiles
@@ -224,7 +249,7 @@ renders on a plain dark table until `assets/art/board/board.png` exists.
 python -m pytest -q
 ```
 
-471 passing, no skips. The suite covers the card set, the effect model, the protocol schemas, the
+475 passing, no skips. The suite covers the card set, the effect model, the protocol schemas, the
 engine's rules, and the server — including a check that the generated
 `client/protocol/protocol.gd` matches the schemas it came from, and a real Godot parse of it.
 

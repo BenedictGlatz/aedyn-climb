@@ -735,17 +735,8 @@ judgement; nothing else can do them.
 9a. - [x] **The steps, shown and switched.** A bar across the top: Preparation, the three Steps,
         End Phase. See below.
 
-9b. - [ ] **Drag to act, not click-then-click.** Press on a Fruit in hand and drag it onto a
-        Harvester; press on a creature and see where it may move, attack or summon while the
-        button is held. The same `legal` list drives it -- dragging changes how an action is
-        *expressed*, never what is offered. *Done when:* every action reachable by clicking is
-        reachable by dragging, a drag released off a lit target cancels with nothing sent, and
-        the click path still works for anyone who prefers it.
-
-        **This inherits step 9's open question rather than answering it**: two routes to one tile
-        cost different movement, so a drag that lands on a square still has to choose a path. A
-        drag has a natural answer clicking does not -- the route the pointer actually traced --
-        which is a reason to settle the question here rather than in step 11.
+9b. - [x] **Drag to act, not click-then-click.** And the client sends its first board action.
+        The path question it inherited turned out to be mostly a non-question -- see below.
 
 10. - [ ] **Chain / priority window UI** — the part players will find confusing, and the part the
         protocol reserved shape for since Phase 2. *Done when:* a Quick Fruit can be played in
@@ -972,6 +963,77 @@ for the one under way, and a spent Step is **struck through**, which survives an
 eye. The pip is a place-marker, so the two Phase chips do not wear one -- End Phase is a button,
 not somewhere a turn can be. Everything is drawn rather than typed, the same decision
 `card_glyphs.gd` made: the default font has nothing dependable for a tick or a caret.
+
+### Step 9b: the path question mostly dissolved, and the engine is where it went
+
+Step 9 stopped short of sending anything because two routes to one tile can cost different
+movement, so a click that picked one would be the client choosing on the player's behalf. 9b was
+supposed to answer that with the route the pointer traced. It did not need to.
+
+**Applying every competing route and diffing the resulting states settles it outright.** The only
+thing two same-destination routes can disagree about is `moved_by_effect_this_turn` -- the Jump
+verdict, which `resolve_move` reads off the last two tiles. Movement is calculated all at once so a
+cheaper route buys nothing (Q56); no trigger in the vocabulary fires on a tile being *passed
+through*; and the route the state remembers sits in the pending chain frame and is gone once it
+resolves. Over eight random games that is 4,905 MOVE entries for 4,661 distinct outcomes -- of the
+315 destinations reachable more than one way, **113 are a real walk-or-jump choice and 202 are one
+move written out several times.**
+
+So the question was never the client's. It belonged to `legal_actions`, which was offering
+redundant actions: **enumeration and offer are two jobs.** `legal_paths` still finds every route
+because legality needs them; `offered_paths` hands over the shortest per (destination, jumped).
+That matters twice over -- a client could not tell the meaningful pair from the meaningless ones,
+and Phase 6 masks this list, where duplicates split one move's probability mass and bias a uniform
+policy toward whatever destination happens to have the most routes.
+
+**What survives is a real decision, and the client refuses to make it.** Walking to a tile and
+jumping there off your own card differ by Moved by Effect, which is what a waiting Lie in Wait is
+looking for. Six cards print Jump and two are Harvesters, so it is not exotic. `route_view.gd`
+draws both routes -- one hopping over a friendly card, one going round -- and puts a numbered chip
+above the square. **It names neither of them**: saying "jump" would be a rule the client worked
+out, and the chip's label is the route's own length, which is arithmetic on the action.
+
+**Clicking and dragging are one gesture, not two code paths.** A press picks a card up, a release
+over a lit tile acts on it. Press and release on the same card is a click that selects; press on a
+card and release on a tile is a drag; clicking a lit tile with something already selected is the
+old click-then-click. All three fall out of three handlers, which is what stops one working while
+the other is broken -- the roadmap asked for both and this is the cheapest way to have both.
+
+**A press on an offered tile acts rather than selects**, even when a card is standing there. A lit
+enemy card is one you are about to strike, not one you are about to inspect.
+
+### Three ways the same gesture failed, none of them the gesture
+
+`--drag`, `--tap` and `--drag-hand` push real events in through `Input.parse_input_event`, so what
+runs is the path a player's mouse takes rather than a helper calling the handler. That is the only
+reason these were found here rather than by the owner:
+
+- **`unproject_position` answers in viewport coordinates; `parse_input_event` takes window ones.**
+  Under `canvas_items` stretch those differ by the scale factor, so a gesture aimed at a tile
+  landed on a different one. It looks exactly like a handler that does not work.
+- **The GUI hit-tests with `global_position`, unhandled input reads `position`.** Setting only the
+  second gave a client where dragging across the board worked perfectly and every press on a card
+  in hand silently missed, because the GUI tested at (0, 0).
+- **The press that a card in hand had already handled arrived at the board handler too**, where an
+  off-board press means "clear the selection" -- so the hand cleared what it had just selected. A
+  press cannot start a gesture while one is under way, and saying so fixes it wherever the
+  delivery order lands.
+
+One more that was not the gesture at all: a card in hand has no position until the container sorts
+its children at the end of the frame, so a gesture driven on the same frame as the state that
+built the hand aims at the top-left corner of the screen.
+
+**`--fixture=` came out of needing to see the chooser.** A walk-or-jump position takes a contrived
+board, and the client could only ever be handed a state by a socket. It loads `{state, legal}` --
+the two halves of a STATE message -- and feeds it through `Net.feed`, so everything downstream is
+reached by exactly the path a real STATE takes. Step 10 wants it: its done-condition is that both
+windows in the Phase 2 fixtures are reachable, and those are files.
+
+**`--server=` came out of losing a port fight**, and step 13 is two machines anyway.
+
+**One thing for step 10 to do first:** `main.gd` is at 239 lines and the growth is all
+command-line handling. It is under the limit and it is the file that is meant to be thin, so the
+terminal handles want lifting out before the chain UI adds more.
 
 ### What the first action the client ever sent found
 

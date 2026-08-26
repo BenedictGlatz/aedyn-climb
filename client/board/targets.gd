@@ -90,6 +90,25 @@ static func _tile_of(action: Dictionary, shape: Dictionary, state: Dictionary) -
 	return null
 
 
+## The tiles to DRAW for one legal action -- its route across the board, ending where it points.
+##
+## A MOVE carries its whole path, so a route is a real line: the card walks those squares. Every
+## other action names one place, so its "route" is a single point and the drawing is a marker
+## rather than a line. Transcription again -- the tiles come out of the action, and nothing here
+## works out a route of its own.
+static func route_of(action: Dictionary, state: Dictionary) -> Array:
+	var shape: Dictionary = SHAPES.get(str(action.get("type", "")), {})
+	if shape.has("path"):
+		var route: Array = []
+		for step in action.get(shape["path"], []):
+			var tile: Variant = _as_tile(step)
+			if tile != null:
+				route.append(tile)
+		return route
+	var single: Variant = _tile_of(action, shape, state)
+	return [] if single == null else [single]
+
+
 ## Where an instance stands, or null when it is not on the field. Off-field is ordinary: a Fruit
 ## may be eaten by a card in hand's own controller, and `EAT_FRUIT` names Consumers that are not
 ## always pieces on the board.

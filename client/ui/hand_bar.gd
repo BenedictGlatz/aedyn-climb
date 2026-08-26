@@ -99,7 +99,10 @@ func _slot(iid: String, inst: Dictionary, offered: bool) -> Control:
 	# Dim says "the engine offered nothing for this card", which is also true of every card in hand
 	# when it is not this seat's turn -- the same emptiness the board shows by lighting nothing.
 	button.modulate = Color.WHITE if offered else DIMMED
-	button.pressed.connect(_on_pressed.bind(iid))
+	# `button_down`, not `pressed`: a drag begins the moment the button goes DOWN, and `pressed`
+	# only fires when it comes back up inside the control -- which is never, for a card dragged
+	# out onto the board.
+	button.button_down.connect(_on_pressed.bind(iid))
 	slot.add_child(button)
 	_place(slot)
 	_fill(button, str(inst.get("card_id", "")))
@@ -124,6 +127,19 @@ func _fill(button: TextureButton, card_id: String) -> void:
 	var texture: Texture2D = await CardTextures.face(card_id)
 	if is_instance_valid(button) and texture != null:
 		button.texture_normal = texture
+
+
+## Let the mouse through, or take it again.
+##
+## A card dragged out of the hand is released somewhere else entirely, and the release has to
+## reach the board's input handler rather than being eaten by whichever card in hand the pointer
+## happens to be back over. So for the length of a drag the whole bar stops taking the mouse; it
+## is turned back on when the button comes up.
+func set_pass_through(passing: bool) -> void:
+	var how := Control.MOUSE_FILTER_IGNORE if passing else Control.MOUSE_FILTER_STOP
+	for slot in get_children():
+		for button in slot.get_children():
+			(button as Control).mouse_filter = how
 
 
 func _card_height() -> float:

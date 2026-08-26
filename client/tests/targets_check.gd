@@ -30,8 +30,11 @@ func _initialize() -> void:
 	var answer := {"actors": Targets.actors(legal).keys()}
 	for iid in case["selections"]:
 		var tiles: Array = []
-		for tile in Targets.for_actor(legal, state, str(iid)):
-			tiles.append({"x": tile.x, "y": tile.y})
+		var offered := Targets.for_actor(legal, state, str(iid))
+		for tile in offered:
+			# `n` is how many distinguishable actions land on that square. One is a release that
+			# sends; more is a release that has to ASK, which is step 9b's whole open question.
+			tiles.append({"x": tile.x, "y": tile.y, "n": (offered[tile] as Array).size()})
 		answer[iid] = tiles
 
 	# stdout, because that is what a subprocess can read. Nothing else is printed.

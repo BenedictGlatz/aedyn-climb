@@ -8,9 +8,14 @@
 ## Command-line options, all after a bare `--`, so the client can be driven from a terminal:
 ##
 ##     godot --path client -- --seat=1
+##     godot --path client -- --server=ws://127.0.0.1:8766
+##     godot --path client -- --fixture=position.json --shot=board.png
 ##     godot --path client -- --shot=board.png
 ##     godot --path client -- --select=p0_harvester --shot=board.png
 ##     godot --path client -- --press=movement --shot=board.png
+##     godot --path client -- --drag=2,0:2,1 --shot=board.png
+##     godot --path client -- --drag-hand=0:2,0 --shot=board.png
+##     godot --path client -- --tap=2,0 --tap=2,1 --shot=board.png
 ##     godot --path client -- --gallery --page=1 --shot=cards.png
 ##     godot --path client -- --gallery --card=coral_koi_dragon --shot=one.png
 ##     godot --path client -- --plain-cards
@@ -52,12 +57,24 @@ func _ready() -> void:
 
 	_build_table()
 
+	var fixture := _option("--fixture=", "")
+	if fixture != "":
+		# A position from a file, with no server at all. `{state, legal}` -- the two halves of a
+		# STATE message, which is what makes it the same thing the socket would have delivered.
+		_show_fixture(fixture)
+		if shot != "":
+			_capture(shot)
+		return
+
 	Net.opened.connect(_on_opened)
 	Net.closed.connect(_on_closed)
 	Net.server_error.connect(_on_server_error)
 	Net.protocol_mismatch.connect(_on_protocol_mismatch)
 	Net.state_received.connect(_on_state_received)
-	Net.open()
+	Net.state_received.connect(_on_first_state, CONNECT_ONE_SHOT)
+	# `--server=` so a second server can be run beside a first one. Step 13 is two machines, and
+	# in the meantime it is how a test game runs without taking the port off a game in progress.
+	Net.open(_option("--server=", Net.DEFAULT_URL))
 
 	if shot != "":
 		_capture(shot)
@@ -80,9 +97,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## neither is any use without the other: a hand with nothing to light is a picture, and a
 ## targeting layer with nothing but the board can only ever select a card already in play.
 ##
-## **The one place the client speaks to the server is the line below.** `action_chosen` carries a
-## `legal` entry the engine itself wrote, so `Net.act` forwards a document rather than composing
-## one -- which is what keeps hard rule 1 true of a client that has started sending actions.
+## **The only two places the client speaks to the server are the `action_chosen` lines below.**
+## Both carry a `legal` entry the engine itself wrote, so `Net.act` forwards a document rather than
+## composing one -- which is what keeps hard rule 1 true of a client that sends actions.
 func _build_table() -> void:
 	_hand = HandBar.new()
 	$HUD.add_child(_hand)
@@ -93,10 +110,15 @@ func _build_table() -> void:
 	$HUD.add_child(_steps)
 	Net.state_received.connect(_steps.show_turn)
 	_steps.action_chosen.connect(Net.act)
-	var targeting := Targeting.new(_board, _hand)
+	# The route overlay is added last so its lines draw over the hand rather than under it, and it
+	# is handed to the targeting layer rather than found: nothing in this file reaches into it.
+	var routes := RouteView.new(_board)
+	$HUD.add_child(routes)
+	var targeting := Targeting.new(_board, _hand, routes)
 	# `--select=p0_harvester` alongside `--shot`, so what a selection lights can be looked at from
 	# a terminal. Without it the only way to photograph a highlight is to click one by hand.
 	targeting.preselect = _option("--select=", "")
+	targeting.action_chosen.connect(Net.act)
 	add_child(targeting)
 
 
@@ -116,6 +138,51 @@ func _open_gallery(page: int) -> void:
 		_gallery.show_one(one)
 	else:
 		_gallery.show_page(_page)
+
+
+## Drive a gesture once the board has something on it. `--drag=2,0>2,1` presses on one tile and
+## releases on another, `--tap=2,0` clicks one; both go in as real input events, so what runs is
+## the path a player's mouse takes. See `gestures.gd`.
+##
+## One shot, on the FIRST state: a gesture that fired on every state would act, be told the new
+## board, and act again.
+func _on_first_state(_state: Dictionary, _legal: Array) -> void:
+	# A frame first. The hand is an HBoxContainer and it does not put its cards anywhere until it
+	# sorts its children at the end of the frame -- so a press aimed at "the second card in hand"
+	# taken now lands at the top-left corner of the screen, which looks exactly like a gesture
+	# handler that ignores the hand.
+	await get_tree().process_frame
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--drag="):
+			# Split on ":" rather than something arrow-shaped: a ">" in an argument is a
+			# redirection to most shells, and quoting it is a trap for whoever copies the line.
+			var ends := argument.trim_prefix("--drag=").split(":")
+			if ends.size() == 2:
+				Gestures.drag(_board, _tile(ends[0]), _tile(ends[1]))
+		elif argument.begins_with("--drag-hand="):
+			var parts := argument.trim_prefix("--drag-hand=").split(":")
+			if parts.size() == 2:
+				Gestures.drag_from_hand(_hand, int(parts[0]), _board, _tile(parts[1]))
+		elif argument.begins_with("--tap="):
+			Gestures.tap(_board, _tile(argument.trim_prefix("--tap=")))
+
+
+func _tile(text: String) -> Vector2i:
+	var parts := text.split(",")
+	return Vector2i(int(parts[0]), int(parts[1])) if parts.size() == 2 else Board.OFF_BOARD
+
+
+func _show_fixture(path: String) -> void:
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (raw is Dictionary):
+		push_error("could not read a position from %s" % path)
+		return
+	var fixture: Dictionary = raw
+	Net.state_received.connect(_on_state_received)
+	Net.state_received.connect(_on_first_state, CONNECT_ONE_SHOT)
+	# One frame, so the board and the HUD have been sized before anything is drawn into them.
+	await get_tree().process_frame
+	Net.feed(fixture.get("state", {}), fixture.get("legal", []))
 
 
 func _flag(name: String) -> bool:

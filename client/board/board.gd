@@ -114,6 +114,16 @@ func tile_under(screen: Vector2) -> Vector2i:
 	return tile if BoardSpace.on_board(tile) else OFF_BOARD
 
 
+## Where a tile's centre lands on screen. The other direction of `tile_under`, and it lives beside
+## it for the same reason `BoardSpace.tile_of` lives beside `world_of`: one mapping, both ways, in
+## one place. Step 9b draws a card's route over the board and needs to know where a tile IS in the
+## picture, and the camera it has to ask is private.
+func project(tile: Vector2i) -> Vector2:
+	var world := BoardSpace.world_of(tile.x, tile.y)
+	world.y = BoardTile.SURFACE + BoardSpace.PIECE_RISE
+	return _camera.unproject_position(world)
+
+
 ## Which instance id stands on which tile, as Vector2i -> iid. What a click on an occupied tile
 ## selects, and the only thing the board is asked about the state that is not drawing.
 func occupant_ids(state: Dictionary) -> Dictionary:
