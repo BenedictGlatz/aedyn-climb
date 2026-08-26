@@ -732,13 +732,8 @@ judgement; nothing else can do them.
 9. - [x] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
         with the state for exactly this reason. *Done when:* selecting a card lights only tiles
         the engine offered, and nothing lights when `legal` is empty. See below.
-9a. - [ ] **The steps, shown and switched.** A player has three Steps in the Action Phase --
-        Movement, Summon, Strike -- taken in any order, each once, and nothing on screen says
-        which is open or which have been spent. The state already carries `steps_used` and the
-        engine already offers `END_STEP`; the client shows neither. Master Duel's phase bar is the
-        reference. *Done when:* the open phase and the spent Steps are readable at a glance, a
-        Step can be ended from the client, and a card offers only what the current Step allows --
-        by reading `legal`, never by the client deciding what a Step permits.
+9a. - [x] **The steps, shown and switched.** A bar across the top: Preparation, the three Steps,
+        End Phase. See below.
 
 9b. - [ ] **Drag to act, not click-then-click.** Press on a Fruit in hand and drag it onto a
         Harvester; press on a creature and see where it may move, attack or summon while the
@@ -939,6 +934,68 @@ because two empty sets are equal and a client that lights nothing would otherwis
 round-trips all sixty tile centres, both seats, through the pick ray: clicking is the half of
 step 9 no screenshot can check, and a mirrored seat would show up there as a tile picking back as
 a different tile.
+
+### Step 9a: the bar reads the shape of `legal`, and sends the first action
+
+The playtest complaint was that a card would simply stop offering moves and nothing said why. The
+reason was a rule the engine has always had -- three Steps, any order, each once, and once one is
+under way the engine offers nothing from the other two. All of it was in the state and in `legal`
+already; none of it was drawn.
+
+**The client cannot work out which Step is open, and must not.** `legal.open_step()` reads it off
+the board -- a card that has moved says the Movement Step is under way -- and the protocol never
+writes it down. So the bar reads it out of the one thing a client is entitled to: **the SHAPE of
+the list the engine sent.** The engine offers an `END_STEP` for every Step a player may take, which
+is every unspent one when none is open and *only the open one* when one is. A Step whose sibling
+was excluded is therefore open, and the exclusion is the evidence.
+
+**The one case that cannot be told apart is the one where the difference means nothing.** With a
+single unspent Step left, "under way" and "not begun" offer exactly the same actions. The
+distinction is only ever legible when it EXCLUDES another Step, and exactly then it is derivable --
+which is why the ambiguity is written down in `steps.gd` rather than fixed by reading
+`moved_this_turn`, which would be the engine's rule restated in GDScript.
+
+**Master Duel's bar, inverted.** There, pressing a phase MOVES you into it. Here nothing begins a
+Step -- you begin one by acting -- so pressing a chip **ends** it, which is the only thing
+`action.json` offers. A chip is pressable exactly when the engine put an `END_STEP` for it in
+`legal`, and what is sent is that entry itself.
+
+**The third done-condition was already met before the step started**, and saying so is the point:
+"a card offers only what the current Step allows" is the engine narrowing `legal`, and the client
+was already obeying it by transcription. What was missing was not the behaviour but the
+explanation. The bar adds no filter of its own -- a client-side one would need a table mapping
+action types to Steps, which is precisely the thing the condition forbids.
+
+**Colour never carries a state alone**, carried over from step 9's tiles. The four states differ in
+how much of the chip is lit as well as in hue: a rim for merely available, a flood and a solid pip
+for the one under way, and a spent Step is **struck through**, which survives any palette and any
+eye. The pip is a place-marker, so the two Phase chips do not wear one -- End Phase is a button,
+not somewhere a turn can be. Everything is drawn rather than typed, the same decision
+`card_glyphs.gd` made: the default font has nothing dependable for a tick or a caret.
+
+### What the first action the client ever sent found
+
+Two bugs, neither of them in the bar. Sending anything at all is new -- until now the client only
+ever received -- and it went wrong immediately.
+
+- **Every number Godot parses out of JSON is a float, and JSON cannot say otherwise.** A `legal`
+  entry that arrived as `"player": 0` went back out as `0.0`, and the server indexed a list with
+  it. Fixed in `envelope.gd`, on the way out and for every action type at once, because the
+  protocol has no fractional numbers at all -- a per-action fix is one step 11 gets to forget about
+  a tile coordinate.
+- **The server died on it.** `legal_actions` answers *legality*, not *shape*, and Python thinks
+  `0.0 == 0`, so the action passed the legality comparison and blew up inside the engine -- taking
+  the connection, and the other player's game, with it. `Session._act` now catches it, tells the
+  seat, and **logs the traceback**: the cause was a malformed client, but it is also where an
+  engine bug would surface and the two must not look the same from the console. The state is
+  untouched either way, since `apply` works on a copy.
+
+**One engine change, and it is a display field.** `phase` said PREPARATION while a creature was
+walking, because only `END_STEP` ever called `enter_action_phase` -- `turn.py`'s own docstring said
+otherwise and nothing had ever looked. No rule reads `phase`, which is why it survived three
+phases; a bar that prints it is what made it wrong. Taking any Step action now ends Preparation,
+and buying or exhausting for Root deliberately does not, because both are legal on either side of
+that line. Both golden replays moved by exactly one line each.
 
 ### The server, and the line through the middle of it
 

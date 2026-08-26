@@ -20,13 +20,15 @@ to *run* the thing.
 |---|---|---|
 | Play a full game against the greedy bot, in the terminal | `engine/tools/play.py` | **works** |
 | Watch a bot game, turn by turn | `engine/tools/watch_game.py` | **works** |
-| See the board in Godot, and what you may do with a card | server + client | **renders**, not yet playable |
+| See the board in Godot, and what you may do with a card | server + client | **renders**, barely playable |
 | Play in a browser | web export | not yet (Phase 5, step 12) |
 
-The Godot client **draws** the board and the hand, and selecting a card lights the tiles the engine
-offered for it. It still cannot be **played**: clicking a lit tile sends nothing, because two routes
-to one square cost different movement and choosing between them for you would be a rule in the
-client. That is step 11. To actually play right now, use the terminal. See
+The Godot client **draws** the board and the hand, selecting a card lights the tiles the engine
+offered for it, and the phase bar across the top says which of the three Steps is open and which
+are spent. That bar is also the only thing that **sends** yet: it can end a Step and end the turn.
+Clicking a lit tile still sends nothing, because two routes to one square cost different movement
+and choosing between them for you would be a rule in the client. That is step 11. To actually play
+right now, use the terminal. See
 [`project_management/ROADMAP.md`](project_management/ROADMAP.md) for what is being built next.
 
 ---
@@ -64,7 +66,7 @@ python -m pip install pytest jsonschema openpyxl
 python -m pytest -q
 ```
 
-464 tests, and a green run should report **no skips**. A skip means Godot is not on PATH — see
+471 tests, and a green run should report **no skips**. A skip means Godot is not on PATH — see
 step 5.
 
 **That is everything you need for the terminal game.** The rest is only for the Godot client.
@@ -143,11 +145,15 @@ godot --path client -- --seat=1            # the other seat
 godot --path client -- --shot=board.png    # render once to a PNG and quit
 godot --path client -- --plain-cards       # card frames without the decoration (F2 toggles)
 godot --path client -- --select=p0_harvester --shot=t.png   # with a card selected
+godot --path client -- --press=movement --shot=t.png        # end a Step, then render
 ```
 
 `--shot` is how a rendering change gets checked without a human looking at a window, and
 `--select` is its counterpart for targeting: click a card in hand or on the board and the tiles the
-engine offered for it light up, so `--select` renders that without a hand on the mouse.
+engine offered for it light up, so `--select` renders that without a hand on the mouse. `--press`
+is the same handle for the phase bar -- `movement`, `summon`, `strike` or `end_turn` -- and it is
+the one that actually sends an action, so it is how the whole round trip gets checked from a
+terminal.
 
 **Nothing lights when the engine offered nothing.** A dark board and a hand of dimmed cards is the
 correct picture for the seat that may not act -- see `client/board/targets.gd`, which reads tiles
@@ -193,7 +199,7 @@ renders on a plain dark table until `assets/art/board/board.png` exists.
 python -m pytest -q
 ```
 
-419 passing, no skips. The suite covers the card set, the effect model, the protocol schemas, the
+471 passing, no skips. The suite covers the card set, the effect model, the protocol schemas, the
 engine's rules, and the server — including a check that the generated
 `client/protocol/protocol.gd` matches the schemas it came from, and a real Godot parse of it.
 
