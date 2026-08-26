@@ -17,6 +17,11 @@ Movement is calculated all at once, not tile by tile, so one card takes one MOVE
 action carries the **path** and not the destination: two routes to the same tile can cost
 different amounts and one of them can be illegal, so a destination alone would leave the engine
 choosing a route on the player's behalf.
+
+Enumerating routes and **offering** them are different jobs, though, and `offered_paths` is the
+second one: every route is enumerated because legality needs them, and one route per
+distinguishable outcome is offered because two routes ending on the same tile produce the same
+board.
 """
 
 from __future__ import annotations
@@ -90,6 +95,40 @@ def legal_paths(state: State, iid: str) -> list[list[board.Tile]]:
 
     walk(self_tile, [], points)
     return _deduplicate(found)
+
+
+def offered_paths(state: State, iid: str) -> list[list[board.Tile]]:
+    """One route per **distinguishable** move -- what `legal_actions` puts in front of a player.
+
+    `legal_paths` enumerates every route, because legality needs them all: a destination is
+    reachable only if some route reaches it, and routes to one tile differ in what they pass
+    through. But two routes that end on the same tile produce **the same board**. `resolve_move`
+    reads only the destination and, off the last two tiles, whether the move was a Jump -- so the
+    single thing two same-destination routes can disagree about is `moved_by_effect_this_turn`,
+    which a waiting Lie in Wait cares about and a player therefore chooses between.
+
+    Nothing else survives the move. Movement is calculated all at once and a card moves once a
+    turn (Q56), so a cheaper route buys nothing; no trigger in the vocabulary fires on a tile
+    being *passed through*; and the route the state remembers lives in the pending chain frame,
+    which is a record of the declaration and is gone once it resolves.
+
+    So offering three ways to express one outcome is not a choice, it is **redundancy in the
+    action space** -- which matters twice. A client cannot tell the meaningful pair from the
+    meaningless ones, so it would either choose on the player's behalf or ask a question with no
+    answer. And Phase 6 masks and indexes this list: duplicate actions split the probability mass
+    of one move across several, and a uniform-random policy is quietly biased toward whichever
+    destination happens to have the most routes.
+
+    The **shortest** route is kept as the representative, since it is the one a player would
+    describe and the one a client would draw. Ties keep the first enumerated, which is
+    deterministic (hard rule 3).
+    """
+    best: dict[tuple[int, int, bool], list[board.Tile]] = {}
+    for path in legal_paths(state, iid):
+        key = (path[-1]["x"], path[-1]["y"], was_a_jump(state, iid, path))
+        if key not in best or len(path) < len(best[key]):
+            best[key] = path
+    return list(best.values())
 
 
 def _deduplicate(paths: list[list[board.Tile]]) -> list[list[board.Tile]]:

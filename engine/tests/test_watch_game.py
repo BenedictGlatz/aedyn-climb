@@ -64,10 +64,19 @@ def test_the_seed_search_reports_nothing_when_no_game_is_short_enough() -> None:
 
 
 def test_the_seed_search_finds_the_game_it_promises() -> None:
-    found = find_short_game(HARVESTERS, 31, 1, max_turns=50, turn_cap=60)
-    assert found is not None
+    """What is under test is that the seed it hands back really does replay to a decided game of
+    the length it claimed -- not that any particular seed does.
+
+    It used to search exactly one seed and assert it was 31, which pinned a coincidence: random
+    games run a median of 92 turns, so one decided inside 50 is roughly the tenth percentile and
+    seed 31 simply happened to be one. Any change to what the engine offers reshuffles the bots'
+    stream and moves that luck elsewhere, which is a fixture going stale rather than a search
+    breaking.
+    """
+    found = find_short_game(HARVESTERS, 31, 60, max_turns=50, turn_cap=60)
+    assert found is not None, "no seed in 60 produced a game decided inside 50 turns"
     seed, turns = found
-    assert seed == 31 and turns <= 50
+    assert turns <= 50
     final = play(seed, HARVESTERS, 0, turn_cap=60, sink=None, echo_actions=False)
     assert final["winner"] is not None and final["turn"] == turns
 

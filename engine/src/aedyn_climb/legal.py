@@ -153,7 +153,9 @@ def _moves(state: State, player: int) -> list[Action]:
     for iid, inst in st.field(state):
         if inst["controller"] != player:
             continue
-        for path in movement.legal_paths(state, iid):
+        # `offered_paths`, not `legal_paths`: one entry per distinguishable move rather than one
+        # per route. See the docstring there -- the difference is a redundant action space.
+        for path in movement.offered_paths(state, iid):
             actions.append({"type": "MOVE", "iid": iid, "path": path})
     return actions
 
