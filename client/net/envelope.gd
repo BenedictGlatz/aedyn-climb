@@ -45,4 +45,32 @@ static func join_message(seat: int) -> Dictionary:
 
 
 static func act_message(action: Dictionary) -> Dictionary:
-	return {"type": Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.ACT], "action": action}
+	return {
+		"type": Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.ACT],
+		"action": whole_numbers(action),
+	}
+
+
+## Put the integers back. **Every number Godot parses out of JSON is a float**, and JSON has no
+## way to say otherwise -- so an action that arrived from the engine as `"player": 0` is sent back
+## as `"player": 0.0` unless something converts it, and the far side then indexes a list with a
+## float. That is not a hypothetical: it is what the first action this client ever sent did.
+##
+## Safe as a blanket rule because **the protocol has no fractional numbers at all** -- seats,
+## tiles, costs, indices and counts are whole, and a value with a fraction is left alone anyway.
+## It lives here rather than at the call site because every action type is about to need it, and a
+## per-action fix is one that step 11 gets to forget about a tile coordinate.
+static func whole_numbers(value: Variant) -> Variant:
+	if value is float:
+		return int(value) if value == floor(value) else value
+	if value is Dictionary:
+		var out: Dictionary = {}
+		for key in value:
+			out[key] = whole_numbers(value[key])
+		return out
+	if value is Array:
+		var out: Array = []
+		for item in value:
+			out.append(whole_numbers(item))
+		return out
+	return value
