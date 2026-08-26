@@ -135,9 +135,16 @@ godot --path client                        # seat 0
 godot --path client -- --seat=1            # the other seat
 godot --path client -- --shot=board.png    # render once to a PNG and quit
 godot --path client -- --plain-cards       # card frames without the decoration (F2 toggles)
+godot --path client -- --select=p0_harvester --shot=t.png   # with a card selected
 ```
 
-`--shot` is how a rendering change gets checked without a human looking at a window.
+`--shot` is how a rendering change gets checked without a human looking at a window, and
+`--select` is its counterpart for targeting: click a card in hand or on the board and the tiles the
+engine offered for it light up, so `--select` renders that without a hand on the mouse.
+
+**Nothing lights when the engine offered nothing.** A dark board and a hand of dimmed cards is the
+correct picture for the seat that may not act -- see `client/board/targets.gd`, which reads tiles
+out of `legal` and works nothing out for itself.
 
 ### The card gallery
 

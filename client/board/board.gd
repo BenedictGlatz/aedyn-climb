@@ -5,7 +5,8 @@
 ## end up depending on a card.
 ##
 ## It listens to `Net.state_received` and redraws. It decides nothing -- every card it shows is one
-## the engine put on a tile, and the tiles it lights are the ones step 9 will read out of `legal`.
+## the engine put on a tile, and the tiles it lights are the ones `targets.gd` read out of `legal`.
+## Which card is selected is not its business either; `targeting.gd` owns that and calls `light()`.
 ##
 ## **The seat comes from `state["perspective"]`, not from a variable set at JOIN.** The state says
 ## whose view it is, so a hotseat connection holding both seats re-seats the camera for free when
@@ -13,7 +14,11 @@
 class_name Board
 extends Node3D
 
+## What `tile_under` returns for a click that hit no tile.
+const OFF_BOARD := Vector2i(-1, -1)
+
 var _tiles: Dictionary = {}          ## Vector2i -> BoardTile
+var _piece_at: Dictionary = {}       ## Vector2i -> CardPiece, rebuilt with the pieces
 var _pieces: Node3D
 var _zones: ZoneView
 var _camera: Camera3D
@@ -89,6 +94,53 @@ func redraw() -> void:
 		_refresh(_last_state)
 
 
+## Which tile is being pointed at, in board coordinates, or `OFF_BOARD` when the ray misses.
+##
+## A ray against the flat plane the cards lie in, rather than physics against thirty collision
+## boxes. `BoardSpace.tile_of` is the inverse of the mapping that placed the tiles in the first
+## place, so a click and a card cannot land on different squares -- which they could if picking
+## went through a second set of shapes somebody had to keep in step.
+func tile_under(screen: Vector2) -> Vector2i:
+	var from := _camera.project_ray_origin(screen)
+	var along := _camera.project_ray_normal(screen)
+	# Looking along the table, or away from it: no crossing to find.
+	if absf(along.y) < 0.0001:
+		return OFF_BOARD
+	var distance := (BoardTile.SURFACE - from.y) / along.y
+	if distance < 0.0:
+		return OFF_BOARD
+	var tile := BoardSpace.tile_of(from + along * distance)
+	return tile if BoardSpace.on_board(tile) else OFF_BOARD
+
+
+## Which instance id stands on which tile, as Vector2i -> iid. What a click on an occupied tile
+## selects, and the only thing the board is asked about the state that is not drawing.
+func occupant_ids(state: Dictionary) -> Dictionary:
+	var ids: Dictionary = {}
+	var occupants := _field_occupants(state)
+	for tile in occupants:
+		ids[tile] = str(occupants[tile].get("iid", ""))
+	return ids
+
+
+## Light the grid: `offered` is the set of tiles the engine put on the table for the selected card,
+## and `selected` is where that card is standing. Every other tile goes back to idle. Passing an
+## empty `offered` is how nothing lights -- which is the state a seat that may not act is in.
+##
+## A card standing on an offered tile is lit too, because it covers its own tile: a strike target
+## whose square glows behind it is a highlight nobody can see. See `CardPiece.set_offered`.
+func light(offered: Dictionary, selected: Variant = null) -> void:
+	for at in _tiles:
+		var how := BoardTile.Lit.IDLE
+		if offered.has(at):
+			how = BoardTile.Lit.OFFERED
+		elif selected != null and at == selected:
+			how = BoardTile.Lit.SELECTED
+		_tiles[at].set_lit(how)
+	for at in _piece_at:
+		_piece_at[at].set_offered(offered.has(at))
+
+
 ## Which instance stands on which tile, as Vector2i -> instance.
 func _field_occupants(state: Dictionary) -> Dictionary:
 	var field_zone := Protocol.ZONE_NAMES[Protocol.Zone.FIELD]
@@ -100,7 +152,11 @@ func _field_occupants(state: Dictionary) -> Dictionary:
 		var tile: Variant = inst.get("tile")
 		if not (tile is Dictionary):
 			continue
-		occupants[Vector2i(int(tile["x"]), int(tile["y"]))] = inst
+		# The id is carried along inside the instance: the state keys instances by id but does not
+		# repeat it in the value, and every caller here wants both.
+		var carried: Dictionary = inst.duplicate()
+		carried["iid"] = iid
+		occupants[Vector2i(int(tile["x"]), int(tile["y"]))] = carried
 	return occupants
 
 
@@ -109,6 +165,7 @@ func _field_occupants(state: Dictionary) -> Dictionary:
 func _refresh(state: Dictionary) -> void:
 	for child in _pieces.get_children():
 		child.queue_free()
+	_piece_at.clear()
 	var occupants := _field_occupants(state)
 	for tile in occupants:
 		var inst: Dictionary = occupants[tile]
@@ -121,6 +178,7 @@ func _refresh(state: Dictionary) -> void:
 			+ Vector3(0.0, BoardTile.SURFACE + BoardSpace.PIECE_RISE, 0.0)
 		_pieces.add_child(piece)
 		piece.show_instance(inst)
+		_piece_at[tile] = piece
 	_zones.refresh(state)
 
 

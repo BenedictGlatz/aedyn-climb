@@ -729,9 +729,9 @@ judgement; nothing else can do them.
         rather than a search for the word "Root", which would also find `Root-Induced State` and
         `Root Bat` and would stop working the moment a translator reworded the sentence. See
         `effect-model.md`.
-9. - [ ] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
+9. - [x] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
         with the state for exactly this reason. *Done when:* selecting a card lights only tiles
-        the engine offered, and nothing lights when `legal` is empty.
+        the engine offered, and nothing lights when `legal` is empty. See below.
 10. - [ ] **Chain / priority window UI** — the part players will find confusing, and the part the
         protocol reserved shape for since Phase 2. *Done when:* a Quick Fruit can be played in
         response to a Strike, and both windows in the Phase 2 fixtures are reachable by hand.
@@ -862,6 +862,49 @@ the single source of truth. This recurs at step 8 and at step 12.
 **Rendering is checked from a terminal.** `godot --path client -- --shot=board.png` renders one
 frame and quits, because a rendering step cannot be checked by a test that never draws anything and
 every remaining Phase 5 step is a rendering step.
+
+### Step 9: the hand was the missing half, and colour was not enough
+
+**`targets.gd` is a transcription, and saying so is the whole design.** It holds a table of what
+each action type names -- `MOVE` its path, `STRIKE` its target's square -- and reads tiles out of
+actions the engine already decided were legal. It computes no range, no reachability and no cost.
+The distinction matters because the two look identical on screen and only one of them stays right
+when an aura, a Taunt or an exhausted card changes what is really possible.
+
+**The hand had to be built to finish the step.** Half the cards a player selects are in hand -- a
+Fruit to eat, a creature to summon -- and until now the hand was in the state and nowhere on
+screen. It is a 2D strip rather than cards laid on the table for a reason about the camera: at 52
+degrees, anything flat in the near foreground is foreshortened worst exactly where it has to be
+read. The empty band `CAMERA_AIM_HEIGHT` leaves under the arena is where it goes.
+
+**Two things only a render could have found**, which is what `--shot` is for:
+
+- **Colour alone did not read.** Idle blue and offered green are far apart on paper and the same
+  tile at that size and angle -- the first render had to be difference-checked against an
+  unselected one to prove the highlight was there at all. The states now differ in how MUCH of the
+  tile is lit as well: idle is a rim, offered floods the square. That survives the distance, the
+  angle and a colourblind player, and colour never has to carry it alone.
+- **A card covers its own tile.** A strike target or a Fruit's Consumer is a CARD, so lighting the
+  square underneath it lit nothing anybody could see. The piece grows a green halo outside the rim
+  that says whose it is -- two rings, because whose card it is stays true while it is being aimed
+  at.
+
+**Clicking a lit tile does not send anything yet, and that is deliberate.** Two routes to one
+square cost different amounts of movement, which is why `action.json` makes MOVE carry the whole
+PATH; a click that picked one of them would be the client choosing on the player's behalf, and
+that is a rule. Step 11 has to ask the question properly.
+
+**Picking a tile is arithmetic, not physics.** A ray against the plane the cards lie in, through
+`BoardSpace.tile_of` -- the inverse of the mapping that placed the tiles. The thirty Area3Ds
+step 6 had left ready were deleted: they were a second, physics-shaped copy of a mapping this
+project keeps in one place on purpose.
+
+`test_targeting.py` runs `targets.gd` headlessly over a real `Session` opening and compares it
+against tiles derived independently from the same wire format -- including the empty-`legal` case,
+because two empty sets are equal and a client that lights nothing would otherwise pass. It also
+round-trips all sixty tile centres, both seats, through the pick ray: clicking is the half of
+step 9 no screenshot can check, and a mirrored seat would show up there as a tile picking back as
+a different tile.
 
 ### The server, and the line through the middle of it
 

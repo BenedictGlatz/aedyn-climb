@@ -33,8 +33,19 @@ const SIDE_COLOUR := {
 ## Face down (Q56): nothing about it is public, so it gets a blank back and no overlay.
 const BACK_COLOUR := Color(0.18, 0.16, 0.22)
 
+## The halo a card wears when the engine offered an action against it -- a strike target, or a
+## Consumer for a Fruit in hand.
+##
+## It has to be on the CARD and not only on the tile, and that is what the first targeting render
+## showed: a card covers its own tile almost entirely, so lighting the square underneath a strike
+## target lit nothing a player could see. The same green as `BoardTile.OFFERED`, because it means
+## the same thing.
+const OFFERED_COLOUR := Color(0.40, 1.0, 0.55)
+const HALO := 1.22
+
 var _face: MeshInstance3D
 var _rim: MeshInstance3D
+var _halo: MeshInstance3D
 var _flags: Label3D
 
 
@@ -46,6 +57,11 @@ func _init(orientation: Basis, scale_by: float = 1.0) -> void:
 
 
 func _ready() -> void:
+	# Behind the rim and wider still, so an offered card grows a green edge OUTSIDE the one that
+	# says whose it is. Two rings rather than a recoloured one: whose card it is stays true while
+	# it is being aimed at, which for a strike target is the half that matters.
+	_halo = _make_quad(SIZE * HALO, -0.002)
+	_halo.visible = false
 	# The rim sits a hair behind the face and a hair wider, so it reads as a coloured edge around
 	# the card rather than as a tint over the artwork.
 	_rim = _make_quad(SIZE * 1.06, 0.0)
@@ -77,6 +93,14 @@ func _make_quad(quad_size: Vector2, lift: float) -> MeshInstance3D:
 	instance.position = Vector3(0.0, 0.0, lift)
 	add_child(instance)
 	return instance
+
+
+## Wear the offered halo, or stop wearing it. Set from `legal` by `board.gd` and never worked out
+## here -- this node knows what it is showing, not what may be done to it.
+func set_offered(on: bool) -> void:
+	_halo.visible = on
+	if on:
+		_halo.material_override = _flat(OFFERED_COLOUR)
 
 
 ## Show one instance from the state. `inst` is the raw dictionary off the wire.

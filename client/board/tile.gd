@@ -13,7 +13,12 @@
 ## generated constants, which is the one mistake here that would be invisible on screen.
 ##
 ## The tile knows how to *look* highlighted. It does not know **when** to be: that arrives with
-## `legal` from the engine at step 9. Nothing here decides anything.
+## `legal` from the engine, read by `targets.gd`. Nothing here decides anything.
+##
+## It carries **no collision shape**, and that is step 9's answer rather than an omission. Picking
+## a tile out of a click is a ray against the flat plane the board lies in, which `board.gd` does
+## with arithmetic that `BoardSpace.tile_of` already had to exist for. Thirty Area3Ds would have
+## been a second, physics-shaped copy of a mapping this project deliberately keeps in one place.
 class_name BoardTile
 extends Node3D
 
@@ -41,8 +46,22 @@ const SLAB_DEPTH := 0.12
 
 const SLAB_COLOUR := Color(0.10, 0.14, 0.18)
 
-const IDLE_TINT := Color(0.33, 0.62, 0.78, 1.0)
-const HIGHLIGHT_TINT := Color(0.55, 1.0, 0.72, 1.0)
+## Three states, and they have to be told apart across a table: the ordinary grid, the tile the
+## selected card is standing on, and a tile the ENGINE offered for it.
+##
+## **Colour alone is not enough, and finding that out is what the first version was for.** Idle
+## blue and offered green differ on paper, but a tile is a thin rim seen from 52 degrees away, and
+## at that size two mid-brightness hues read as the same tile -- the first render had to be
+## difference-checked against an unselected one to prove the highlight was there at all. So the
+## states differ in how MUCH of the tile is lit as well: idle is a rim, offered floods the whole
+## square. That difference survives the distance, the angle, and a colourblind player.
+const IDLE := {"tint": Color(0.33, 0.62, 0.78, 1.0), "thickness": 0.09, "fill": 0.03}
+const SELECTED := {"tint": Color(1.0, 0.78, 0.25, 1.0), "thickness": 0.16, "fill": 0.14}
+const OFFERED := {"tint": Color(0.40, 1.0, 0.55, 1.0), "thickness": 0.22, "fill": 0.30}
+
+enum Lit {IDLE, SELECTED, OFFERED}
+
+const LOOK := {Lit.IDLE: IDLE, Lit.SELECTED: SELECTED, Lit.OFFERED: OFFERED}
 
 ## The top face of a slab, in world units above the board plane. Pieces stand on this.
 const SURFACE := SLAB_DEPTH * 0.5
@@ -61,7 +80,6 @@ func _init(at: Vector2i) -> void:
 func _ready() -> void:
 	_build_slab()
 	_build_glow()
-	_add_click_target()
 
 
 func _build_slab() -> void:
@@ -86,7 +104,7 @@ func _build_glow() -> void:
 	shader.code = FRAME_SHADER
 	_material = ShaderMaterial.new()
 	_material.shader = shader
-	_material.set_shader_parameter("tint", IDLE_TINT)
+	set_lit(Lit.IDLE)
 
 	var quad := QuadMesh.new()
 	quad.size = Vector2(BoardSpace.TILE_SIZE, BoardSpace.TILE_SIZE) * SLAB_INSET
@@ -101,20 +119,9 @@ func _build_glow() -> void:
 	add_child(glow)
 
 
-## An Area3D so that step 9 can pick a tile from a click without raycasting the board art. It is
-## here now because the tile is the only thing that knows its own coordinates.
-func _add_click_target() -> void:
-	var box := BoxShape3D.new()
-	box.size = Vector3(BoardSpace.TILE_SIZE, 0.3, BoardSpace.TILE_SIZE)
-
-	var shape := CollisionShape3D.new()
-	shape.shape = box
-
-	var area := Area3D.new()
-	area.input_ray_pickable = true
-	area.add_child(shape)
-	add_child(area)
-
-
-func set_highlighted(on: bool) -> void:
-	_material.set_shader_parameter("tint", HIGHLIGHT_TINT if on else IDLE_TINT)
+func set_lit(how: Lit) -> void:
+	# The look is a table of shader parameters rather than three lines each setting `tint`, because
+	# the states differ in more than colour and a fourth state should be a row, not a branch.
+	var look: Dictionary = LOOK[how]
+	for parameter in look:
+		_material.set_shader_parameter(parameter, look[parameter])

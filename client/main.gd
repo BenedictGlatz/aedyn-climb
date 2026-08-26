@@ -1,13 +1,15 @@
 ## The root scene: connect, join, and hand every state to the board.
 ##
 ## Thin on purpose. It owns no rule and no state of its own -- it wires the socket to the board and
-## logs what arrives, and that is all. When steps 9 and 10 add targeting and the chain window they
-## hang off the HUD layer, not off here.
+## logs what arrives, and that is all. Step 9's selection lives in `targeting.gd` and the hand in
+## `hand_bar.gd`, both built here and neither reached into afterwards; step 10's chain window joins
+## them on the HUD layer rather than in this file.
 ##
 ## Command-line options, all after a bare `--`, so the client can be driven from a terminal:
 ##
 ##     godot --path client -- --seat=1
 ##     godot --path client -- --shot=board.png
+##     godot --path client -- --select=p0_harvester --shot=board.png
 ##     godot --path client -- --gallery --page=1 --shot=cards.png
 ##     godot --path client -- --gallery --card=coral_koi_dragon --shot=one.png
 ##     godot --path client -- --plain-cards
@@ -30,6 +32,7 @@ const SHOT_SETTLE_SECONDS := 1.5
 
 var _gallery: CardGallery = null
 var _page := 0
+var _hand: HandBar = null
 
 
 func _ready() -> void:
@@ -44,6 +47,8 @@ func _ready() -> void:
 		if shot != "":
 			_capture(shot)
 		return
+
+	_build_table()
 
 	Net.opened.connect(_on_opened)
 	Net.closed.connect(_on_closed)
@@ -67,6 +72,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		else:
 			_board.redraw()
 		get_viewport().set_input_as_handled()
+
+
+## The hand, and the thing that decides what is selected. Built together because neither is any
+## use without the other: a hand with nothing to light is a picture, and a targeting layer with
+## nothing but the board can only ever select a card already in play.
+func _build_table() -> void:
+	_hand = HandBar.new()
+	$HUD.add_child(_hand)
+	var targeting := Targeting.new(_board, _hand)
+	# `--select=p0_harvester` alongside `--shot`, so what a selection lights can be looked at from
+	# a terminal. Without it the only way to photograph a highlight is to click one by hand.
+	targeting.preselect = _option("--select=", "")
+	add_child(targeting)
 
 
 func _open_gallery(page: int) -> void:
