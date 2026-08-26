@@ -18,7 +18,7 @@ extends Control
 
 ## How much of a notch the coloured arrow fills. Under 1 so the dark cut stays visible
 ## around it, which is what fixes the arrow to the border rather than floating it.
-const ARROW := 0.74
+const ARROW := 0.80
 
 var _card: Dictionary = {}
 
@@ -106,9 +106,10 @@ func _draw_border(box: Rect2) -> void:
 ## inside the dark notch rather than covering it; `slide` moves it ALONG the edge, which is how a
 ## reach of 2 draws its second arrow beside the first rather than behind it.
 ##
-## A corner notch is a CHAMFER -- the triangle that takes the corner off. An edge notch is a tooth
-## with its base on the edge and its tip pointing inward. Two shapes, because a corner and a
-## straight run are not the same cut, which is what the printed frame does.
+## A corner notch is a CHAMFER -- the triangle that takes the corner off, and it points outward
+## either way. An EDGE notch has two forms: `outward` is the arrow, a wide shallow triangle whose
+## tip is on the card's edge; the default is the cut in the border, which juts inward and is drawn
+## only where the card reaches nothing.
 func _notch(box: Rect2, direction: String, scale_by: float, slide: float,
 		outward: bool = false) -> PackedVector2Array:
 	var anchor: Vector2 = CardLayout.DIRECTION_ANCHOR[direction]
@@ -178,9 +179,9 @@ func _run(direction: String) -> Array[Color]:
 ## An arrow, outlined. The outline is a slightly larger polygon in grey behind the fill -- it is
 ## what stops a salmon arrow disappearing into a salmon sunset behind it.
 func _arrow(box: Rect2, direction: String, slide: float, colour: Color) -> void:
-	# Its own notch cut in the frame, then the arrow sitting on it, pointing the other way. The
-	# fill is most of the arrow and the outline only its edge -- the other way round reads as a
-	# grey arrow with a coloured centre, which is what a thick rim looks like at board size.
-	draw_colored_polygon(_notch(box, direction, 1.0, slide), CardLayout.FRAME)
-	draw_colored_polygon(_notch(box, direction, ARROW + 0.1, slide, true), CardLayout.OUTLINE)
+	# **The seat points the same way the arrow does.** It used to be the inward notch, which is
+	# larger than the arrow sitting on it -- so the pair read as one triangle pointing INTO the
+	# artwork, the opposite of what an attack arrow says. The dark shape is now the arrow's own
+	# outline, a size up, and the inward notch is left to the directions this card cannot reach.
+	draw_colored_polygon(_notch(box, direction, 1.0, slide, true), CardLayout.FRAME)
 	draw_colored_polygon(_notch(box, direction, ARROW, slide, true), colour)

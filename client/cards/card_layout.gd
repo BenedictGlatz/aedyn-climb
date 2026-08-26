@@ -24,10 +24,14 @@ const TEXTURE_HEIGHT := 512
 
 const BORDER := 0.028            ## the dark edge, in fractions of the card's WIDTH
 const CORNER := 0.115            ## how far the corner notch reaches in from each corner
-const TOOTH := 0.105             ## how wide a notch's base is, along the edge it sits on
-const TOOTH_DEPTH := 0.075       ## and how far it juts inward
-const TOOTH_PITCH := 0.92        ## the gap between two arrows of one direction, as a fraction of
-                                 ## TOOTH -- slightly under 1 so a reach of 2 reads as one group
+## **Wide and shallow.** An N/E/S/W arrow is a broad triangle sitting on its edge, not a spike --
+## roughly three times as wide along the edge as it is deep. That is what the printed frame draws,
+## and it is what makes the direction readable at board size: a narrow triangle is a mark, a wide
+## one is an arrow. The corner markers are unaffected; they use CORNER and are chamfers.
+const TOOTH := 0.170             ## how wide an arrow's base is, along the edge it sits on
+const TOOTH_DEPTH := 0.050       ## and how far it stands off the edge
+const TOOTH_PITCH := 0.86        ## the gap between two arrows of one direction, as a fraction of
+                                 ## TOOTH -- under 1 so a reach of 2 reads as one group
 
 ## The lighter band just inside the dark border, which the arrows meet. Two frames, not one: the
 ## outer one is the card's edge and the inner one is the art's, and an arrow spanning between them
