@@ -18,7 +18,7 @@ from __future__ import annotations
 import random
 from typing import Any
 
-from .. import board, effective, state as st
+from .. import board, effective, legal, state as st
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -74,9 +74,25 @@ class GreedyBot:
             return REFRESH
         if kind == "CHOOSE":
             return CHOOSE
-        # END_STEP, END_TURN and PASS: worth taking only when nothing else scores, which is what
-        # keeps the bot from ending its turn with a free attack still on the table.
+        if kind == "BEGIN_STEP":
+            return self._begin_step(state, action, player)
+        # END_TURN and PASS: worth taking only when nothing else scores, which is what keeps the
+        # bot from ending its turn with a free attack still on the table.
         return END
+
+    def _begin_step(self, state: State, action: Action, player: int) -> float:
+        """A Step is worth exactly the best thing it would let the bot do.
+
+        Without this the bot would never enter one: entering a Step does nothing by itself, so a
+        flat score would leave it tied with ending the turn and it would spend whole games
+        passing. Scoring the Step by what it unlocks also keeps the ORDER right -- move into
+        range first, then strike -- which the old engine gave the bot for free by offering
+        everything at once.
+        """
+        unlocked = legal.actions_in_step(state, player, action["step"])
+        if not unlocked:
+            return END
+        return max(self.score(state, candidate, player) for candidate in unlocked)
 
     def _strike(self, state: State, action: Action, player: int) -> float:
         attacker, target = action["attacker"], action["target"]

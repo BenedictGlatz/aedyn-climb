@@ -27,8 +27,13 @@ sys.path.insert(0, str(REPO_ROOT / "engine" / "tools"))
 
 from selfplay import base_harvesters, ordered_pairs, setups  # noqa: E402
 
-HARVESTERS = ("nobb_apprentice", "bronn")
-SETUP = MatchSetup(seed=3, harvesters=HARVESTERS)
+# The same game the `random_match` fixture plays, from the one place the seed is written down --
+# half the tests here compare the two, and a second copy of the number would let them drift apart
+# while still passing.
+from conftest import MATCH_HARVESTERS, MATCH_SEED  # noqa: E402
+
+HARVESTERS = MATCH_HARVESTERS
+SETUP = MatchSetup(seed=MATCH_SEED, harvesters=HARVESTERS)
 
 
 def _bots() -> tuple[RandomBot, RandomBot]:

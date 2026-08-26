@@ -88,7 +88,16 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       composition rule is a rule removal today and a feature later. Per `CLAUDE.md`, expanding
       the starter pool comes **after** the Aedyn is tuned — one variable at a time.
 
-- [ ] **Q33 — Should a Harvester's faction discount its own cards?**
+- [ ] **Q33 — Should a Harvester's faction discount its own cards?** *(variant 1 adopted in
+      Phase 5; variants 2 and 3 still open — see [`closed-questions.md`](closed-questions.md))*
+
+      **Variant 1 is in the engine**, behind `market.CROSS_BUY_EXEMPTS_OWN_FACTION`: the
+      cross-buy surcharge does not apply to a card of your own faction. What remains open is
+      whether to widen it to your own row (variant 2) or drop the surcharge outright (variant 3),
+      and that is a Phase 7 measurement against variant 1 as the new baseline rather than
+      variant 0. The table below is kept because it is the order the variants are to be measured
+      in, and because variant 0 has to stay runnable for the comparison.
+
 
       Raised in Q17, where the owner asked for a Harvester's faction to *matter* rather than
       being a colour on a frame. Today it decides almost nothing: it gates nothing, it is read by
@@ -127,7 +136,7 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       | Variant | Own row | Opponent's row, your faction | Opponent's row, other faction |
       |---|---|---|---|
       | **0** baseline, today | printed | +1 | +1 |
-      | **1** *test first* | printed | **printed** | +1 |
+      | **1** *adopted, Phase 5* | printed | **printed** | +1 |
       | **2** widen to your own row | **-1**, floor 1 | printed | +1 |
       | **3** drop the surcharge | printed | printed | printed |
 

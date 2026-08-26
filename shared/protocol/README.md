@@ -53,6 +53,34 @@ question — the rules were already settled, the schema simply could not record 
 - **`moved_this_turn` and `attacks_used` on a field instance.** `steps_used` is per player and
   cannot say whether *this creature* has already swung.
 
+## What 2.3 changed (Q59)
+
+One field and one action, and both come from the same ruling: **a Step is entered rather than
+merely finished.**
+
+- **`player.open_step`.** Which of the three Steps a player is in, or null. It used to be derived
+  off the board -- a card that had moved said the Movement Step was under way -- which cannot tell
+  a Step somebody entered from an effect that pushed a card during Preparation, and left a client
+  reading the fact out of the SHAPE of `legal` rather than out of the state.
+- **`BEGIN_STEP` replaces `END_STEP`.** Entering a Step spends it and leaves whichever was open.
+  Nothing ends a Step on its own, because doing so could only ever cost a player something. The
+  count of action types is unchanged.
+
+## What 2.4 changed (Q33 variant 1)
+
+One field, and it exists because a rule moved: **the cross-buy surcharge no longer applies to a
+card of the buyer's own faction.**
+
+- **`prices`.** What the player whose view this is would pay for each Observation slot,
+  `[row][slot]`. Absent from the god document, which has no viewer -- a price is a fact about a
+  buyer and a slot, not about a card.
+
+Derived data on the wire, which is the opposite of what Phase 5 step 6 decided for effective
+stats, so the difference is worth keeping in mind. A card's stats are printed **on the card**, and
+the client draws what is printed there with damage over the top. A price is printed nowhere: it
+depends on who is buying, and since Q33 it is not arithmetic a client could do at all without
+holding the rule (hard rule 1).
+
 ## Changing something here
 
 1. Change the **word** in `keywords.json` `vocabularies` first — it owns them.

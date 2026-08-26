@@ -13,8 +13,8 @@
       "type": "string"
     },
     "protocol_version": {
-      "$comment": "Kept in step with state.json by a test. Nothing in this file changed for 2.1 -- the eleven action types were already complete, and Q56 was a gap in how the STATE writes down what an action put on the chain, not in what a player may do. The version still moves, because one number naming two contracts is the failure the const exists to prevent.",
-      "const": "2.2"
+      "$comment": "Kept in step with state.json by a test. 2.3 replaced END_STEP with BEGIN_STEP: a Step is now ENTERED rather than merely finished, which is the one thing a player could not previously say. The count of action types is unchanged, and so is the rule -- three Steps, any order, each once.",
+      "const": "2.4"
     },
     "player": {
       "$comment": "Who is acting. Stated on the envelope rather than inferred from `active_player`, because the chain gives the INACTIVE player decisions too -- a Quick effect, and every PASS.",
@@ -46,7 +46,7 @@
         { "$ref": "#/$defs/activate" },
         { "$ref": "#/$defs/buy" },
         { "$ref": "#/$defs/refresh" },
-        { "$ref": "#/$defs/end_step" },
+        { "$ref": "#/$defs/begin_step" },
         { "$ref": "#/$defs/end_turn" },
         { "$ref": "#/$defs/pass" },
         { "$ref": "#/$defs/choose" }
@@ -149,13 +149,13 @@
       }
     },
 
-    "end_step": {
-      "$comment": "Needed because nothing else says a step is finished. The three steps are taken in any order, each once, and a player may move two cards and then a third -- so the engine cannot tell the Movement Step is over until the player says so.",
+    "begin_step": {
+      "$comment": "Entering one of the three Steps. Nothing on the board is legal for a Step until the player has said they are in it, which is what a table does out loud and what the engine could previously only infer after the fact. A Step is spent the moment it is entered -- the three are any order, each once, and *once* counts having been in it rather than what was done there, so a player may still move two cards and then a third. Entering the next Step leaves the current one; there is no action for leaving one on its own, because that could only ever cost a player something.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "step"],
       "properties": {
-        "type": { "const": "END_STEP" },
+        "type": { "const": "BEGIN_STEP" },
         "step": { "enum": ["movement", "summon", "strike"] }
       }
     },

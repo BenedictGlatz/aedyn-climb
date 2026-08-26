@@ -26,12 +26,17 @@ def scenario(*, p0: Iterable[Placement] = (), p1: Iterable[Placement] = (),
              observation: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
              aedyn: Iterable[str] = (),
              observation_decay: tuple[tuple[str, ...], tuple[str, ...]] = ((), ()),
-             seed: int = 1) -> State:
+             step: str | None = None, seed: int = 1) -> State:
     """A board with exactly the named cards on it.
 
     Root defaults high so a test about combat is not accidentally a test about the economy, and
     the two Harvesters start in opposite corners so they are out of the way unless a test puts
     them somewhere on purpose.
+
+    `step` is which Step the active player is IN. Nothing on the board is legal for a Step until
+    it has been entered, so a test about striking says `step="strike"` -- the same way it says
+    where the creatures are, rather than driving a BEGIN_STEP first and making every combat test
+    partly a test of the turn structure.
     """
     state: State = {
         "protocol_version": setup.PROTOCOL_VERSION,
@@ -68,6 +73,7 @@ def scenario(*, p0: Iterable[Placement] = (), p1: Iterable[Placement] = (),
             "harvester": harvester,
             "refresh_used": False,
             "steps_used": {"movement": False, "summon": False, "strike": False},
+            "open_step": None,
         }
         state["players"].append(side)
         tile = harvester_tiles[player]
@@ -75,6 +81,10 @@ def scenario(*, p0: Iterable[Placement] = (), p1: Iterable[Placement] = (),
                           player, exhausted=False)
         state["instances"][harvester]["summoned_this_turn"] = False
         state["instances"][harvester]["transformed"] = False
+
+    if step is not None:
+        state["players"][active]["steps_used"][step] = True
+        state["players"][active]["open_step"] = step
 
     for player, placements in ((0, p0), (1, p1)):
         for card_id, tile in placements:
@@ -131,6 +141,15 @@ def action(state: State, **body: Any) -> dict[str, Any]:
 def has_action(state: State, **body: Any) -> bool:
     return any(all(candidate["action"].get(key) == value for key, value in body.items())
                for candidate in legal.legal_actions(state))
+
+
+def begin(state: State, step: str) -> State:
+    """Enter a Step, through the engine. For the tests that drive a real session or a real
+    opening rather than building the board by hand -- `scenario(step=...)` is the cheaper way
+    when the board is made up anyway."""
+    import aedyn_climb as engine
+
+    return engine.apply(state, action(state, type="BEGIN_STEP", step=step))
 
 
 def settle(state: State) -> State:

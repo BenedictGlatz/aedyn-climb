@@ -114,7 +114,8 @@ def test_fly_moves_over_cards_and_is_not_moved_by_effect() -> None:
     """Q21: the test is **who decided**, not how far the card went or what it crossed. Fly changes
     what an ordinary move may pass over, and the move is still the card's own Movement Step."""
     state = boards.scenario(p0=[("marco", (2, 2))], p1=[("chomper", (2, 3))],
-                            harvesters=("marco", "bronn"), harvester_tiles=((2, 2), (5, 4)))
+                            harvesters=("marco", "bronn"), harvester_tiles=((2, 2), (5, 4)),
+                            step="movement")
     flier = st.harvester(state, 0)
     st.instance(state, flier)["modifiers"] = [
         {"source": flier, "duration": "PERMANENT", "keyword": "FLY"},
@@ -181,7 +182,7 @@ def test_walking_and_jumping_to_one_tile_stay_two_offers() -> None:
     both survive: a Jump is Moved by Effect (Q21) and a walk is not, which a waiting Lie in Wait
     is looking for. Collapsing these would delete a real decision."""
     state = boards.scenario(p0=[(LINE_2, (2, 2))], harvesters=("nobb_apprentice", "bronn"),
-                            harvester_tiles=((2, 1), (5, 4)))
+                            harvester_tiles=((2, 1), (5, 4)), step="movement")
     nobb = st.harvester(state, 0)
     # Enough movement to walk the long way ROUND the Beetle as well as hop over it. Nobb prints
     # one point, which reaches the springboard and nothing past it -- so without this the two
@@ -256,7 +257,7 @@ def test_a_jump_counts_as_moved_by_effect_and_an_ordinary_move_does_not() -> Non
     """Q21: the test is who decided. Jump puts a card somewhere because a keyword said so, which
     is what a waiting Lie in Wait is looking for."""
     state = boards.scenario(p0=[(LINE_2, (2, 2))], harvesters=("nobb_apprentice", "bronn"),
-                            harvester_tiles=((2, 1), (5, 4)))
+                            harvester_tiles=((2, 1), (5, 4)), step="movement")
     nobb = st.harvester(state, 0)
     landing = [t for t in effective.covered_tiles(state, boards.find(state, LINE_2))
                if st.is_free(state, t)][0]

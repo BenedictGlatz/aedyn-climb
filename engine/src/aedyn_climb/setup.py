@@ -30,7 +30,7 @@ from . import board, cards, rng, state as st, zones
 
 State = dict[str, Any]
 
-PROTOCOL_VERSION = "2.2"
+PROTOCOL_VERSION = "2.4"
 
 #: Where a Harvester starts: the exact centre of the owner's first row. Player 1's tile is this
 #: one rotated 180 degrees, which on a five-wide board lands in the SAME column -- the two
@@ -96,6 +96,7 @@ def _empty_player(harvester_iid: str) -> dict[str, Any]:
         "harvester": harvester_iid,
         "refresh_used": False,
         "steps_used": {"movement": False, "summon": False, "strike": False},
+        "open_step": None,
     }
 
 

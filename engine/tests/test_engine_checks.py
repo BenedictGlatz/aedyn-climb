@@ -24,7 +24,7 @@ def test_transformation_is_mandatory_and_keeps_tile_and_damage() -> None:
     tile = dict(st.instance(state, nobb)["tile"])
     st.instance(state, nobb)["damage"] = 2
 
-    settled = boards.settle(ac.apply(state, boards.action(state, type="END_STEP",
+    settled = boards.settle(ac.apply(state, boards.action(state, type="BEGIN_STEP",
                                                           step="movement")))
     inst = st.instance(settled, nobb)
     assert inst["card_id"] == "nobb_root_induced"
@@ -75,7 +75,7 @@ def test_bronns_shieldog_appears_in_the_opponents_turn_and_leaves_in_his_own() -
     bronn_1 = st.harvester(state, 1)
     ahead = summoning.in_front_of(state, bronn_1)
 
-    settled = boards.settle(ac.apply(state, boards.action(state, type="END_STEP",
+    settled = boards.settle(ac.apply(state, boards.action(state, type="BEGIN_STEP",
                                                           step="movement")))
     token = st.occupant(settled, ahead)
     assert token is not None
@@ -93,7 +93,7 @@ def test_the_shieldog_appears_the_moment_the_tile_in_front_is_vacated() -> None:
     """
     state = boards.scenario(p0=[("supersonic_beetle", (3, 3))],
                             harvesters=("nobb_apprentice", "bronn"),
-                            harvester_tiles=((0, 0), (3, 4)), active=0)
+                            harvester_tiles=((0, 0), (3, 4)), active=0, step="movement")
     bronn = st.harvester(state, 1)
     ahead = summoning.in_front_of(state, bronn)
     beetle = boards.find(state, "supersonic_beetle")

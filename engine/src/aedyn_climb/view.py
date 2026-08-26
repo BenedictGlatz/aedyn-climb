@@ -17,6 +17,8 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from . import market
+
 State = dict[str, Any]
 
 
@@ -26,6 +28,7 @@ def view(state: State, player: int) -> State:
     than failing review."""
     seen = copy.deepcopy(state)
     seen["perspective"] = player
+    seen["prices"] = _prices(state, player)
 
     hidden: set[str] = set()
     hidden |= _hide(seen, seen, "aedyn")
@@ -37,6 +40,18 @@ def view(state: State, player: int) -> State:
     for iid in hidden:
         seen["instances"].pop(iid, None)
     return seen
+
+
+def _prices(state: State, buyer: int) -> list[list[int | None]]:
+    """What this player would pay for each of the six Observation slots, `[row][slot]`.
+
+    On the wire because the client cannot work it out any more, and could not be trusted to even
+    before. Since Q33 the cross-buy surcharge is waived for a card of the buyer's own faction, so
+    the number on a card and the number a player pays for it are different questions -- and which
+    one applies is a rule (hard rule 1). The god document gets no `prices` at all: a price is a
+    fact about a buyer and a slot, and the engine's own view has no buyer.
+    """
+    return [[market.price(state, buyer, row, slot) for slot in range(3)] for row in (0, 1)]
 
 
 def _hide(state: State, holder: dict[str, Any], zone: str) -> set[str]:

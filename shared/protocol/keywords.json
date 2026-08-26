@@ -165,7 +165,7 @@
       "ACTIVATE",
       "BUY",
       "REFRESH",
-      "END_STEP",
+      "BEGIN_STEP",
       "END_TURN",
       "PASS",
       "CHOOSE"

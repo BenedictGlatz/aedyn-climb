@@ -738,6 +738,10 @@ judgement; nothing else can do them.
 9b. - [x] **Drag to act, not click-then-click.** And the client sends its first board action.
         The path question it inherited turned out to be mostly a non-question -- see below.
 
+9c. - [x] **The second playtest's two answers: what a Step is, and where the money is.** Both
+        turned out to be rules rather than rendering, and both are written up in
+        `closed-questions.md` (Q59, Q60) rather than here. See below.
+
 10. - [ ] **Chain / priority window UI** — the part players will find confusing, and the part the
         protocol reserved shape for since Phase 2. *Done when:* a Quick Fruit can be played in
         response to a Strike, and both windows in the Phase 2 fixtures are reachable by hand.
@@ -1002,6 +1006,70 @@ the other is broken -- the roadmap asked for both and this is the cheapest way t
 **A press on an offered tile acts rather than selects**, even when a card is standing there. A lit
 enemy card is one you are about to strike, not one you are about to inspect.
 
+### Step 9c: the playtest asked for a UI and the answer was two rules
+
+Two complaints, and neither was fixable in the client without lying about the state.
+
+**"A mis-drag takes a Step I did not mean to take."** There was no action that BEGAN a Step -- you
+began one by acting -- so the first thing a player did with a card was also what committed them,
+with no moment in between. `BEGIN_STEP` replaces `END_STEP`, nothing on the board is legal until a
+Step is entered, and entering the next leaves the current one. **A Step is spent by being
+entered**, which keeps *any order, each once* exactly as it was. Master Duel's bar, now in the
+obvious direction: pressing a chip enters that Step, and step 9a's inversion is retired.
+
+That also retired step 9a's cleverest piece, and it should be read as the point rather than as a
+loss. The bar used to work out which Step was open from the SHAPE of `legal`, because the engine
+derived it off the board and the protocol never wrote it down. `player.open_step` (protocol 2.3)
+says it outright. The inference was correct and it was never something a client should have had
+to do; the fix was in the engine, which is where every one of these has been.
+
+**"Nothing says what I can afford."** The Root total was in the state and nowhere on screen, and
+the market was three face-up cards with no price and no sign of which were reachable.
+`root_meter.gd` prints the seat's Root; each Observation slot prints what **this seat** would pay
+for it; and a card is lit exactly when the engine put a `BUY` for its slot in `legal`. Both halves
+come from the engine, which is the whole design -- the client neither adds the surcharge nor
+decides whether the faction exemption applies. A lit card is clickable and buys, which is what
+makes the grey mean anything.
+
+**The inspector, which the owner asked for and Master Duel is the reference for.** There, hover
+pops an enlarged copy beside the card and a deliberate right-click opens a full detail window --
+two tiers, because its hover zoom is only an image. Here the panel is the whole printed face at a
+readable size, so the second tier has nothing to add. What is kept is why its hover does not
+become annoying: a **fixed place** so the eye learns where to look, a **200 ms delay** so a
+pointer crossing the market does not strobe, and **frozen mid-drag**, because aiming a move is not
+reading a card. The delay runs in **both directions** -- pointing at nothing empties the panel, so
+the right-hand card is always the one under the pointer, and emptying on the same delay is what
+stops the gap between two cards flashing it blank on the way past.
+
+**A third complaint needed no ruling at all: you could not look into your own Drained Zone.** The
+pile is face up at a physical table and always has been, and both players' are -- the client was
+simply drawing every pile as one face-down card and a number. `pile_view.gd` opens it.
+
+**Two placement notes, both from the first look at it.** The panel is **centred on the screen**,
+with the inspector's column taken off BOTH sides when deciding how wide it may be -- centring it
+in the room left over put it visibly off to one side, which reads as a mistake rather than as a
+panel deferring to something. And the **inspector draws above the browser's backdrop**: a pile you
+opened in order to read a card should not dim the card. That is now what the HUD's add order
+means, and it is written down where the nodes are built -- the hand goes under the browser because
+it is behind a modal, and Root, the inspector and the phase bar go over it because all three stay
+true while a pile is open.
+
+What is worth keeping is how *which* piles open is decided, because a pile browser is the first
+thing in this client that could show a card a seat may not see. It is not a list of zone names:
+a public pile arrives on the wire as a list of ids and a hidden one arrives as `{hidden, count}`
+with the instances behind it dropped from the map entirely, so the question is whether the engine
+sent the contents. The Sproutbag and the Aedyn therefore refuse without being named, and
+`test_piles.py` holds that from the other side -- it checks a public pile opens to exactly the ids
+the engine sent, and that neither deck nor the opponent's hand opens at all.
+
+**Two rulings came out of the same session.** Q60: a spent Provisions was standing on the board
+beside the creature that ate it, so a Fruit now drains the moment its effect resolves. And **Q33
+variant 1**, which is the one that reached furthest -- the cross-buy surcharge no longer applies
+to a card of your own faction, which is the half of Q17 that had never been paid. It took the
+*price* onto the wire with it (protocol 2.4): once the number on the card and the number you pay
+come apart, which one applies is a rule, and a client adding 1 to the opponent's row would be
+holding it. The market slot now prints `state.prices[row][slot]` and works out nothing.
+
 ### Three ways the same gesture failed, none of them the gesture
 
 `--drag`, `--tap` and `--drag-hand` push real events in through `Input.parse_input_event`, so what
@@ -1190,8 +1258,12 @@ kept as the **baseline** to measure the change against, which is the only thing 
 - [ ] **Q26 — the bag ratios.** 7/3 against 9/1 and 5/5, over full games. A greedy bot cannot
       answer it: it has no view about what belongs in a bag.
 - [ ] **Q27 — widening the starter pool.** After the Aedyn is tuned, one variable at a time.
-- [ ] **Q33 — the faction discount**, in the owner's four variants, variant 1 first. Measure
-      Harvester win rate before and after switching it on, or the effect cannot be attributed.
+- [ ] **Q33 — the faction discount.** **Variant 1 is in** since Phase 5 (the cross-buy surcharge
+      does not apply to a card of your own faction), behind
+      `market.CROSS_BUY_EXEMPTS_OWN_FACTION` so variant 0 stays runnable. What is left for this
+      phase is Harvester win rate before and after, which needs an agent that *chooses* -- the
+      greedy bot has no view about colour, which is the only thing the rule is for -- and then
+      whether variants 2 and 3 are worth their second balance variable.
 - [ ] **Q34 — Ricon.** Win rate and board size after transforming, against an agent that will
       actually use a second summon per turn.
 - [ ] **Variance from the six face-up cards**, and **the refresh valve against the cross-buy** —

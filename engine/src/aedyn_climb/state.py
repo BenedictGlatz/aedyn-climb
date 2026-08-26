@@ -144,6 +144,13 @@ def steps_used(state: State, player: int) -> dict[str, bool]:
     return state["players"][player]["steps_used"]
 
 
+def open_step(state: State, player: int) -> str | None:
+    """Which of the three Steps this player is currently in, or `None` in the Preparation Phase
+    and after a Step has been left. Written down rather than derived: a Step is ENTERED, with
+    `BEGIN_STEP`, and nothing else can say which one is open."""
+    return state["players"][player].get("open_step")
+
+
 def root(state: State, player: int) -> int:
     return state["players"][player]["root"]
 

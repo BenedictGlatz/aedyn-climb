@@ -83,7 +83,7 @@ def _one_of_each() -> dict[str, dict]:
         "ACTIVATE": {"type": "ACTIVATE", "iid": "p0_harvester", "effect_index": 0},
         "BUY": {"type": "BUY", "row": 1, "slot": 0},
         "REFRESH": {"type": "REFRESH", "slot": 2},
-        "END_STEP": {"type": "END_STEP", "step": "movement"},
+        "BEGIN_STEP": {"type": "BEGIN_STEP", "step": "movement"},
         "END_TURN": {"type": "END_TURN"},
         "PASS": {"type": "PASS"},
         "CHOOSE": {"type": "CHOOSE", "targets": ["p1_harvester"]},

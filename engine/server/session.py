@@ -29,7 +29,7 @@ Message = dict[str, Any]
 
 log = logging.getLogger("aedyn.server")
 
-PROTOCOL_VERSION = "2.2"
+PROTOCOL_VERSION = "2.4"
 
 SEATS = (0, 1)
 

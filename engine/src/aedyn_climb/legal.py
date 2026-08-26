@@ -20,7 +20,7 @@ from .context import Context
 State = dict[str, Any]
 Action = dict[str, Any]
 
-PROTOCOL_VERSION = "2.2"
+PROTOCOL_VERSION = "2.4"
 
 
 def legal_actions(state: State) -> list[Action]:
@@ -110,34 +110,41 @@ def _buys(state: State, player: int) -> list[Action]:
 
 
 def open_step(state: State, player: int) -> str | None:
-    """Which of the three Steps is part-way through.
+    """Which of the three Steps is under way. `state.open_step` says so outright.
 
-    The steps are taken in any order, each once, and a player may move two cards and then a
-    third -- so a Step is not finished until they say so with `END_STEP`. Read off the board
-    rather than stored: a card that has moved says the Movement Step is under way, which is the
-    same fact from the other side.
+    It used to be read off the board -- a card that had moved said the Movement Step was under
+    way -- and that had two problems the explicit field does not. A player had no way to say *I
+    am moving now* before moving, so the client could only ever explain the narrowing after the
+    fact; and an effect that pushed a card during Preparation looked exactly like a Movement Step
+    somebody had begun.
     """
-    used = st.steps_used(state, player)
-    mine = [inst for _iid, inst in st.field(state) if inst["controller"] == player]
-    if not used["movement"] and any(inst.get("moved_this_turn") for inst in mine):
-        return "movement"
-    if not used["summon"] and any(inst.get("summoned_this_turn") for inst in mine):
-        return "summon"
-    if not used["strike"] and any(inst.get("attacks_used", 0) for inst in mine):
-        return "strike"
-    return None
+    return st.open_step(state, player)
 
 
 def _step_actions(state: State, player: int) -> list[Action]:
+    """The open Step's actions, plus the door into every Step not yet taken.
+
+    A Step is **entered**, not merely ended: nothing on the board is legal for a Step until the
+    player has said they are in it, which is what stops a turn where a mis-drag moves a creature
+    the player was only pointing at. Beginning a Step leaves whichever one was open, and a Step
+    is spent the moment it is entered -- so the three are still any order, each once.
+    """
     used = st.steps_used(state, player)
     current = open_step(state, player)
-    allowed = [current] if current else [s for s in ("movement", "summon", "strike")
-                                         if not used[s]]
     actions: list[Action] = []
-    for step in allowed:
-        actions += _actions_for_step(state, player, step)
-        actions.append({"type": "END_STEP", "step": step})
+    if current is not None:
+        actions += _actions_for_step(state, player, current)
+    for step in ("movement", "summon", "strike"):
+        if not used[step]:
+            actions.append({"type": "BEGIN_STEP", "step": step})
     return actions
+
+
+def actions_in_step(state: State, player: int, step: str) -> list[Action]:
+    """What this Step would offer if it were entered. Not part of `legal_actions` -- it answers a
+    question about a Step that is NOT open, which is what a bot needs to decide whether entering
+    one is worth an action, and what a client would need if it ever previewed one."""
+    return _actions_for_step(state, player, step)
 
 
 def _actions_for_step(state: State, player: int, step: str) -> list[Action]:

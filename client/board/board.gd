@@ -17,6 +17,10 @@ extends Node3D
 ## What `tile_under` returns for a click that hit no tile.
 const OFF_BOARD := Vector2i(-1, -1)
 
+## The height the flank pads lie at. They are laid straight on the table, not on the tile slabs,
+## so a click at them crosses a different plane from a click at the board.
+const ZONE_PLANE := 0.012
+
 var _tiles: Dictionary = {}          ## Vector2i -> BoardTile
 var _piece_at: Dictionary = {}       ## Vector2i -> CardPiece, rebuilt with the pieces
 var _controller_at: Dictionary = {}  ## Vector2i -> int, the controller of the card standing there
@@ -25,6 +29,7 @@ var _zones: ZoneView
 var _camera: Camera3D
 var _seat: int = -1
 var _last_state: Dictionary = {}
+var _last_legal: Array = []
 
 
 func _ready() -> void:
@@ -78,12 +83,13 @@ func _seat_camera(seat: int) -> void:
 	_zones.set_view_seat(seat)
 
 
-func _on_state_received(state: Dictionary, _legal: Array) -> void:
+func _on_state_received(state: Dictionary, legal: Array) -> void:
 	var perspective: Variant = state.get("perspective")
 	# "god" is possible in a state document but never in a view; ignore it rather than crash.
 	if perspective is float or perspective is int:
 		_seat_camera(int(perspective))
 	_last_state = state
+	_last_legal = legal
 	_refresh(state)
 
 
@@ -102,16 +108,69 @@ func redraw() -> void:
 ## place, so a click and a card cannot land on different squares -- which they could if picking
 ## went through a second set of shapes somebody had to keep in step.
 func tile_under(screen: Vector2) -> Vector2i:
+	var world: Variant = _table_point(screen, BoardTile.SURFACE)
+	if world == null:
+		return OFF_BOARD
+	var tile := BoardSpace.tile_of(world)
+	return tile if BoardSpace.on_board(tile) else OFF_BOARD
+
+
+## Which slot beside the board is being pointed at, as `{zone, seat, index}`, or an empty
+## dictionary when the ray misses every pad.
+##
+## The flank's `tile_under`, and the same arithmetic: a ray against the plane the pads lie in.
+## The pads sit on the table itself rather than on the tile slabs, which is the only reason this
+## is a second function and not a parameter.
+func zone_under(screen: Vector2) -> Dictionary:
+	var world: Variant = _table_point(screen, ZONE_PLANE)
+	return {} if world == null else _zones.slot_under(world)
+
+
+## Where a slot beside the board lands on screen. The inverse of `zone_under`, and only the
+## command-line gestures need it: clicking a market card or a pile is the half of the client no
+## screenshot can reach, so it has to be drivable from a terminal.
+func project_slot(zone: String, seat: int, index: int = 0) -> Vector2:
+	var world := _zones.slot_position(zone, seat, index)
+	return _camera.unproject_position(world + Vector3(0.0, ZONE_PLANE, 0.0))
+
+
+## The BUY the engine offered for one Observation slot, or an empty dictionary. Passed through
+## rather than answered here: the market knows what it was offered, and this is the node the
+## input layer already has a reference to.
+func buy_entry(seat: int, index: int) -> Dictionary:
+	return _zones.buy_entry(seat, index)
+
+
+## Which card the pointer is over, as a card id, or "" for none. What the inspector reads.
+##
+## The board first, then the flanks -- a piece stands on a tile and a market card lies in a pad,
+## and the two planes are a couple of centimetres apart, so asking in that order is what stops a
+## card on the board losing to the table under it. Only face-UP cards answer: a deck is a stack of
+## backs and the client must not say what is on top of one.
+func card_id_under(screen: Vector2) -> String:
+	var tile := tile_under(screen)
+	if tile != OFF_BOARD and _piece_at.has(tile):
+		var iid: String = str(occupant_ids(_last_state).get(tile, ""))
+		var inst: Dictionary = _last_state.get("instances", {}).get(iid, {})
+		return str(inst.get("card_id", ""))
+	var slot := zone_under(screen)
+	if slot.is_empty() or str(slot["zone"]) != ZoneLayout.OBSERVATION:
+		return ""
+	var row: Array = _last_state["players"][int(slot["seat"])].get(ZoneLayout.OBSERVATION, [])
+	var index: int = int(slot["index"])
+	if index >= row.size() or row[index] == null:
+		return ""
+	return str(_last_state["instances"].get(row[index], {}).get("card_id", ""))
+
+
+## Where a screen ray crosses a horizontal plane, or null when it never does.
+func _table_point(screen: Vector2, height: float) -> Variant:
 	var from := _camera.project_ray_origin(screen)
 	var along := _camera.project_ray_normal(screen)
-	# Looking along the table, or away from it: no crossing to find.
 	if absf(along.y) < 0.0001:
-		return OFF_BOARD
-	var distance := (BoardTile.SURFACE - from.y) / along.y
-	if distance < 0.0:
-		return OFF_BOARD
-	var tile := BoardSpace.tile_of(from + along * distance)
-	return tile if BoardSpace.on_board(tile) else OFF_BOARD
+		return null
+	var distance := (height - from.y) / along.y
+	return null if distance < 0.0 else from + along * distance
 
 
 ## Where a tile's centre lands on screen. The other direction of `tile_under`, and it lives beside
@@ -202,7 +261,7 @@ func _refresh(state: Dictionary) -> void:
 		piece.show_instance(inst)
 		_piece_at[tile] = piece
 		_controller_at[tile] = int(inst.get("controller", _seat))
-	_zones.refresh(state)
+	_zones.refresh(state, _last_legal)
 
 
 ## One line per occupied tile, for comparing against the engine's ASCII renderer.

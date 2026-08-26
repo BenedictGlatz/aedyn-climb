@@ -6,14 +6,18 @@
 ## offers nothing from the other two until it is ended. Every part of that was already in the
 ## state and in `legal`; none of it was drawn.
 ##
-## Master Duel's phase bar is the reference, with one inversion worth stating: there, pressing a
-## phase MOVES you into it. Here there is no action that begins a Step -- you begin one by acting
-## -- so pressing a chip **ends** that Step, which is the only thing `action.json` offers. The
-## chip is therefore only pressable when the engine put an `END_STEP` for it in `legal`, and what
-## is sent is that entry itself.
+## Master Duel's phase bar is the reference, and it is now the reference in the obvious direction:
+## pressing a chip **enters** that Step. Step 9a inverted it -- there was no action that began a
+## Step, so a chip could only end one -- and the engine has since grown `BEGIN_STEP` for exactly
+## this reason. Nothing on the board is legal until a Step has been entered, so the bar is where a
+## turn is driven from rather than only where it is reported.
 ##
-## **Nothing here decides what a Step permits.** The engine already narrows `legal` once a Step is
-## under way, so a card offering only moves is the engine's doing and this bar merely explains it.
+## Pressing the next Step leaves the current one. There is no chip that merely ends a Step,
+## because there is no such action: leaving a Step without entering another could only ever cost a
+## player something, so the engine does not offer it and the bar cannot invent it.
+##
+## **Nothing here decides what a Step permits.** The engine narrows `legal` to the Step that is
+## open, so a card offering only moves is the engine's doing and this bar merely explains it.
 ## `steps.gd` reads which chip is in which state; this file is the picture.
 class_name StepsBar
 extends HBoxContainer
@@ -32,7 +36,7 @@ const STATUS_FONT_SIZE := 18
 ## A chip to press as soon as one arrives pressable, from `--press=`. The same kind of dev handle
 ## as `--select`: pressing is the half of this step no screenshot can reach, so it has to be
 ## possible to drive it without a hand on the mouse. Fires once and clears itself -- pressing on
-## every state would end a Step, be told the new state, and end the next one.
+## every state would enter a Step, be told the new state, and enter the next one.
 var press_on_arrival: String = ""
 
 var _status: Label
@@ -81,8 +85,10 @@ func show_turn(state: Dictionary, legal: Array) -> void:
 	for step in Steps.NAMES:
 		var chip: StepChip = _steps[step]
 		chip.state = reading["steps"][step]
-		chip.clickable = reading["end_step"].has(step)
-		chip.set_meta("entry", reading["end_step"].get(step, {}))
+		# Pressable exactly when the engine put a `BEGIN_STEP` for it in `legal`. The Step already
+		# open is not pressable: it is where the player is, and there is nothing to send.
+		chip.clickable = reading["begin_step"].has(step)
+		chip.set_meta("entry", reading["begin_step"].get(step, {}))
 
 	var end_turn: Dictionary = reading["end_turn"]
 	_end_turn.state = Steps.OFFERED if not end_turn.is_empty() else Steps.LOCKED

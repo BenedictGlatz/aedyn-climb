@@ -32,6 +32,8 @@ var preselect: String = ""
 var _board: Board
 var _hand: HandBar
 var _routes: RouteView
+var _inspector: Inspector
+var _piles: PileView
 
 var _state: Dictionary = {}
 var _legal: Array = []
@@ -41,25 +43,38 @@ var _selected: String = ""
 var _aiming := false
 
 
-func _init(board: Board, hand: HandBar, routes: RouteView) -> void:
+func _init(board: Board, hand: HandBar, routes: RouteView, inspector: Inspector,
+		piles: PileView) -> void:
 	name = "Targeting"
 	_board = board
 	_hand = hand
 	_routes = routes
+	_inspector = inspector
+	_piles = piles
 
 
 func _ready() -> void:
 	_hand.card_picked.connect(_on_card_picked)
+	_hand.card_hovered.connect(_inspector.point_at)
+	_piles.card_hovered.connect(_inspector.point_at)
 	_routes.route_chosen.connect(_send)
 	Net.state_received.connect(_on_state_received)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and _aiming:
-		_aim_at(_board.tile_under(event.position))
+	if event is InputEventMouseMotion:
+		if _aiming:
+			_aim_at(_board.tile_under(event.position))
+		else:
+			# Pointing at nothing leaves the last card up, so this is called on every motion
+			# rather than only over a card -- the inspector is what decides to keep it.
+			_inspector.point_at(_board.card_id_under(event.position))
 		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
+	# The panel holds whatever it is showing for the length of a gesture: aiming a move drags the
+	# pointer across half the board, and every card it crosses is one nobody is reading.
+	_inspector.freeze(event.pressed)
 	if event.pressed:
 		_press(event.position)
 	else:
@@ -87,7 +102,16 @@ func _press(position: Vector2) -> void:
 		return
 	var tile := _board.tile_under(position)
 	if tile == Board.OFF_BOARD:
-		_select("")
+		if _open_pile(position):
+			return
+		var bought := _market_entry(position)
+		if bought.is_empty():
+			_select("")
+		else:
+			# A card in the Observation the engine offered a BUY for. Nothing is selected and
+			# nothing is aimed: buying names no tile and starts no chain, so the press IS the
+			# whole action.
+			_send(bought)
 		return
 	if _selected != "" and _offered().has(tile):
 		_aiming = true
@@ -116,6 +140,33 @@ func _release(position: Vector2) -> void:
 	else:
 		# More than one distinguishable action lands here. The client must not pick.
 		_routes.choose(candidates, _state)
+
+
+## Open the pile that was pressed, and say whether one was. The Observation is not one of these
+## -- its cards are face up on the table already, and a press on one buys it.
+##
+## **Nothing here decides which piles may be opened.** `PileView.open` shows what the state sent
+## and nothing at all when it sent a count, so the deck and the Aedyn refuse without being named
+## anywhere. Closing is not here either: an open browser covers the screen and takes the mouse, so
+## the next press -- on the pad, on the board, anywhere -- reaches the browser instead of this and
+## puts it away.
+func _open_pile(position: Vector2) -> bool:
+	var slot := _board.zone_under(position)
+	if slot.is_empty() or str(slot["zone"]) == ZoneLayout.OBSERVATION:
+		return false
+	_piles.open(_state, str(slot["zone"]), int(slot["seat"]))
+	return _piles.is_open()
+
+
+## The BUY the engine offered for whatever Observation slot the pointer is over, or an empty
+## dictionary -- for an empty slot, an unaffordable card, a pile that is not a market at all, and
+## for every card on the table while it is not this seat's turn. All of those are the same
+## answer, and the engine gave all of them.
+func _market_entry(position: Vector2) -> Dictionary:
+	var slot := _board.zone_under(position)
+	if slot.is_empty() or str(slot["zone"]) != ZoneLayout.OBSERVATION:
+		return {}
+	return _board.buy_entry(int(slot["seat"]), int(slot["index"]))
 
 
 func _aim_at(tile: Vector2i) -> void:

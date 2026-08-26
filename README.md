@@ -21,7 +21,8 @@ to *run* the thing.
 | Play a full game against the greedy bot, in the terminal | `engine/tools/play.py` | **works** |
 | Watch a bot game, turn by turn | `engine/tools/watch_game.py` | **works** |
 | Move, summon, strike and feed Fruit in Godot, by dragging | server + client | **works** |
-| Buy from the Observation, or exhaust a card for Root, in Godot | server + client | not yet (Phase 5, step 11) |
+| Buy from the Observation, in Godot | server + client | **works** |
+| Spend the refresh valve, or exhaust a card for Root, in Godot | server + client | not yet (Phase 5, step 11) |
 | Play in a browser | web export | not yet (Phase 5, step 12) |
 
 The Godot client draws the board and your hand, lights the tiles the engine offered for whatever
@@ -29,10 +30,9 @@ you are pointing at, and **acts**: pick a card up and drop it where you want it,
 click there. The phase bar across the top says which of the three Steps is open, which are spent,
 and lets you end either a Step or your turn.
 
-**What is still missing is everything off the board.** Buying from the Observation, spending the
-refresh valve and exhausting a card for Root have no tile to be dropped on and no place on screen
-yet, so a game cannot be finished in the client -- that is step 11. To play a whole game right
-now, use the terminal. See
+**What is still missing is the two things with no tile to be dropped on.** Spending the refresh
+valve and exhausting a card for Root have no place on screen yet, so a game cannot be finished in
+the client -- that is step 11. To play a whole game right now, use the terminal. See
 [`project_management/ROADMAP.md`](project_management/ROADMAP.md) for what is being built next.
 
 ---
@@ -78,7 +78,7 @@ rather than a list copied into this file that then falls behind it. Today that i
 `pytest jsonschema openpyxl pillow`; if your pip is older than 25.1 it has no `--group`, so
 install those four by name and check back here when a test starts erroring on an import.
 
-475 tests, and a green run should report **no skips**. Two things cause a skip and neither is
+484 tests, and a green run should report **no skips**. Two things cause a skip and neither is
 optional: **Godot not on PATH** (step 5) skips the GDScript-side checks, and **Pillow missing**
 skips `test_frame_art.py`, which is the guard that re-derives the card frame's geometry from the
 PNG. A missing test dependency does not fail — it disappears, which is why the "no skips" line is
@@ -162,7 +162,11 @@ godot --path client -- --seat=1            # the other seat
 godot --path client -- --shot=board.png    # render once to a PNG and quit
 godot --path client -- --plain-cards       # card frames without the decoration (F2 toggles)
 godot --path client -- --select=p0_harvester --shot=t.png   # with a card selected
-godot --path client -- --press=movement --shot=t.png        # end a Step, then render
+godot --path client -- --press=movement --shot=t.png        # enter a Step, then render
+godot --path client -- --tap-market=0,0 --shot=t.png        # click the first card in your row
+godot --path client -- --point=2,0 --shot=t.png             # hover a card, for the inspector
+godot --path client -- --point-market=0,1 --shot=t.png      # hover a card in the market
+godot --path client -- --pile=drained,0 --shot=t.png        # open a pile beside the board
 godot --path client -- --drag=2,0:2,1 --shot=t.png          # drag a card from one tile to another
 godot --path client -- --drag-hand=1:2,0 --shot=t.png       # drag the 2nd card in hand onto a tile
 godot --path client -- --tap=2,0 --tap=2,1 --shot=t.png     # the click path instead of the drag
@@ -193,17 +197,34 @@ take twenty turns to reach gets onto the screen, and the Phase 2 examples in
   jumping off one of your own cards. The client will not choose for you: it draws both routes and
   puts a numbered chip above the square, and you press the one you meant.
 
-**What to click.** The bar across the top ends Steps and turns.
+**What to click.** The bar across the top is where a turn is driven from.
 
-* A chip with a **hollow square** is a Step you may begin or skip; a **filled square and an amber
-  fill** is the Step you are in the middle of, and while it is open the other two are dark because
-  the engine is offering nothing from them. A **struck-through** chip is spent for this turn.
-* **Pressing a chip ends that Step** -- there is no action that begins one, since you begin a Step
-  by acting. Ending Movement is what lets you Summon.
+* **Press a Step to enter it.** Nothing on the board is legal until you do: in the Preparation
+  Phase there is no move, no summon and no strike, which is what stops a mis-drag spending a Step
+  you did not mean to take.
+* A chip with a **hollow square** is a Step you may enter; a **filled square and an amber fill**
+  is the Step you are in. A **struck-through** chip is spent -- and a Step is spent the moment it
+  is entered, so pressing Strike while you are moving ends the Movement Step for good.
 * **End Phase** ends your turn. The bar then reads *opponent's turn* and everything goes dark,
   which is the same emptiness a board with nothing lit is showing.
 
-Buying, refreshing and exhausting a card for Root are not on screen yet -- step 11.
+**The market and your Root.** Your Root total is top left, under the Root symbol; it resets to 0
+every Preparation. Each of the six Observation cards shows **what you would pay for it** -- which
+is the printed price out of your own row, a Root more across the table, and the printed price
+again for a card of your own faction wherever it is. A card is **lit when you can buy it and grey
+when you cannot**. Both numbers are the engine's answers rather than the client's. **Click a lit
+card to buy it.** The refresh valve is not on screen yet.
+
+**Looking into a pile.** Click a **Drained** or **Decay** pile beside the board and it opens: the
+cards in it, at a readable size, with the count in the title. Both players' are face up at a
+table, so both open -- and hovering a card in there feeds the panel on the right like anything
+else. Click anywhere outside, press the pile again, or hit Escape to close it. The **Sproutbag**
+and the **Aedyn** do not open, and not because the client refuses: their contents are never sent,
+so there is nothing to open.
+
+**Reading a card.** Hover anything face up -- a creature, a card in hand, a card in the market --
+and it appears full size on the right after a moment. Point somewhere else and it goes, so what is
+on the right is always what is under your pointer. It holds still while you are dragging.
 
 **Nothing lights when the engine offered nothing.** A dark board and a hand of dimmed cards is the
 correct picture for the seat that may not act -- see `client/board/targets.gd`, which reads tiles

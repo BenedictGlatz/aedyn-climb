@@ -1871,3 +1871,109 @@ Card changes made for balance reasons rather than to fix an error. Each also has
 
       Two details for whoever builds it: the third row needs **two glyphs**, turn arrow and decay,
       and `(Quick)` is still printed as a word where it probably wants a symbol.
+
+
+---
+
+## Closed in Phase 5 — the client's first playtest
+
+Both of these came out of the same session: the owner played the client, and the two things that
+were wrong with it were rules rather than rendering.
+
+- [x] **Q59 — a Step is ENTERED, not merely finished. `BEGIN_STEP` replaces `END_STEP`.**
+
+      Owner's ruling, and the rules change is the point rather than a side effect of a UI one.
+
+      The complaint was that a mis-drag on the board took a Step nobody meant to take. Under the
+      old model there was no action that *began* a Step -- you began one by acting, and the
+      engine read which Step was under way off the board (a card that had moved said Movement was
+      open). So the first thing a player did with a card was also the thing that committed them
+      to the Step, with no moment in between in which to change their mind.
+
+      Now: `BEGIN_STEP` enters a Step, and nothing on the board is legal until one has been
+      entered. Entering the next leaves the current one. **A Step is spent by being entered**, so
+      the three are still any order and each once, with *once* counting having been in the Step.
+
+      **`END_STEP` is gone rather than kept alongside.** With `BEGIN_STEP` doing the leaving,
+      the only thing ending a Step on its own could do is lock a player out of it for nothing --
+      a trap on the board, and in Phase 6 an index in the mask that no policy should ever pick.
+      The action count is unchanged at eleven.
+
+      **What this bought that is not about the UI:** `legal.open_step()` used to infer the open
+      Step from `moved_this_turn` and its two siblings, which cannot tell a Step somebody entered
+      from an effect that pushed a card during Preparation. `player.open_step` says it outright
+      (protocol 2.3), and `client/ui/steps.gd` stopped having to read it out of the SHAPE of
+      `legal` -- the inference step 9a was built around, which was correct and was never
+      something a client should have had to do.
+
+      **Preparation keeps its activations and its buying.** Only the three Steps are gated. Root
+      is made by exhausting cards in Preparation and the Observation is bought from at any time,
+      and neither is a Step; gating those would have made the Preparation Phase a phase in which
+      a player may do nothing, and moved the whole economy behind a Step that has nothing to do
+      with it.
+
+      **The greedy bot had to learn to open doors.** Scoring `BEGIN_STEP` flat would have left it
+      tied with ending the turn, and it would have spent whole games passing. It scores a Step by
+      the best action that Step would unlock (`legal.actions_in_step`), which also keeps the order
+      right -- move into range, then strike -- that the old engine gave it for free by offering
+      everything at once.
+
+- [x] **Q60 — a spent Fruit drains as soon as its effect resolves, not at the End Phase.**
+
+      Owner's ruling. Q19's destination is unchanged and is still the Drained Zone; only the
+      moment moves.
+
+      Every Fruit in the set is a single `ACTIVATED` row that resolves once, so a spent one sat on
+      its Consumer for the rest of the turn with nothing left to do -- and on the board that read
+      as a card that still meant something. The playtest complaint was exactly that: a Provisions
+      standing on a tile beside the creature that ate it.
+
+      **What it costs, stated rather than discovered later:** a spent Fruit is no longer on the
+      field to leave with a dying Consumer (Q35). Nothing is lost by that, because a Fruit only
+      reaches the drain once its effect has already happened -- but the window in which Q35 can
+      fire at all is now precisely *eaten, not yet resolved*, and its test had to be rebuilt to
+      construct that board rather than drive an eat that resolves. A test that passes for the
+      wrong reason is worse than no test, and this one would have.
+
+      The `(Decay):` opt-in is untouched: it is paid at activation and sends the card somewhere a
+      reshuffle cannot reach.
+
+- [x] **Q33 variant 1 — the cross-buy surcharge does not apply to a card of your own faction.**
+
+      Owner's ruling, taken in the client's second playtest and exactly the variant the owner's
+      own Phase 4 answer said to test first. **Q33 is not closed by it**: variants 2 and 3 -- a
+      discount on your own row, and dropping the surcharge outright -- are still open, and they
+      are the ones that add a second variable to the balance order.
+
+      This is the half of Q17 that had never been paid. A Harvester's faction gated nothing, was
+      read by no rule, and two players with different Harvesters bought from the Aedyn on
+      identical terms. One number changes that: your colour is what you reach across the table
+      for, and the opponent watching their own row knows which of their cards are not safe.
+
+      **Stated as a surcharge that does not apply, never as a discount.** One number instead of
+      two, it is what a table would say out loud, and nothing ever drops below its printed price
+      -- which makes Q33's floor question moot and leaves your own row untouched. Behind
+      `market.CROSS_BUY_EXEMPTS_OWN_FACTION`, so variant 0 stays runnable: Q33 asks for Harvester
+      win rate before and after, and a baseline that cannot be re-run is not a baseline.
+
+      **Measured on the way in**, because Q33 asked for it. Thirty greedy-bot games each way, one
+      Harvester pair: 30/30 finished both ways, mean game length 12.1 -> 12.3 turns, total
+      purchases 619 -> 664 (+7%). The rule bites without stretching the game. That is a
+      *sanity check and not the answer* -- the greedy bot buys the most expensive thing it can
+      afford and has no view about colour, so what it cannot measure is the only thing the rule
+      is for. Phase 6's agent is what tests whether a player reaches across the table for it.
+
+      **It also put the price on the wire (protocol 2.4).** Until now the client showed the
+      *printed* cost and let the greyed-out state carry affordability. With the exemption, the
+      number on the card and the number you pay come apart, and which applies is a rule -- a
+      client adding 1 to the opponent's row would be holding a rule it is not allowed to hold
+      (hard rule 1). So a view carries `prices[row][slot]`, what THAT seat pays for each of the
+      six slots, and the god document carries none: a price is a fact about a buyer and a slot.
+
+      This is the opposite of what step 6 decided for effective stats, and the difference is the
+      point. A card's stats are printed **on the card** and the client draws what is printed there
+      with damage over the top. A price is printed nowhere, because it depends on who is buying.
+
+      **What it cost elsewhere:** every random game moved, so the shared `random_match` fixture
+      needed a seed that still reaches a winner -- and the seed now lives in `conftest.py` alone
+      rather than in two files that were quietly required to agree.

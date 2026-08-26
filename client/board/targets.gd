@@ -26,10 +26,11 @@ extends RefCounted
 ## * `at` -- the field holding another INSTANCE whose tile is the thing to light. A strike is
 ##   aimed at a card, not at a square, but the square under that card is where the player looks.
 ##
-## Types with no actor -- BUY, REFRESH, END_STEP, END_TURN, PASS -- are absent on purpose: nothing
-## on the board is selected to make them, so they can offer no tile. CHOOSE is absent for a
-## different reason: it answers an open decision rather than being taken with a card, and the
-## decision UI is step 10.
+## Types with no actor -- BUY, REFRESH, BEGIN_STEP, END_TURN, PASS -- are absent on purpose:
+## nothing on the board is selected to make them, so they can offer no tile. BUY has a reader of
+## its own below, because a market slot is a place even though it is not a tile. CHOOSE is absent
+## for a different reason: it answers an open decision rather than being taken with a card, and
+## the decision UI is step 10.
 const SHAPES := {
 	"MOVE": {"actor": "iid", "path": "path"},
 	"SUMMON": {"actor": "iid", "tile": "tile"},
@@ -52,6 +53,43 @@ static func actors(legal: Array) -> Dictionary:
 		if shape.has("actor"):
 			found[str(action[shape["actor"]])] = true
 	return found
+
+
+## Every Observation slot the engine offered a BUY for, as `"row:slot" -> entry`.
+##
+## The market's half of `for_actor`, and transcription for the same reason: whether a card is
+## affordable is a rule. Buying out of the OPPONENT's row costs the cross-buy surcharge on top of
+## the printed price and Q33's faction discount may one day take some off, so a client comparing
+## the number on the card against the Root total would be wrong in both directions. A slot is
+## buyable when there is a BUY for it in `legal` and not otherwise -- which also greys the whole
+## row on the opponent's turn, because it is not yours to buy from then.
+static func buys(legal: Array) -> Dictionary:
+	var found: Dictionary = {}
+	for entry in legal:
+		var action: Dictionary = entry.get("action", {})
+		if str(action.get("type", "")) == "BUY":
+			found["%d:%d" % [int(action.get("row", -1)), int(action.get("slot", -1))]] = entry
+	return found
+
+
+## What is in one of a player's piles, as a list of instance ids -- empty when there is nothing to
+## show and empty when the pile is one the seat may not look into.
+##
+## **The wire says which is which, by its SHAPE.** A public pile arrives as a list of ids; a
+## hidden one arrives as `{hidden, count}`, with the instances behind it dropped from the map
+## entirely so there is nothing to look up even by accident (`view.py`). So "may I look at this
+## pile" is not a judgement the client makes and not a list of zone names it keeps -- it is
+## whether the engine sent the contents. A deck order can therefore never leak through this
+## function, whatever a caller asks it for.
+##
+## Both players' Drained and Decay Zones are face up at a physical table, which is why they arrive
+## as lists for either seat and why looking into the opponent's is not a peek.
+static func pile_contents(state: Dictionary, zone: String, seat: int) -> Array:
+	var players: Array = state.get("players", [])
+	if seat < 0 or seat >= players.size():
+		return []
+	var contents: Variant = (players[seat] as Dictionary).get(zone)
+	return contents if contents is Array else []
 
 
 ## The tiles offered for one selected instance, as `Vector2i -> Array` of the legal entries that

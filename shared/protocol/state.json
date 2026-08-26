@@ -15,8 +15,21 @@
       "type": "string"
     },
     "protocol_version": {
-      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without.",
-      "const": "2.2"
+      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without. 2.3 adds `player.open_step`, because a Step is now entered with BEGIN_STEP and which one is open stopped being derivable from the board. 2.4 adds `prices`, because Q33 made what a card costs YOU a question the client could no longer answer by reading the number on the card.",
+      "const": "2.4"
+    },
+
+    "prices": {
+      "$comment": "What the player whose view this is would pay for each Observation slot, indexed [row][slot] -- so `prices[1][0]` is the cross-buy price of the first card in the OTHER row. Null for a slot with no card, and null for a card with no printed cost. THE WHOLE FIELD IS ABSENT from the god document, which has no viewer and therefore no answer: a price is a fact about a buyer and a slot, not about a card. Derived, and on the wire anyway, which is the opposite of what was decided for effective stats in Phase 5 step 6 -- so the difference is worth stating. A card's stats are drawn ON the card and the client shows what is printed there, with damage over the top; a price is a TERM of a purchase and is printed nowhere, because it depends on who is buying. Since Q33 it is not even arithmetic the client could do: the cross-buy surcharge is waived for a card of the buyer's own faction, and a client adding 1 to the opponent's row would be restating a rule it is not allowed to hold (CLAUDE.md hard rule 1). The alternative was showing the printed cost and letting the greyed-out state carry affordability, which is what the client did before this field and which told a player the wrong number.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": { "type": ["integer", "null"], "minimum": 0 }
+      }
     },
 
     "perspective": {
@@ -98,6 +111,7 @@
       "$comment": "PLAYER 0's VIEW. Their own hand is theirs to see; the opponent's is not, and neither deck order is. Written as a structural constraint rather than left to the redaction function, because a view that leaks is the one bug in this file that cannot be caught by reading it.",
       "if": { "properties": { "perspective": { "const": 0 } }, "required": ["perspective"] },
       "then": {
+        "required": ["prices"],
         "properties": {
           "aedyn": { "$ref": "#/$defs/hidden_zone" },
           "players": {
@@ -118,6 +132,7 @@
       "$comment": "PLAYER 1's VIEW. The mirror of the above. Two conditionals rather than one parameterised rule, because JSON Schema cannot index `players` by the value of another field -- and two literal rules are easier to check by eye than one clever one.",
       "if": { "properties": { "perspective": { "const": 1 } }, "required": ["perspective"] },
       "then": {
+        "required": ["prices"],
         "properties": {
           "aedyn": { "$ref": "#/$defs/hidden_zone" },
           "players": {
@@ -138,6 +153,7 @@
       "$comment": "The god view hides nothing. Stated explicitly so that a redaction accidentally left in place on the engine's own state is an error rather than a curiosity.",
       "if": { "properties": { "perspective": { "const": "god" } }, "required": ["perspective"] },
       "then": {
+        "not": { "required": ["prices"] },
         "properties": {
           "aedyn": { "type": "array" },
           "players": {
@@ -351,7 +367,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["root", "hand", "deck", "drained", "decay", "observation",
-                   "observation_decay", "harvester", "refresh_used", "steps_used"],
+                   "observation_decay", "harvester", "refresh_used", "steps_used",
+                   "open_step"],
       "properties": {
         "root": {
           "$comment": "Resets to 0 in the Preparation Phase and never carries over. That reset is what makes the bag the whole income engine.",
@@ -380,8 +397,12 @@
           "$comment": "The refresh valve is once per turn, at 1 Root. It exists so a row of three unaffordable cards cannot freeze.",
           "type": "boolean"
         },
+        "open_step": {
+          "$comment": "Which of the three steps this player is IN, or null in the Preparation Phase and once the turn is over. Written down rather than derived: it used to be read off the board -- a card that had moved said the Movement Step was under way -- which could not tell a step somebody had entered from an effect that pushed a card during Preparation, and left the player no way to say *I am moving now* BEFORE moving. `steps_used` survives to this player's own next Preparation and this does not, because *which step am I in* has no answer on somebody else's turn while *which have I taken* still describes the turn just finished.",
+          "oneOf": [{ "enum": ["movement", "summon", "strike"] }, { "type": "null" }]
+        },
         "steps_used": {
-          "$comment": "The Action Phase's three steps happen in any order, each once. A flag each rather than an ordered list, because the order is the player's and nothing reads it afterwards.",
+          "$comment": "The Action Phase's three steps happen in any order, each once, and a step counts as used the moment it is ENTERED. A flag each rather than an ordered list, because the order is the player's and nothing reads it afterwards.",
           "type": "object",
           "additionalProperties": false,
           "required": ["movement", "summon", "strike"],

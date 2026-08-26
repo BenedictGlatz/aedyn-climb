@@ -121,7 +121,7 @@ def test_a_harvester_keeps_the_reduced_damage_after_losing_a_bonus() -> None:
 def test_a_card_may_move_once_and_then_no_more() -> None:
     """Movement is calculated all at once, not tile by tile, so a card's Movement Step is one
     MOVE. `steps_used` is per player and could never have said this."""
-    state = boards.scenario(p0=[(LINE_2, (2, 1))])
+    state = boards.scenario(p0=[(LINE_2, (2, 1))], step="movement")
     mover = boards.find(state, LINE_2)
 
     after = ac.apply(state, boards.action(state, type="MOVE", iid=mover))
@@ -130,34 +130,53 @@ def test_a_card_may_move_once_and_then_no_more() -> None:
 
 
 def test_the_movement_step_stays_open_for_other_cards() -> None:
-    """*A player may move two cards and then a third*, which is exactly why `END_STEP` exists --
-    the engine cannot tell the Step is over until the player says so."""
-    state = boards.scenario(p0=[(LINE_2, (2, 1)), (LINE_2, (4, 1))])
+    """*A player may move two cards and then a third.* A Step is spent by being ENTERED, not by
+    being finished, so `steps_used` says movement is taken while `open_step` still says the
+    player is in it -- and the second card may still move."""
+    state = boards.scenario(p0=[(LINE_2, (2, 1)), (LINE_2, (4, 1))], step="movement")
     first, second = boards.find(state, LINE_2, index=0), boards.find(state, LINE_2, index=1)
 
     after = ac.apply(state, boards.action(state, type="MOVE", iid=first))
     assert boards.has_action(after, type="MOVE", iid=second)
-    assert st.steps_used(after, 0)["movement"] is False
+    assert st.open_step(after, 0) == "movement"
+    assert st.steps_used(after, 0)["movement"] is True
 
 
-def test_starting_one_step_closes_the_others_until_it_is_ended() -> None:
-    """The Steps happen in any order, each once -- but not interleaved. A Movement Step under way
-    is read off the board rather than stored: a card that has moved says the Step is open."""
+def test_nothing_on_the_board_is_legal_until_a_step_is_entered() -> None:
+    """A Step is entered with `BEGIN_STEP`, and until one is, the board offers nothing at all --
+    no move, no summon, no strike. The Preparation Phase is where a player makes Root and buys,
+    and neither of those is a Step, so both stay legal on either side of the line."""
     state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))])
+
+    assert not boards.has_action(state, type="MOVE")
+    assert not boards.has_action(state, type="STRIKE")
+    for step in ("movement", "summon", "strike"):
+        assert boards.has_action(state, type="BEGIN_STEP", step=step)
+
+    after = ac.apply(state, boards.action(state, type="BEGIN_STEP", step="movement"))
+    assert boards.has_action(after, type="MOVE")
+    assert not boards.has_action(after, type="STRIKE"), "one Step at a time"
+
+
+def test_entering_the_next_step_leaves_the_last_one_behind() -> None:
+    """The Steps happen in any order, each once -- but not interleaved. Entering one leaves
+    whichever was open, and a Step already entered is never offered again."""
+    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))], step="movement")
     mover = boards.find(state, LINE_2)
-
-    assert boards.has_action(state, type="END_STEP", step="strike")
     after = ac.apply(state, boards.action(state, type="MOVE", iid=mover))
-    assert not boards.has_action(after, type="END_STEP", step="strike")
 
-    after = ac.apply(after, boards.action(after, type="END_STEP", step="movement"))
-    assert boards.has_action(after, type="END_STEP", step="strike")
+    after = ac.apply(after, boards.action(after, type="BEGIN_STEP", step="strike"))
+    assert st.open_step(after, 0) == "strike"
+    assert boards.has_action(after, type="STRIKE")
+    assert not boards.has_action(after, type="MOVE"), "the Movement Step is behind them"
+    assert not boards.has_action(after, type="BEGIN_STEP", step="movement"), "and is spent"
 
 
 def test_a_creature_gets_one_strike_a_turn() -> None:
     """That EXTRA_ATTACKS exists as a keyword is what says the base is one rather than
     unlimited."""
-    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[("granite_magora", (2, 3))])
+    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[("granite_magora", (2, 3))],
+                            step="strike")
     attacker = boards.find(state, LINE_2)
     target = boards.find(state, "granite_magora")
 
@@ -168,7 +187,8 @@ def test_a_creature_gets_one_strike_a_turn() -> None:
 
 
 def test_extra_attacks_buys_exactly_one_more() -> None:
-    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[("granite_magora", (2, 3))])
+    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[("granite_magora", (2, 3))],
+                            step="strike")
     attacker = boards.find(state, LINE_2)
     target = boards.find(state, "granite_magora")
     st.instance(state, attacker)["modifiers"] = [
@@ -184,16 +204,19 @@ def _first(state: dict, kind: str) -> dict:
     return next(action for action in ac.legal_actions(state) if action["action"]["type"] == kind)
 
 
-def test_taking_a_step_ends_the_preparation_phase() -> None:
+def test_entering_a_step_ends_the_preparation_phase() -> None:
     """There is no action that ends Preparation, because there is nothing in it to end -- the
-    phase turns over the moment a Step is taken. Nothing in the rules reads `phase`, but the
-    client's phase bar prints it, and a bar still saying PREPARATION while a creature walks would
-    be telling the player something the engine does not believe."""
+    phase turns over the moment a Step is entered, and `BEGIN_STEP` is now the only action that
+    can do it. Nothing in the rules reads `phase`, but the client's phase bar prints it, and a
+    bar still saying PREPARATION while a creature walks would be telling the player something the
+    engine does not believe."""
     state = ac.new_game(4242)
     assert state["phase"] == "PREPARATION"
+    assert not boards.has_action(state, type="MOVE"), "the board is shut until a Step is entered"
 
-    assert ac.apply(state, _first(state, "MOVE"))["phase"] == "ACTION"
-    assert ac.apply(state, _first(state, "END_STEP"))["phase"] == "ACTION"
+    begun = ac.apply(state, _first(state, "BEGIN_STEP"))
+    assert begun["phase"] == "ACTION"
+    assert ac.apply(begun, _first(begun, "MOVE"))["phase"] == "ACTION"
 
 
 def test_activating_an_exhaust_effect_stays_in_preparation() -> None:

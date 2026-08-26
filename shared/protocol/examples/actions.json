@@ -2,7 +2,7 @@
   "$comment": "One envelope per action type, plus the variants worth pinning: a cross-buy is the same BUY with the other row, an ACTIVATE with a price carries `cost_choices`, and CHOOSE answers five different questions with one shape -- including `order`, which puts a player's simultaneous triggers on the chain in one decision rather than three. The instance ids are illustrative -- these envelopes are checked for SHAPE, and whether any of them is legal is `legal_actions`' business, never this file's.",
   "envelopes": [
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "MOVE",
@@ -20,7 +20,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "SUMMON",
@@ -32,7 +32,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "STRIKE",
@@ -41,7 +41,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -50,7 +50,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "ACTIVATE",
@@ -59,7 +59,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "ACTIVATE",
@@ -75,7 +75,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "BUY",
@@ -84,7 +84,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "BUY",
@@ -93,7 +93,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "REFRESH",
@@ -101,29 +101,29 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
-        "type": "END_STEP",
+        "type": "BEGIN_STEP",
         "step": "movement"
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 1,
       "action": {
         "type": "PASS"
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "CHOOSE",
@@ -131,7 +131,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "CHOOSE",
@@ -142,7 +142,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "CHOOSE",
@@ -153,7 +153,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 1,
       "action": {
         "type": "CHOOSE",
@@ -161,7 +161,7 @@
       }
     },
     {
-      "protocol_version": "2.2",
+      "protocol_version": "2.4",
       "player": 0,
       "action": {
         "type": "CHOOSE",

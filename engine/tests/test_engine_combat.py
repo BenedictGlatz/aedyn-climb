@@ -111,6 +111,10 @@ def test_an_exhausted_card_projects_no_range_but_still_taunts() -> None:
 
 
 def _strike(state: dict, attacker: str, target: str) -> dict:
+    """Enter the Strike Step and strike. A Step has to be entered before anything in it is legal,
+    and every test below is about the exchange rather than about the turn structure, so the
+    entering lives here once."""
+    state = boards.begin(state, "strike")
     after = ac.apply(state, boards.action(state, type="STRIKE",
                                           attacker=attacker, target=target))
     return boards.settle(after)

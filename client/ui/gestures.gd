@@ -60,6 +60,95 @@ static func tap(board: Board, tile: Vector2i) -> void:
 	_button(at, false)
 
 
+## Press and release on one slot beside the board: the gesture that buys a card out of an
+## Observation, and the one that opens a pile. It is a press on the TABLE rather than on the
+## board, and the two lie in different planes, which is the only reason it is not `tap` with
+## another argument.
+static func tap_slot(board: Board, zone: String, seat: int, index: int = 0) -> void:
+	var at := _to_window(board, board.project_slot(zone, seat, index))
+	_button(at, true)
+	_button(at, false)
+
+
+## Move the pointer onto a tile and leave it there -- what the inspector reacts to. A motion with
+## no button held, because that is what hovering IS: with the button down the panel freezes, and a
+## helper that could not tell the two apart would prove nothing.
+static func point(board: Board, tile: Vector2i) -> void:
+	_motion(_to_window(board, board.project(tile)))
+
+
+## The same, over an Observation slot.
+static func point_market(board: Board, seat: int, index: int) -> void:
+	_motion(_to_window(board, board.project_slot(ZoneLayout.OBSERVATION, seat, index)))
+
+
+static func _motion(at: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	Input.parse_input_event(motion)
+
+
+## Every command-line gesture, in the order the arguments were given. Called once, on the first
+## state to arrive -- see `main.gd`, which owns the WHEN and leaves the WHAT here.
+##
+## The arguments are documented at the top of `main.gd`, where a reader looking for "how do I run
+## this" will be. What belongs here is that each one goes in as a real input event: `--drag`
+## presses on one tile and releases on another, `--tap` clicks one, `--point` moves the pointer
+## without a button held.
+static func drive(board: Board, hand: HandBar) -> void:
+	# A frame first. The hand is an HBoxContainer and it does not put its cards anywhere until it
+	# sorts its children at the end of the frame -- so a press aimed at "the second card in hand"
+	# taken now lands at the top-left corner of the screen, which looks exactly like a gesture
+	# handler that ignores the hand.
+	await board.get_tree().process_frame
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--drag="):
+			# Split on ":" rather than something arrow-shaped: a ">" in an argument is a
+			# redirection to most shells, and quoting it is a trap for whoever copies the line.
+			var ends := argument.trim_prefix("--drag=").split(":")
+			if ends.size() == 2:
+				Gestures.drag(board, _tile(ends[0]), _tile(ends[1]))
+		elif argument.begins_with("--drag-hand="):
+			var parts := argument.trim_prefix("--drag-hand=").split(":")
+			if parts.size() == 2:
+				Gestures.drag_from_hand(hand, int(parts[0]), board, _tile(parts[1]))
+		elif argument.begins_with("--tap="):
+			Gestures.tap(board, _tile(argument.trim_prefix("--tap=")))
+		elif argument.begins_with("--point="):
+			Gestures.point(board, _tile(argument.trim_prefix("--point=")))
+			await _settle_hover(board)
+		elif argument.begins_with("--point-market="):
+			var over := _tile(argument.trim_prefix("--point-market="))
+			Gestures.point_market(board, over.x, over.y)
+			await _settle_hover(board)
+		elif argument.begins_with("--pile="):
+			# `zone,seat` -- `--pile=drained,0` opens your own Drained Zone. It PRESSES the pad
+			# rather than calling the browser, so what runs is the path a player's mouse takes:
+			# a handle that opened the panel directly would still pass with the click broken.
+			var named := argument.trim_prefix("--pile=").split(",")
+			if named.size() == 2:
+				Gestures.tap_slot(board, named[0], int(named[1]))
+		elif argument.begins_with("--tap-market="):
+			# `row,slot`, the two numbers a BUY carries -- so what is driven from a terminal is
+			# the same pair the engine offered rather than a screen position typed by hand.
+			var slot := _tile(argument.trim_prefix("--tap-market="))
+			Gestures.tap_slot(board, ZoneLayout.OBSERVATION, slot.x, slot.y)
+
+
+## Wait out the inspector's own delay, so that several `--point`s in a row are a SEQUENCE rather
+## than one event overwriting the last before it has landed. Without it `--point A --point B` only
+## ever proves what B does -- and the interesting case, B emptying the panel A filled, is exactly
+## the one that needs A to have arrived first.
+static func _settle_hover(board: Board) -> void:
+	await board.get_tree().create_timer(Inspector.DELAY * 2.0).timeout
+
+
+static func _tile(text: String) -> Vector2i:
+	var parts := text.split(",")
+	return Vector2i(int(parts[0]), int(parts[1])) if parts.size() == 2 else Board.OFF_BOARD
+
+
 ## **The two ends of an event live in different spaces, and this is the whole of the trick.**
 ##
 ## `unproject_position` answers in the VIEWPORT's coordinates, which under the project's

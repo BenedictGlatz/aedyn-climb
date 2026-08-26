@@ -1,7 +1,19 @@
 {
   "$comment": "Player 0's view of state_opening.json. Both deck orders and the Aedyn are counts, the other player's hand is a count, and the instances behind those counts are not in the map at all -- listing the ids would let a card be followed through a reshuffle. Everything face up at a physical table is here, including the opponent's Observation and both Harvesters.",
-  "protocol_version": "2.2",
+  "protocol_version": "2.4",
   "perspective": 0,
+  "prices": [
+    [
+      3,
+      3,
+      2
+    ],
+    [
+      2,
+      7,
+      7
+    ]
+  ],
   "turn": 1,
   "active_player": 0,
   "phase": "ACTION",
@@ -134,6 +146,7 @@
       "observation_decay": [],
       "harvester": "p0_harvester",
       "refresh_used": false,
+      "open_step": null,
       "steps_used": {
         "movement": false,
         "summon": false,
@@ -160,6 +173,7 @@
       "observation_decay": [],
       "harvester": "p1_harvester",
       "refresh_used": false,
+      "open_step": null,
       "steps_used": {
         "movement": false,
         "summon": false,

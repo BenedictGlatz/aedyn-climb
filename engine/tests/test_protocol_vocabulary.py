@@ -97,7 +97,7 @@ def test_action_types_match_the_registry(
 def test_action_steps_match_the_registry(
     action: dict[str, Any], registry: dict[str, Any]
 ) -> None:
-    in_schema = dig(action, ["$defs", "end_step", "properties", "step", "enum"])
+    in_schema = dig(action, ["$defs", "begin_step", "properties", "step", "enum"])
     assert sorted(in_schema) == sorted(registry["vocabularies"]["turn_step"])
 
 

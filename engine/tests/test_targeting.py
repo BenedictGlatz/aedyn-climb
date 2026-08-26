@@ -152,7 +152,7 @@ def test_a_tile_reached_two_ways_hands_the_client_two_actions(tmp_path: Path) ->
 
     state = boards.scenario(p0=[("supersonic_beetle", (2, 2))],
                             harvesters=("nobb_apprentice", "bronn"),
-                            harvester_tiles=((2, 1), (4, 5)))
+                            harvester_tiles=((2, 1), (4, 5)), step="movement")
     nobb = st.harvester(state, 0)
     # Movement enough to walk round the Beetle as well as hop over it; Nobb prints one point,
     # which reaches the springboard and nothing past it.

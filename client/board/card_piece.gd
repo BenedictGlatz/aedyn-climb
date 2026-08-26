@@ -51,10 +51,16 @@ const OFFERED_COLOUR := {
 }
 const HALO := 1.22
 
+## How much of a card is left when it is dimmed. Used for a market card the engine did not offer
+## -- the same statement the hand makes by dimming a card with nothing to do, and read off `legal`
+## by whoever calls it rather than decided here.
+const DIMMED := Color(0.42, 0.44, 0.50)
+
 var _face: MeshInstance3D
 var _rim: MeshInstance3D
 var _halo: MeshInstance3D
 var _flags: Label3D
+var _dimmed := false
 
 
 ## Takes the orientation rather than a seat, because where a card lies is the caller's business:
@@ -112,6 +118,20 @@ func set_offered(on: bool, mine: bool = true) -> void:
 		_halo.material_override = _flat(OFFERED_COLOUR[mine])
 
 
+## Grey the card out. Set from `legal` by whoever owns the pile it is in -- this node knows what
+## it is showing, not what may be done with it.
+##
+## Applied to the face's material, so it survives the asynchronous bake: `_apply_face` reads the
+## flag when the texture finally arrives, which is usually after this has been called.
+func set_dimmed(on: bool) -> void:
+	if on == _dimmed:
+		return
+	_dimmed = on
+	var material := _face.material_override as StandardMaterial3D
+	if material != null and material.albedo_texture != null:
+		material.albedo_color = DIMMED if on else Color.WHITE
+
+
 ## Show one instance from the state. `inst` is the raw dictionary off the wire.
 func show_instance(inst: Dictionary) -> void:
 	var controller: int = int(inst.get("controller", 0))
@@ -139,7 +159,8 @@ func _apply_face(card_id: String, exhausted: bool) -> void:
 	material.albedo_texture = texture
 	# Exhausted reads as a card turned sideways on the table, which this board cannot do -- the
 	# rotation IS the facing here (see BoardSpace.facing_basis). So it dims instead.
-	material.albedo_color = Color(0.55, 0.55, 0.6) if exhausted else Color.WHITE
+	material.albedo_color = (DIMMED if _dimmed
+		else (Color(0.55, 0.55, 0.6) if exhausted else Color.WHITE))
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_face.material_override = material
 

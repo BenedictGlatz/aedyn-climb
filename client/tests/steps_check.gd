@@ -7,7 +7,7 @@
 ## out of a real `Session`, so a change to what the engine offers reaches this file the way it
 ## reaches a client rather than being hand-written into agreement.
 ##
-## `steps.gd` is the one part of step 9a that is data rather than a picture, which makes it the
+## `steps.gd` is the one part of the bar that is data rather than a picture, which makes it the
 ## one part a test can hold. Whether a chip is drawn amber is a screenshot's business.
 extends SceneTree
 
@@ -33,7 +33,7 @@ func _initialize() -> void:
 			"yours": reading["yours"],
 			"acting": reading["acting"],
 			"steps": reading["steps"],
-			"end_step": (reading["end_step"] as Dictionary).keys(),
+			"begin_step": (reading["begin_step"] as Dictionary).keys(),
 			"end_turn": not (reading["end_turn"] as Dictionary).is_empty(),
 		})
 

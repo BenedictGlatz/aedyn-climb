@@ -1,26 +1,21 @@
 ## Where the turn stands, read out of the state and out of `legal`. A reader, not a rule.
 ##
-## Step 9a's whole difficulty is that "which Step is open" is a fact the engine works out and the
-## protocol does not spell out. `legal.open_step()` reads it off the board -- a card that has moved
-## says the Movement Step is under way -- and re-deriving that here would be game logic in the
-## client (CLAUDE.md hard rule 1). So this reads it from the one place a client is entitled to: the
-## SHAPE of the list the engine sent.
+## Step 9a had to work out which Step was open from the SHAPE of `legal`, because the engine
+## derived it off the board -- a card that had moved said the Movement Step was under way -- and
+## the protocol never wrote it down. That is over. A Step is now **entered**, with `BEGIN_STEP`,
+## and `player.open_step` says which one the player is in. Nothing on the board is legal until a
+## Step has been entered, so the fact had to become a fact the state carries.
 ##
-## The engine offers `END_STEP` for every Step a player may take right now, and that is
-## `[the open one]` when one is under way and `[every unspent one]` when none is. So:
+## What a chip is, therefore:
 ##
-## * a Step the state says is spent is **SPENT**;
-## * a Step with an `END_STEP` in `legal`, while some other unspent Step has none, is **OPEN** --
-##   the engine excluded the others, and only an open Step does that;
-## * a Step with an `END_STEP` and no excluded sibling is **OFFERED** -- free to begin;
-## * anything else is **LOCKED**: another Step is under way, a chain is open, or it is not this
-##   seat's turn at all.
+## * a Step the state says is used **and** open is **OPEN** -- the player is in it now;
+## * a Step that is used and not open is **SPENT** -- it has been taken and cannot be returned to;
+## * a Step with a `BEGIN_STEP` in `legal` is **OFFERED** -- pressing it enters it;
+## * anything else is **LOCKED**: not this seat's turn, or a chain is open.
 ##
-## **The one case this cannot tell apart is the one where the difference means nothing.** With a
-## single unspent Step left, "under way" and "not begun" offer exactly the same actions, so there
-## is nothing on screen to get wrong. The distinction is only ever legible when it EXCLUDES
-## another Step, and exactly then it is derivable. That is why the ambiguity is written down here
-## rather than fixed by reading `moved_this_turn` -- which would be the engine's rule, restated.
+## A Step is spent by being ENTERED rather than by being finished, which is why `steps_used` and
+## `open_step` are both read: the Step under way appears in both, and only their difference tells
+## OPEN from SPENT.
 class_name Steps
 extends RefCounted
 
@@ -28,19 +23,19 @@ extends RefCounted
 ## registry's `turn_step` vocabulary, and `ui.step.<name>` is what they print as.
 const NAMES := ["movement", "summon", "strike"]
 
-## Already taken this turn. Nothing can be done in it again.
+## Already taken this turn, and left. Nothing can be done in it again.
 const SPENT := "spent"
-## Part-way through: the engine is offering this Step and refusing the others.
+## The Step the player is in. The only one the engine offers board actions from.
 const OPEN := "open"
-## Free to begin.
+## Free to enter.
 const OFFERED := "offered"
-## Not spent and not offered -- somebody else's turn, another Step under way, or a chain open.
+## Not enterable -- somebody else's turn, or a chain open.
 const LOCKED := "locked"
 
 
 ## Everything the bar draws, as plain data.
 ##
-##     {turn, phase, yours, acting, steps: {name: STATE}, end_step: {name: entry},
+##     {turn, phase, yours, acting, steps: {name: STATE}, begin_step: {name: entry},
 ##      end_turn: entry|{}}
 ##
 ## `entry` is the engine's own `legal` entry, kept whole so that acting on it is echoing a
@@ -56,26 +51,21 @@ static func read(state: Dictionary, legal: Array) -> Dictionary:
 		"yours": seat >= 0 and int(state.get("active_player", -1)) == seat,
 		"acting": not legal.is_empty(),
 		"steps": {},
-		"end_step": {},
+		"begin_step": {},
 		"end_turn": {},
 	}
 
 	for entry in legal:
 		var action: Dictionary = entry.get("action", {})
 		match str(action.get("type", "")):
-			"END_STEP":
-				reading["end_step"][str(action.get("step", ""))] = entry
+			"BEGIN_STEP":
+				reading["begin_step"][str(action.get("step", ""))] = entry
 			"END_TURN":
 				reading["end_turn"] = entry
 
-	var used := _steps_used(state)
-	var offered: Dictionary = reading["end_step"]
-	# How many Steps are still available in principle. When the engine offers fewer than that, the
-	# ones it left out are the ones an open Step is excluding.
-	var unspent := 0
-	for name in NAMES:
-		if not used.get(name, false):
-			unspent += 1
+	var used := _used(state)
+	var open := _open_step(state)
+	var offered: Dictionary = reading["begin_step"]
 
 	for name in NAMES:
 		if not reading["yours"]:
@@ -83,14 +73,14 @@ static func read(state: Dictionary, legal: Array) -> Dictionary:
 			# opponent's turn it still describes the turn just finished. Reporting that as three
 			# spent Steps would be reading last turn's board as this one's.
 			reading["steps"][name] = LOCKED
+		elif name == open:
+			reading["steps"][name] = OPEN
 		elif used.get(name, false):
 			reading["steps"][name] = SPENT
-		elif not offered.has(name):
-			reading["steps"][name] = LOCKED
-		elif offered.size() < unspent:
-			reading["steps"][name] = OPEN
-		else:
+		elif offered.has(name):
 			reading["steps"][name] = OFFERED
+		else:
+			reading["steps"][name] = LOCKED
 	return reading
 
 
@@ -99,12 +89,24 @@ static func read(state: Dictionary, legal: Array) -> Dictionary:
 ## A "god" state has no seat and therefore no hand and no Steps of its own -- the same guard
 ## `hand_bar.gd` makes, and for the same reason: a client only ever shows the seat it is sitting
 ## in, and `perspective` is what says which that is.
-static func _steps_used(state: Dictionary) -> Dictionary:
+static func _used(state: Dictionary) -> Dictionary:
+	var player := _player(state)
+	return player.get("steps_used", {})
+
+
+## Which Step the seat is in, or "" for none. Read, never derived: working it out from the board
+## would be the engine's rule restated in GDScript (CLAUDE.md hard rule 1).
+static func _open_step(state: Dictionary) -> String:
+	var player := _player(state)
+	var open: Variant = player.get("open_step")
+	return str(open) if open is String else ""
+
+
+static func _player(state: Dictionary) -> Dictionary:
 	var seat := _seat(state)
 	if seat < 0:
 		return {}
-	var player: Dictionary = state["players"][seat]
-	return player.get("steps_used", {})
+	return state["players"][seat]
 
 
 ## Which seat is reading this document, or -1 when it is nobody's view.

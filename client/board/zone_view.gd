@@ -17,6 +17,7 @@ const STACKED := {"card_id": null}
 var _pads: Dictionary = {}      ## "zone:seat:index" -> ZonePad
 var _cards: Node3D
 var _view_seat: int = -1
+var _offered: Dictionary = {}   ## "row:slot" -> the BUY entry the engine offered for it
 
 
 func _ready() -> void:
@@ -45,10 +46,12 @@ static func _key(zone: String, seat: int, index: int) -> String:
 	return "%s:%d:%d" % [zone, seat, index]
 
 
-func refresh(state: Dictionary) -> void:
+func refresh(state: Dictionary, legal: Array = []) -> void:
 	for child in _cards.get_children():
 		child.queue_free()
 
+	# `Targets` is where reading `legal` lives, market slots included -- see `buys` there.
+	_offered = Targets.buys(legal)
 	_show_pile(ZoneLayout.AEDYN, -1, state.get(ZoneLayout.AEDYN, {}))
 	for seat in [0, 1]:
 		var player: Dictionary = state["players"][seat]
@@ -56,6 +59,31 @@ func refresh(state: Dictionary) -> void:
 		for zone in [ZoneLayout.OBSERVATION_DECAY, ZoneLayout.DECK,
 				ZoneLayout.DRAINED, ZoneLayout.DECAY]:
 			_show_pile(zone, seat, player.get(zone, []))
+
+
+## The BUY entry for one Observation slot, or an empty dictionary when the engine offered none.
+## What a click on a market card sends -- the engine's own document, unaltered.
+func buy_entry(seat: int, index: int) -> Dictionary:
+	return _offered.get("%d:%d" % [seat, index], {})
+
+
+## Where one slot sits on the table, or `Vector3.ZERO` when there is no such pad. The other
+## direction of `slot_under`, and it lives beside it for the same reason `Board.project` lives
+## beside `tile_under`: one mapping, both ways, in one place.
+func slot_position(zone: String, seat: int, index: int) -> Vector3:
+	var pad: ZonePad = _pads.get(_key(zone, seat, index))
+	return Vector3.ZERO if pad == null else pad.position
+
+
+## Which slot a point on the table falls in, as `{zone, seat, index}`, or an empty dictionary.
+## The flank's answer to `Board.tile_under`, and it lives here for the same reason: the pads were
+## laid out here, so what they cover is not worked out twice.
+func slot_under(world: Vector3) -> Dictionary:
+	for key in _pads:
+		var pad: ZonePad = _pads[key]
+		if pad.covers(world):
+			return {"zone": pad.zone, "seat": pad.seat, "index": pad.index}
+	return {}
 
 
 ## A pile is a count and, when it is not empty, one face-down card to give the count something to
@@ -90,11 +118,35 @@ func _show_observation(seat: int, contents: Variant, state: Dictionary) -> void:
 		if index >= contents.size():
 			continue
 		var inst: Dictionary = state["instances"].get(contents[index], {})
-		if not inst.is_empty():
-			_place(pad, inst, seat)
+		if inst.is_empty():
+			pad.show_cost(-1, false)
+			continue
+		# Lit when the engine offered a BUY for this slot, dim when it did not. The card still
+		# shows its printed price either way: a player has to see what they are saving FOR.
+		var offered := not buy_entry(seat, index).is_empty()
+		pad.show_cost(_price(state, seat, index), offered)
+		_place(pad, inst, seat).set_dimmed(not offered)
 
 
-func _place(pad: ZonePad, inst: Dictionary, seat: int) -> void:
+## What this seat would pay for a slot, or -1 for a slot with no price.
+##
+## Read off `state.prices` (protocol 2.4), never worked out here. Since Q33 the cross-buy
+## surcharge is waived for a card of your own faction, so the number on the card and the number
+## you pay are different questions and which applies is a rule -- the client showing printed cost
+## plus one would be restating it in GDScript (CLAUDE.md hard rule 1). A god document carries no
+## prices at all, because it has no buyer.
+static func _price(state: Dictionary, row: int, slot: int) -> int:
+	var prices: Variant = state.get("prices")
+	if not (prices is Array) or row >= (prices as Array).size():
+		return -1
+	var of_row: Variant = prices[row]
+	if not (of_row is Array) or slot >= (of_row as Array).size():
+		return -1
+	var due: Variant = of_row[slot]
+	return int(due) if (due is float or due is int) else -1
+
+
+func _place(pad: ZonePad, inst: Dictionary, seat: int) -> CardPiece:
 	var orientation := BoardSpace.flat_basis(maxi(seat, 0))
 	if pad.sideways:
 		orientation = BoardSpace.sideways_basis(pad.mirrored)
@@ -102,3 +154,4 @@ func _place(pad: ZonePad, inst: Dictionary, seat: int) -> void:
 	piece.position = pad.position + Vector3(0.0, 0.02, 0.0)
 	_cards.add_child(piece)
 	piece.show_instance(inst)
+	return piece

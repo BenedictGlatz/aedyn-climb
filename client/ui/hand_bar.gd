@@ -18,6 +18,11 @@ extends HBoxContainer
 ## A card in hand was selected, or deselected -- in which case `iid` is "".
 signal card_picked(iid: String)
 
+## The pointer came to rest over a card in hand. The CARD id, not the instance: what this feeds is
+## the inspector, and the inspector shows a printed face. Cards in hand are Controls and eat the
+## mouse, so the motion never reaches the board's handler -- the bar has to say so itself.
+signal card_hovered(card_id: String)
+
 ## How tall a card in hand is, as a fraction of the viewport, so the hand keeps its proportion when
 ## the window is resized.
 const HEIGHT_FRACTION := 0.19
@@ -103,6 +108,7 @@ func _slot(iid: String, inst: Dictionary, offered: bool) -> Control:
 	# only fires when it comes back up inside the control -- which is never, for a card dragged
 	# out onto the board.
 	button.button_down.connect(_on_pressed.bind(iid))
+	button.mouse_entered.connect(card_hovered.emit.bind(str(inst.get("card_id", ""))))
 	slot.add_child(button)
 	_place(slot)
 	_fill(button, str(inst.get("card_id", "")))
