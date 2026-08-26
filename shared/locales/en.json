@@ -542,6 +542,22 @@
   "ui.action.pass": "pass",
   "ui.action.choose": "choose {what}",
 
+  "$comment.decision": "The chain UI (Phase 5 step 10). One prompt per decision kind, keyed by the `decision_kind` vocabulary in lower case, so the bar names a question by looking it up rather than by branching on it. `waiting` is the other seat's copy of the same moment -- a question is open, and it is not yours.",
+  "ui.decision.respond": "Respond?",
+  "ui.decision.order_triggers": "Order your triggers",
+  "ui.decision.choose_targets": "Choose a target",
+  "ui.decision.choose_tile": "Choose a tile",
+  "ui.decision.choose_number": "Choose a number",
+  "ui.decision.choose_consumer": "Choose a Consumer",
+  "ui.decision.waiting": "Opponent is deciding…",
+  "ui.decision.pass": "Pass",
+  "ui.decision.confirm": "That is all",
+
+  "ui.chain.kind_move": "moves",
+  "ui.chain.kind_summon": "is summoned",
+  "ui.chain.kind_strike": "strikes",
+  "ui.chain.kind_effect": "effect {index}",
+
   "ui.choose.targets": "{cards}",
   "ui.choose.number": "{number}",
   "ui.choose.order": "trigger order {order}",

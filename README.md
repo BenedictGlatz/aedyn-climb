@@ -21,6 +21,7 @@ to *run* the thing.
 | Play a full game against the greedy bot, in the terminal | `engine/tools/play.py` | **works** |
 | Watch a bot game, turn by turn | `engine/tools/watch_game.py` | **works** |
 | Move, summon, strike and feed Fruit in Godot, by dragging | server + client | **works** |
+| Answer a chain: respond to a Strike, pick a target or a tile | server + client | **works** |
 | Buy from the Observation, in Godot | server + client | **works** |
 | Spend the refresh valve, or exhaust a card for Root, in Godot | server + client | not yet (Phase 5, step 11) |
 | Play in a browser | web export | not yet (Phase 5, step 12) |
@@ -78,7 +79,7 @@ rather than a list copied into this file that then falls behind it. Today that i
 `pytest jsonschema openpyxl pillow`; if your pip is older than 25.1 it has no `--group`, so
 install those four by name and check back here when a test starts erroring on an import.
 
-484 tests, and a green run should report **no skips**. Two things cause a skip and neither is
+488 tests, and a green run should report **no skips**. Two things cause a skip and neither is
 optional: **Godot not on PATH** (step 5) skips the GDScript-side checks, and **Pillow missing**
 skips `test_frame_art.py`, which is the guard that re-derives the card frame's geometry from the
 PNG. A missing test dependency does not fail — it disappears, which is why the "no skips" line is
@@ -172,6 +173,8 @@ godot --path client -- --drag-hand=1:2,0 --shot=t.png       # drag the 2nd card 
 godot --path client -- --tap=2,0 --tap=2,1 --shot=t.png     # the click path instead of the drag
 godot --path client -- --server=ws://127.0.0.1:8766         # a server other than the default
 godot --path client -- --fixture=position.json --shot=t.png # a position from a file, no server
+godot --path client -- --fixture=p.json --answer=Pass        # answer the open question
+godot --path client -- --fixture=p.json --order=1,0           # order two waiting triggers
 ```
 
 `--shot` is how a rendering change gets checked without a human looking at a window, and
@@ -183,8 +186,21 @@ terminal.
 
 `--fixture` takes a `{"state": ..., "legal": ...}` file -- the two halves of a STATE message, so
 it is the same document the socket would have delivered. It is how a position a real game would
-take twenty turns to reach gets onto the screen, and the Phase 2 examples in
-`shared/protocol/examples/` are readable this way.
+take twenty turns to reach gets onto the screen. The Phase 2 examples in
+`shared/protocol/examples/` are states without a `legal` list, so they are turned into fixtures
+first:
+
+```bash
+python engine/tools/make_fixture.py shared/protocol/examples/state_strike_response.json
+python engine/tools/make_fixture.py shared/protocol/examples/state_order_triggers.json
+godot --path client -- --fixture=fixtures/state_strike_response.json
+```
+
+It redacts the state to the seat that is being asked and asks the engine what that seat may say,
+which is exactly what a STATE message carries. The result lands in `client/fixtures/`, which is
+gitignored: it is a build product of an example and the engine, and rebuilding it is one command.
+`--answer` is then the round trip -- `Pass`, or the printed word on any chip in the bar -- and
+`--order` is the same for a list of waiting triggers.
 
 **What to do with the mouse.**
 
@@ -221,6 +237,22 @@ table, so both open -- and hovering a card in there feeds the panel on the right
 else. Click anywhere outside, press the pile again, or hit Escape to close it. The **Sproutbag**
 and the **Aedyn** do not open, and not because the client refuses: their contents are never sent,
 so there is nothing to open.
+
+**The chain.** Down the left, whenever anything is waiting to resolve: one card per link, newest
+at the top, because the last thing added is the first to happen. A blue rim is yours and a red one
+is the opponent's.
+
+* When something is added, you are asked **Respond?** if you have anything Quick to answer with.
+  Feed a Quick Fruit exactly as you would on your own turn -- drag it onto the card that should
+  eat it -- or press **Pass**. Nobody is asked when they have nothing that could answer, so a
+  window you never see is a window you had no move in.
+* Where an effect has to ask you something -- **choose a target**, **choose a tile**, **choose a
+  number** -- the question is printed under the phase bar and the answers are lit on the board or
+  offered as chips beside it. Clicking one answers. Nothing else on the board is legal until you
+  have, which is the engine's doing rather than the client's.
+* **Waiting triggers** are the second list. They fired while the chain was resolving and go on
+  together afterwards; where two of yours fire at once you click them in the order you want them
+  to happen.
 
 **Reading a card.** Hover anything face up -- a creature, a card in hand, a card in the market --
 and it appears full size on the right after a moment. Point somewhere else and it goes, so what is

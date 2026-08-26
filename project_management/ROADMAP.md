@@ -742,9 +742,9 @@ judgement; nothing else can do them.
         turned out to be rules rather than rendering, and both are written up in
         `closed-questions.md` (Q59, Q60) rather than here. See below.
 
-10. - [ ] **Chain / priority window UI** — the part players will find confusing, and the part the
-        protocol reserved shape for since Phase 2. *Done when:* a Quick Fruit can be played in
-        response to a Strike, and both windows in the Phase 2 fixtures are reachable by hand.
+10. - [x] **Chain / priority window UI** — the part players will find confusing, and the part the
+        protocol reserved shape for since Phase 2. Both done-conditions met, and the second one
+        needed a tool: see below.
 11. - [ ] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
         socket. *Done when:* a game reaches a winner without touching the terminal.
 12. - [ ] **Web export, verified in a browser.** Compatibility renderer only.
@@ -1069,6 +1069,66 @@ to a card of your own faction, which is the half of Q17 that had never been paid
 *price* onto the wire with it (protocol 2.4): once the number on the card and the number you pay
 come apart, which one applies is a rule, and a client adding 1 to the opponent's row would be
 holding it. The market slot now prints `state.prices[row][slot]` and works out nothing.
+
+### Step 10: the responses were already built, and the questions were not
+
+The step that was expected to be the hardest in the client split cleanly in two, and only one half
+was new.
+
+**A RESPOND window needed almost nothing.** The Quick effects a player may add to a chain arrive as
+ordinary `EAT_FRUIT` and `ACTIVATE` entries with an actor, so the hand lights them and a drag
+plays them exactly as on an ordinary turn -- which is what the engine enumerating responses into
+the same `legal` list was always for. What was missing was the `PASS` and the fact that a window
+was open at all. Dragging a Quick Fruit onto the card being struck was working before a line of
+step 10 was written; nothing on screen said it could be.
+
+**The questions were the real work, and there are six of them.** A client that could only ever be
+asked things it answers with a card and a tile stops dead on a `CHOOSE_NUMBER`, and a seat that
+cannot answer is a game that cannot continue -- so the bar is the general case rather than the two
+kinds the fixtures cover. `decision_bar.gd` prints what is being asked and offers whatever
+`legal_answers.py` enumerated, sorted **by the shape of the payload rather than by the kind of
+question**: one CHOOSE answers all six, so a table mapping kind → payload would be the engine's
+rule about what answers what, written a second time in GDScript.
+
+**A question outranks a selection.** While one is open, the lit squares belong to the question and
+not to a card the player picked up -- which is the engine's own doing, since nothing else is legal
+until it is answered. That is one branch in `targeting.gd` and it is why answering a
+`CHOOSE_TARGETS` is a click on the card, where the player is already looking, rather than a list
+of names in a panel. A candidate that is *not* on the field -- in a Drained Zone, in a hand -- has
+no tile to light and gets a chip in the bar instead. Both send the same document.
+
+**One rule was needed that no card in the set exercises.** `up_to 2` offers one-card and two-card
+answers, so the first click cannot be the whole reply; every question actually in the First Set is
+`exactly 1`, where waiting for a confirmation would cost two clicks for nothing. So a click sends
+when the pick matches an answer **that no larger answer extends**, and otherwise waits for a
+*That is all* chip -- read off the offered list by `Chain.extendable`, which knows nothing about
+cards. It is probed in the test rather than played into, because a rule that only runs on a card
+nobody has written yet is a rule nobody has tested.
+
+**The triggers are answered where they are drawn.** Ordering simultaneous triggers is the one
+question whose answer is "these, in this order", so the list IS the question and clicking down it
+is the answer; `chain_view.gd` sends as soon as what has been clicked is one of the permutations
+the engine offered. The chain itself is drawn **newest at the top**, because Q23 resolves from the
+back and a list that put the oldest first would read as a queue -- exactly the wrong mental model.
+
+**The second done-condition needed a tool, and it is worth recording why.** "Both windows in the
+Phase 2 fixtures are reachable by hand" could not be done: those fixtures are god-perspective
+states with no `legal` list, and a client is only ever handed the two together.
+`engine/tools/make_fixture.py` is the missing half -- it redacts a state to **the seat being
+asked** (a RESPOND window belongs to whoever was offered it, not to seat 0) and asks the engine
+what that seat may say. Its output is gitignored: a build product of an example and the engine,
+where a checked-in copy would be one more thing to keep in step.
+
+`--answer=Pass` and `--order=1,0` are the terminal handles for the two, in the family of `--press`
+and `--select`, and for the same reason: answering is the half of this step no screenshot can
+reach. `test_chain_ui.py` is the data-side check -- the two fixtures plus **the first position of
+each decision kind a greedy self-play game walks into**, since a question nobody has ever played
+into is a question nobody has tested.
+
+**Step 10's own prerequisite, done first:** `main.gd`'s growth was all command-line handling, so
+the arguments, their documentation and `--shot` moved to `cli.gd`. The split is by kind rather
+than by size -- `cli.gd` knows what an argument is called, `gestures.gd` knows what a gesture
+does, and `main.gd` keeps the wiring and the WHEN.
 
 ### Three ways the same gesture failed, none of them the gesture
 

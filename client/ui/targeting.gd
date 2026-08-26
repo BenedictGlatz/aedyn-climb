@@ -34,6 +34,7 @@ var _hand: HandBar
 var _routes: RouteView
 var _inspector: Inspector
 var _piles: PileView
+var _decision: DecisionBar
 
 var _state: Dictionary = {}
 var _legal: Array = []
@@ -44,13 +45,14 @@ var _aiming := false
 
 
 func _init(board: Board, hand: HandBar, routes: RouteView, inspector: Inspector,
-		piles: PileView) -> void:
+		piles: PileView, decision: DecisionBar) -> void:
 	name = "Targeting"
 	_board = board
 	_hand = hand
 	_routes = routes
 	_inspector = inspector
 	_piles = piles
+	_decision = decision
 
 
 func _ready() -> void:
@@ -101,6 +103,11 @@ func _press(position: Vector2) -> void:
 		_routes.clear()
 		return
 	var tile := _board.tile_under(position)
+	if _decision.owns_board() and _offered().has(tile):
+		# A question is open and this square is one of its answers. Nothing is selected and nothing
+		# is aimed: the click IS the answer, and whether it completes one is the bar's business.
+		_decision.pick_tile(tile)
+		return
 	if tile == Board.OFF_BOARD:
 		if _open_pile(position):
 			return
@@ -181,8 +188,14 @@ func _send(entry: Dictionary) -> void:
 	action_chosen.emit(entry)
 
 
-## The tiles offered for the selection, as `Vector2i -> Array` of legal entries.
+## The tiles offered right now, as `Vector2i -> Array` of legal entries.
+##
+## **A question outranks a selection.** While the engine is waiting on an answer that names a card
+## or a square, those are the only squares on the table that mean anything -- everything else is
+## illegal until it is answered, which is the engine's own doing and not a rule invented here.
 func _offered() -> Dictionary:
+	if _decision.owns_board():
+		return _decision.board_tiles()
 	if _selected == "":
 		return {}
 	return Targets.for_actor(_legal, _state, _selected)
@@ -197,6 +210,10 @@ func _on_state_received(state: Dictionary, legal: Array) -> void:
 	_routes.clear()
 	if not _state.get("instances", {}).has(_selected):
 		_selected = ""
+	# Told rather than connected to the socket, and told FIRST: what lights depends on whether a
+	# question is open, so a bar still holding the last state would light the last question's
+	# squares for one frame. The hand is driven from here for the same reason.
+	_decision.show_decision(state, legal)
 	_hand.show_hand(state, legal)
 	if preselect != "":
 		_selected = preselect
@@ -223,6 +240,11 @@ func _select(iid: String) -> void:
 
 
 func _refresh() -> void:
+	if _decision.owns_board():
+		# No selection while a question is open: the lit squares belong to the question rather
+		# than to a card the player picked up, so there is nothing for the ring to mark.
+		_board.light(_offered())
+		return
 	if _selected == "":
 		_board.light({})
 		return

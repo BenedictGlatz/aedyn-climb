@@ -17,3 +17,7 @@ export_presets.cfg
 # are evidence for a change, not part of it.
 /*.png
 /*.png.import
+
+# `{state, legal}` positions built by engine/tools/make_fixture.py for `--fixture=`. A build
+# product of a protocol example and the engine, so regenerating beats keeping a copy in step.
+/fixtures/
