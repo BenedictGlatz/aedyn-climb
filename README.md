@@ -20,12 +20,13 @@ to *run* the thing.
 |---|---|---|
 | Play a full game against the greedy bot, in the terminal | `engine/tools/play.py` | **works** |
 | Watch a bot game, turn by turn | `engine/tools/watch_game.py` | **works** |
-| See the board in Godot | server + client | **renders**, not yet clickable |
+| See the board in Godot, and what you may do with a card | server + client | **renders**, not yet playable |
 | Play in a browser | web export | not yet (Phase 5, step 12) |
 
-The Godot client currently **draws** the board and cannot be **played**: clicking a card does
-nothing, because targeting is driven by the engine's `legal` list and that is step 9. If you want
-to actually play the game right now, use the terminal. See
+The Godot client **draws** the board and the hand, and selecting a card lights the tiles the engine
+offered for it. It still cannot be **played**: clicking a lit tile sends nothing, because two routes
+to one square cost different movement and choosing between them for you would be a rule in the
+client. That is step 11. To actually play right now, use the terminal. See
 [`project_management/ROADMAP.md`](project_management/ROADMAP.md) for what is being built next.
 
 ---
@@ -33,6 +34,12 @@ to actually play the game right now, use the terminal. See
 ## Prerequisites, in order
 
 Run everything from the repo root. Each step has the check that it worked.
+
+**If you use a virtualenv, activate it first and install into it.** `aedyn_climb` is a source tree,
+so `conftest.py` puts it on the path for pytest and nothing puts it there for anything else --
+which means the tests can pass in a venv that cannot start the server. `ModuleNotFoundError: No
+module named 'aedyn_climb'` from `engine.server.app` is step 2 having been run against a different
+interpreter.
 
 **1. Python 3.12 or newer**
 
@@ -57,7 +64,7 @@ python -m pip install pytest jsonschema openpyxl
 python -m pytest -q
 ```
 
-419 tests, and a green run should report **no skips**. A skip means Godot is not on PATH — see
+464 tests, and a green run should report **no skips**. A skip means Godot is not on PATH — see
 step 5.
 
 **That is everything you need for the terminal game.** The rest is only for the Godot client.
