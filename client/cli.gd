@@ -10,24 +10,27 @@
 ##
 ##     godot --path client -- --seat=1
 ##     godot --path client -- --server=ws://127.0.0.1:8766
-##     godot --path client -- --fixture=position.json --shot=board.png
-##     godot --path client -- --shot=board.png
-##     godot --path client -- --select=p0_harvester --shot=board.png
-##     godot --path client -- --press=movement --shot=board.png
-##     godot --path client -- --drag=2,0:2,1 --shot=board.png
-##     godot --path client -- --drag-hand=0:2,0 --shot=board.png
-##     godot --path client -- --tap=2,0 --tap=2,1 --shot=board.png
-##     godot --path client -- --tap-market=0,0 --shot=board.png
-##     godot --path client -- --point=2,0 --shot=board.png
-##     godot --path client -- --point-market=0,1 --shot=board.png
-##     godot --path client -- --pile=drained,0 --shot=board.png
-##     godot --path client -- --select=p0_beetle --activate=0 --shot=board.png
-##     godot --path client -- --refresh=1 --shot=board.png
-##     godot --path client -- --fixture=fixtures/strike.json --answer=Pass --shot=board.png
-##     godot --path client -- --fixture=fixtures/triggers.json --order=1,0 --shot=board.png
-##     godot --path client -- --gallery --page=1 --shot=cards.png
-##     godot --path client -- --gallery --card=coral_koi_dragon --shot=one.png
+##     godot --path client -- --fixture=position.json --shot=shots/board.png
+##     godot --path client -- --shot=shots/board.png
+##     godot --path client -- --select=p0_harvester --shot=shots/board.png
+##     godot --path client -- --press=movement --shot=shots/board.png
+##     godot --path client -- --drag=2,0:2,1 --shot=shots/board.png
+##     godot --path client -- --drag-hand=0:2,0 --shot=shots/board.png
+##     godot --path client -- --tap=2,0 --tap=2,1 --shot=shots/board.png
+##     godot --path client -- --tap-market=0,0 --shot=shots/board.png
+##     godot --path client -- --point=2,0 --shot=shots/board.png
+##     godot --path client -- --point-market=0,1 --shot=shots/board.png
+##     godot --path client -- --pile=drained,0 --shot=shots/board.png
+##     godot --path client -- --select=p0_beetle --activate=0 --shot=shots/board.png
+##     godot --path client -- --refresh=1 --shot=shots/board.png
+##     godot --path client -- --fixture=fixtures/strike.json --answer=Pass --shot=shots/board.png
+##     godot --path client -- --fixture=fixtures/triggers.json --order=1,0 --shot=shots/board.png
+##     godot --path client -- --gallery --page=1 --shot=shots/cards.png
+##     godot --path client -- --gallery --card=coral_koi_dragon --shot=shots/one.png
 ##     godot --path client -- --plain-cards
+##
+## **In a browser there is no command line, so the query string is one** -- `?seat=1` is `--seat=1`
+## and `?seat=1&server=ws://10.0.0.4:8766` is both. See `arguments()`.
 ##
 ## `--shot` exists because a rendering step cannot be checked by a test that never draws anything,
 ## and every remaining Phase 5 step is a rendering step. `--gallery` is step 7's version of that: it
@@ -43,16 +46,59 @@ const SHOT_SETTLE_SECONDS := 1.5
 
 ## A bare switch: `--gallery`, `--plain-cards`.
 static func flag(name: String) -> bool:
-	return name in OS.get_cmdline_user_args()
+	return name in arguments()
 
 
 ## A `--prefix=value` argument, or `fallback` when it was not given. First one wins; the gestures
 ## are the only arguments that may repeat, and they are read in order by `Gestures.drive`.
 static func option(prefix: String, fallback: String) -> String:
-	for argument in OS.get_cmdline_user_args():
+	for argument in arguments():
 		if argument.begins_with(prefix):
 			return argument.trim_prefix(prefix)
 	return fallback
+
+
+## Everything this run was given, whatever it was given it by.
+##
+## **In a browser the query string IS the command line.** A web build has no argv at all, so
+## `--seat=1` -- the argument the second player in a hotseat needs, and the one step 13 needs to
+## point a client at another machine -- had nowhere to be typed. `?seat=1&server=ws://host:8766`
+## becomes `--seat=1 --server=ws://host:8766` and everything downstream is unchanged.
+##
+## This is configuration rather than rules: which seat to ask the server for and which server to
+## ask are facts about this connection, not about the game (hard rule 1 is untouched -- the answer
+## still comes back from the engine, and a seat the server will not give is refused there).
+##
+## A real command line still wins where there is one, so `--shot` and the rest are unaffected on
+## desktop; the two are concatenated rather than one replacing the other so that a `godot --path
+## client` run behaves identically to before.
+static func arguments() -> PackedStringArray:
+	var given := OS.get_cmdline_user_args()
+	if not OS.has_feature("web"):
+		return given
+	var found := PackedStringArray()
+	found.append_array(given)
+	found.append_array(_from_query())
+	return found
+
+
+## The browser's `?a=1&b=2`, as `--a=1 --b=2`. A bare `?gallery` becomes the flag `--gallery`, so
+## the switches work too.
+##
+## `JavaScriptBridge` only exists on the web, which is why the caller checks the feature rather
+## than this catching an error: on desktop there is no browser to have a location.
+static func _from_query() -> PackedStringArray:
+	var query := str(JavaScriptBridge.eval("window.location.search.substring(1)", true))
+	var built := PackedStringArray()
+	for pair in query.split("&", false):
+		var at := pair.find("=")
+		# Decoded, because a `--server=ws://host:8766` in a URL arrives percent-encoded.
+		if at < 0:
+			built.append("--%s" % pair.uri_decode())
+		else:
+			built.append("--%s=%s" % [pair.substr(0, at).uri_decode(),
+				pair.substr(at + 1).uri_decode()])
+	return built
 
 
 ## Render one frame to a PNG and quit.

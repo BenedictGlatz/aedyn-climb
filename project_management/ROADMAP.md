@@ -692,9 +692,15 @@ judgement; nothing else can do them.
         since `engine/pyproject.toml` already declares `packages = ["src/aedyn_climb"]` and that
         is what the declaration was for. With it, `python -m engine.server.app --help` works from
         the repo root with no `sys.path` bootstrap at all.
-3. - [ ] **Web export templates for 4.7**, downloaded early because it is a slow download and
-        step 12 is where it would otherwise block.
-        *Done when:* *Editor → Manage Export Templates* lists 4.7 as installed.
+3. - [x] **Web export templates for 4.7.** All seven web templates are installed. It did block
+        step 12, exactly as predicted, and in a way worth writing down: **4.7's template manager
+        downloads templates individually, and the release publishes no individual templates.**
+        There is one asset, the 1.28 GB `.tpz`, and the manager pulls members out of it over HTTP
+        range requests -- which is why six arrived and `web_nothreads_release.zip` failed on its
+        own, and why retrying and changing mirrors did nothing (there is one mirror, and the asset
+        behind it was fine). The fix was to do the same thing by hand: read the zip's central
+        directory over ranges and take the one member, ~10 MB instead of 1.28 GB. If another
+        template ever fails the same way, that is the cheap route rather than *Install from File*.
 
 **The client**
 
@@ -757,11 +763,16 @@ judgement; nothing else can do them.
         feel right* better than passing a device does). It is not a client change: `Session`
         already applies actions and `GreedyBot` already exists, so it is the server acting for
         seat 1 on its turn, and it belongs where the opponent question actually lives.
-12. - [ ] **Web export, verified in a browser.** Compatibility renderer only.
-        *Done when:* the exported build plays a full hotseat game in a browser.
+12. - [x] **Web export, verified in a browser.** Compatibility renderer only. Two tabs against one
+        server play from both sides -- which is also the first half of step 13, since a tab is a
+        connection. The preset is a build product written by `engine/tools/make_export_preset.py`,
+        and the export exposed one real gap: **a browser has no command line.** See below.
 13. - [ ] **Network**: one seat per connection, two machines. The server already cannot tell the
         difference. *Done when:* two browsers finish a game against each other.
-14. - [ ] **Ship to playtesters** — owner. Tag it `playtest-v0.1`.
+14. - [ ] **Ship to playtesters** — owner. Tag it `playtest-v0.1`. **The download is ~124 MB and
+        about 80 MB of that is card art imported losslessly** — see step 12's write-up. Decide the
+        texture compression before handing anybody a URL, since it is the one thing a playtester
+        meets before the game.
 
 ### Step 6: the board is 3D, and the camera carries the seat
 
@@ -1255,6 +1266,47 @@ the second file was the way to lose that quietly.
 **spent** position next to the fresh one. A client that drew a chip on every market card looks
 right for the first refresh of a turn and offers an illegal action for the rest of it, so the case
 that proves the rule is the one where the answer is nothing.
+
+### Step 12: the browser has no command line, and the pck is mostly art
+
+Two tabs against one server play from both sides. The export itself was uneventful -- the project
+has been Compatibility-only since step 6, so there was nothing to convert -- and everything
+interesting was around it.
+
+**A browser has no argv, and `--seat=1` is how the second player joins.** That is not a cosmetic
+gap: without it a web build can only ever be seat 0, so two tabs both ask for the same seat and
+the second is refused. `Cli.arguments()` therefore reads the query string on web -- `?seat=1`
+becomes `--seat=1`, and `?server=` with it, which step 13 needs anyway. It is worth being clear
+that this is **configuration and not a rule**: which seat to ASK for and which server to ask are
+facts about a connection, and the engine still refuses a seat it will not give. `gestures.gd`
+reads through the same function, so `?drag=2,0:2,1` works too -- the one handle that matters when
+something goes wrong only in a browser.
+
+**The preset is a build product, and the tool is the record.** `export_presets.cfg` is gitignored
+because it can hold signing credentials for other platforms, and that blanket rule is the right
+one -- so `engine/tools/make_export_preset.py` holds the settings instead, with `--check` to say
+whether the file on disk has drifted. It drifts by the editor rewriting it, which happens the
+moment anybody opens the export dialog.
+
+**Thread support is off deliberately.** Godot's threaded web build needs `SharedArrayBuffer`,
+which the HOST enables by sending cross-origin isolation headers. itch.io has a checkbox; GitHub
+Pages cannot send them at all and neither can `python -m http.server`. Off means the build runs
+anywhere, which is what made this step checkable before picking a host -- and it is why the
+single-threaded template was worth chasing when its download failed.
+
+**Screenshots were being packed into the build.** `--shot=` resolves relative to the PROJECT
+rather than to the terminal, so every render ever taken landed in `client/`, was imported as a
+texture, and was packed by `export_filter="all_resources"`. Ninety of them, plus eighty-seven
+orphaned `.import` stubs for renders long since deleted. They now go in `client/shots/`, which
+carries a **`.gdignore`** so Godot does not import them at all -- the folder is tracked and its
+contents are not. The client's own `tests/*.gd` were shipping too, and are now excluded.
+
+**What that left is the number step 14 has to deal with: the pck is 86 MB, and about 80 MB of it
+is card art.** Forty-five faces at ~2 MB each, from source webp totalling 14 MB -- the inflation
+is the import setting, not the artwork, because Godot's default 2D import is lossless. With the
+37.7 MB wasm that is a ~124 MB download for a playtester. The lever is those textures' compression
+mode, which trades card legibility against download size and is the owner's call rather than a
+cleanup; it is not a structural problem and nothing about it blocks step 13.
 
 ### Three ways the same gesture failed, none of them the gesture
 

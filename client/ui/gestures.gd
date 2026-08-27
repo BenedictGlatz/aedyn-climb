@@ -102,7 +102,10 @@ static func drive(board: Board, hand: HandBar) -> void:
 	# taken now lands at the top-left corner of the screen, which looks exactly like a gesture
 	# handler that ignores the hand.
 	await board.get_tree().process_frame
-	for argument in OS.get_cmdline_user_args():
+	# `Cli.arguments()` rather than `OS.get_cmdline_user_args()`, so a gesture can be driven in a
+	# browser too -- a web build has no argv, and `?drag=2,0:2,1` is how you reproduce something
+	# there that only goes wrong there.
+	for argument in Cli.arguments():
 		if argument.begins_with("--drag="):
 			# Split on ":" rather than something arrow-shaped: a ">" in an argument is a
 			# redirection to most shells, and quoting it is a trap for whoever copies the line.

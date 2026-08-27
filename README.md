@@ -25,7 +25,8 @@ to *run* the thing.
 | Buy from the Observation, in Godot | server + client | **works** |
 | Exhaust a card for Root, or use a once-per-turn effect | server + client | **works** |
 | Spend the refresh valve, in Godot | server + client | **works** |
-| Play in a browser | web export | not yet (Phase 5, step 12) |
+| Play in a browser | web export | **works** |
+| Play across two machines | network | not yet (Phase 5, step 13) |
 
 The Godot client draws the board and your hand, lights the tiles the engine offered for whatever
 you are pointing at, and **acts**: pick a card up and drop it where you want it, or click it and
@@ -160,21 +161,21 @@ knows to wait.
 ```
 godot --path client                        # seat 0
 godot --path client -- --seat=1            # the other seat
-godot --path client -- --shot=board.png    # render once to a PNG and quit
+godot --path client -- --shot=shots/board.png    # render once to a PNG and quit
 godot --path client -- --plain-cards       # card frames without the decoration (F2 toggles)
-godot --path client -- --select=p0_harvester --shot=t.png   # with a card selected
-godot --path client -- --select=p0_beetle --activate=0 --shot=t.png  # press its first effect chip
-godot --path client -- --press=movement --shot=t.png        # enter a Step, then render
-godot --path client -- --tap-market=0,0 --shot=t.png        # click the first card in your row
-godot --path client -- --refresh=0 --shot=t.png             # spend the valve on that slot
-godot --path client -- --point=2,0 --shot=t.png             # hover a card, for the inspector
-godot --path client -- --point-market=0,1 --shot=t.png      # hover a card in the market
-godot --path client -- --pile=drained,0 --shot=t.png        # open a pile beside the board
-godot --path client -- --drag=2,0:2,1 --shot=t.png          # drag a card from one tile to another
-godot --path client -- --drag-hand=1:2,0 --shot=t.png       # drag the 2nd card in hand onto a tile
-godot --path client -- --tap=2,0 --tap=2,1 --shot=t.png     # the click path instead of the drag
+godot --path client -- --select=p0_harvester --shot=shots/t.png   # with a card selected
+godot --path client -- --select=p0_beetle --activate=0 --shot=shots/t.png  # press its first effect chip
+godot --path client -- --press=movement --shot=shots/t.png        # enter a Step, then render
+godot --path client -- --tap-market=0,0 --shot=shots/t.png        # click the first card in your row
+godot --path client -- --refresh=0 --shot=shots/t.png             # spend the valve on that slot
+godot --path client -- --point=2,0 --shot=shots/t.png             # hover a card, for the inspector
+godot --path client -- --point-market=0,1 --shot=shots/t.png      # hover a card in the market
+godot --path client -- --pile=drained,0 --shot=shots/t.png        # open a pile beside the board
+godot --path client -- --drag=2,0:2,1 --shot=shots/t.png          # drag a card from one tile to another
+godot --path client -- --drag-hand=1:2,0 --shot=shots/t.png       # drag the 2nd card in hand onto a tile
+godot --path client -- --tap=2,0 --tap=2,1 --shot=shots/t.png     # the click path instead of the drag
 godot --path client -- --server=ws://127.0.0.1:8766         # a server other than the default
-godot --path client -- --fixture=position.json --shot=t.png # a position from a file, no server
+godot --path client -- --fixture=position.json --shot=shots/t.png # a position from a file, no server
 godot --path client -- --fixture=p.json --answer=Pass        # answer the open question
 godot --path client -- --fixture=p.json --order=1,0           # order two waiting triggers
 ```
@@ -287,15 +288,51 @@ play, the line under it says what that copy is at: `HP 3/4 · Attack 2 (prints 0
 correct picture for the seat that may not act -- see `client/board/targets.gd`, which reads tiles
 out of `legal` and works nothing out for itself.
 
+### Play it in a browser
+
+The same client, exported to WebAssembly. Two commands, from the repo root:
+
+```
+python engine/tools/make_export_preset.py                   # writes client/export_presets.cfg
+godot --headless --path client --export-release "Web" ../build/web/index.html
+```
+
+Then serve `build/web` over HTTP -- a web build cannot be opened from `file://` -- and point a
+browser at it:
+
+```
+python -m http.server 8000 --directory build/web --bind 127.0.0.1
+```
+
+* Seat 0: `http://localhost:8000/`
+* Seat 1: `http://localhost:8000/?seat=1`
+* Another server: `http://localhost:8000/?seat=1&server=ws://127.0.0.1:8767`
+
+**The query string is the command line.** A browser has no argv, so `?seat=1` becomes `--seat=1`
+and every other option works the same way -- which is what lets two tabs be two seats. See
+`Cli.arguments()`.
+
+The export preset is a **build product**: `export_presets.cfg` is gitignored, because it can hold
+signing credentials for other platforms, so the settings live in the tool that writes it.
+`--check` says whether the file on disk still matches, which is the question to ask when an export
+starts behaving oddly -- the Godot editor rewrites that file whenever somebody opens the export
+dialog.
+
+**Export templates.** The export needs Godot's web templates: *Editor → Manage Export Templates →
+Go Online*, then tick **Web** and **Web Single-Threaded** and download. The build is
+single-threaded on purpose -- a threaded web build needs `SharedArrayBuffer`, which the host has to
+enable with cross-origin isolation headers, and neither GitHub Pages nor `python -m http.server`
+can send them.
+
 ### The card gallery
 
 Every card in the set, drawn by the same scene the board uses. It talks to no socket, so the
 server does not need to be running:
 
 ```
-godot --path client -- --gallery --shot=cards.png            # cards 1-24
-godot --path client -- --gallery --page=2 --shot=cards2.png  # and so on, three pages
-godot --path client -- --gallery --card=timid_megalodon --shot=megalodon.png
+godot --path client -- --gallery --shot=shots/cards.png            # cards 1-24
+godot --path client -- --gallery --page=2 --shot=shots/cards2.png  # and so on, three pages
+godot --path client -- --gallery --card=timid_megalodon --shot=shots/megalodon.png
 ```
 
 The card set and the locale reach the client as generated files, because Godot cannot import

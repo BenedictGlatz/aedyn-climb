@@ -13,10 +13,15 @@
 # Can hold signing credentials.
 export_presets.cfg
 
-# `--shot=cards.png` writes relative to where godot was run, which is usually here. Renders
-# are evidence for a change, not part of it.
-/*.png
-/*.png.import
+# `--shot=` resolves relative to the PROJECT, not to the terminal's directory, so renders land
+# in here whatever you type. They are evidence for a change, not part of it.
+#
+# They go in `shots/`, which carries a `.gdignore` so Godot does not import them at all. That is
+# not tidiness: an imported screenshot becomes a .ctex that `export_filter="all_resources"` packs
+# into the web build, and ninety of them were 80 MB of a 93 MB pck. The folder and its `.gdignore`
+# are tracked; what lands in it is not.
+/shots/*
+!/shots/.gdignore
 
 # `{state, legal}` positions built by engine/tools/make_fixture.py for `--fixture=`. A build
 # product of a protocol example and the engine, so regenerating beats keeping a copy in step.
