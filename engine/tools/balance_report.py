@@ -227,7 +227,8 @@ def comparison(connection, run_id: str, against: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--run", required=True)
+    parser.add_argument("--run", default=None,
+                        help="the run to report on; not needed with --list")
     parser.add_argument("--against", default=None, help="a second run to diff against")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--list", action="store_true", help="list the runs and stop")
@@ -236,11 +237,14 @@ def main(argv: list[str] | None = None) -> int:
 
     connection = results_db.connect(args.db)
     if args.list:
+        # Listing is a different question from reporting, so it does not need a run named.
         for row in results_db.runs(connection):
             print(f"{row['run_id']:<28} {row['kind']:<9} {row['matches']:>6} matches  "
                   f"{row['policy0']} vs {row['policy1']}  cards {row['card_set_hash'][:12]}")
         return 0
 
+    if not args.run:
+        parser.error("--run is required unless you are listing")
     lines = header(connection, args.run)
     lines += matrix_table(connection, args.run)
     lines += card_tables(connection, args.run)
