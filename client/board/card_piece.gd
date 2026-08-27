@@ -54,6 +54,12 @@ const OFFERED_COLOUR := {
 }
 const HALO := 1.22
 
+## The halo of a target a RULE is withholding -- slate rather than green or red, because it is
+## neither yours to help nor theirs to hit right now. The card is dimmed with it (see
+## `set_withheld`), which is the same grey the market uses for a card you cannot buy: one
+## vocabulary for "the engine did not offer this", wherever it appears.
+const WITHHELD_COLOUR := Color(0.62, 0.65, 0.72)
+
 ## How much of a card is left when it is dimmed. Used for a market card the engine did not offer
 ## -- the same statement the hand makes by dimming a card with nothing to do, and read off `legal`
 ## by whoever calls it rather than decided here.
@@ -119,6 +125,19 @@ func set_offered(on: bool, mine: bool = true) -> void:
 	_halo.visible = on
 	if on:
 		_halo.material_override = _flat(OFFERED_COLOUR[mine])
+
+
+## Wear the withheld halo: a target the geometry reached and a rule took away. Read out of
+## `blocked` by `board.gd`, never worked out here.
+##
+## It **dims the card as well as ringing it**, because a card covers its own tile -- the hatched
+## square underneath is invisible behind the very card it is about, which is the lesson step 9
+## learned about strike targets and it applies twice as hard to a state that means "not this one".
+func set_withheld(on: bool) -> void:
+	if on:
+		_halo.visible = true
+		_halo.material_override = _flat(WITHHELD_COLOUR)
+	set_dimmed(on)
 
 
 ## Grey the card out. Set from `legal` by whoever owns the pile it is in -- this node knows what

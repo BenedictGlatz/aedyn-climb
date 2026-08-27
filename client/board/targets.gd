@@ -134,6 +134,31 @@ static func for_actor(legal: Array, state: Dictionary, iid: String) -> Dictionar
 	return tiles
 
 
+## The tiles a rule is WITHHOLDING from one selected instance, as `Vector2i -> Array` of the
+## blocked entries that land there. The same shape as `for_actor`, read out of `blocked` instead
+## of `legal`.
+##
+## **Transcription again, and here it matters most.** Which tiles an attacker "could normally
+## reach" is geometry and why one of them is not on offer is the engine's two-stage narrowing --
+## a client working out either would be holding a rule (hard rule 1), and one guessing at the
+## reason would be inventing it. Both arrive already answered, in the same frame as `legal`, so
+## the offered and the withheld can never be a state apart.
+static func withheld(blocked: Array, state: Dictionary, iid: String) -> Dictionary:
+	var tiles: Dictionary = {}
+	for entry in blocked:
+		var action: Dictionary = entry.get("action", {})
+		var shape: Dictionary = SHAPES.get(str(action.get("type", "")), {})
+		if not shape.has("actor") or str(action[shape["actor"]]) != iid:
+			continue
+		var tile: Variant = _tile_of(action, shape, state)
+		if tile == null:
+			continue
+		if not tiles.has(tile):
+			tiles[tile] = []
+		tiles[tile].append(entry)
+	return tiles
+
+
 ## Where one action points, or null when it points nowhere on the board.
 static func _tile_of(action: Dictionary, shape: Dictionary, state: Dictionary) -> Variant:
 	if shape.has("tile"):

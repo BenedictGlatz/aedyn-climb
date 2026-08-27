@@ -26,6 +26,7 @@ var _chain: ChainView = null
 var _decision: DecisionBar = null
 var _outcome: Outcome = null
 var _valve: RefreshValve = null
+var _notice: Notice = null
 
 
 func _ready() -> void:
@@ -45,8 +46,9 @@ func _ready() -> void:
 
 	var fixture := Cli.option("--fixture=", "")
 	if fixture != "":
-		# A position from a file, with no server at all. `{state, legal}` -- the two halves of a
-		# STATE message, which is what makes it the same thing the socket would have delivered.
+		# A position from a file, with no server at all. `{state, legal, blocked}` -- the three
+		# parts of a STATE message, which is what makes it the same thing the socket would have
+		# delivered.
 		_show_fixture(fixture)
 		if shot != "":
 			Cli.capture(self, shot)
@@ -184,8 +186,13 @@ func _build_table() -> void:
 	# The browser keeps this much clear on either side, so it stays centred AND stays off the card
 	# being read. Asked for rather than assumed: the inspector owns its own size.
 	_piles.reserved_right = _inspector.reserved_width()
+	# One transient line, for when the player tries something a rule is withholding. Added after
+	# the browser so a refusal is readable while a pile is open, and before the routes so an aimed
+	# move draws over it rather than under.
+	_notice = Notice.new()
+	$HUD.add_child(_notice)
 	var targeting := Targeting.new(_board, _hand, routes, _inspector, _piles, _decision,
-		activations)
+		activations, _notice)
 	# `--select=p0_harvester` alongside `--shot`, so what a selection lights can be looked at from
 	# a terminal. Without it the only way to photograph a highlight is to click one by hand.
 	targeting.preselect = Cli.option("--select=", "")
@@ -225,7 +232,7 @@ func _open_gallery(page: int) -> void:
 ##
 ## One shot, on the FIRST state: a gesture that fired on every state would act, be told the new
 ## board, and act again.
-func _on_first_state(_state: Dictionary, _legal: Array) -> void:
+func _on_first_state(_state: Dictionary, _legal: Array, _blocked: Array) -> void:
 	Gestures.drive(_board, _hand)
 
 
@@ -239,7 +246,8 @@ func _show_fixture(path: String) -> void:
 	Net.state_received.connect(_on_first_state, CONNECT_ONE_SHOT)
 	# One frame, so the board and the HUD have been sized before anything is drawn into them.
 	await get_tree().process_frame
-	Net.feed(fixture.get("state", {}), fixture.get("legal", []))
+	Net.feed(fixture.get("state", {}), fixture.get("legal", []),
+		fixture.get("blocked", []))
 
 
 func _on_opened() -> void:
@@ -262,12 +270,13 @@ func _on_protocol_mismatch(theirs: String) -> void:
 		% [theirs, Protocol.PROTOCOL_VERSION])
 
 
-func _on_state_received(state: Dictionary, legal: Array) -> void:
-	print("STATE: perspective=%s turn=%s instances=%d legal=%d" % [
+func _on_state_received(state: Dictionary, legal: Array, blocked: Array) -> void:
+	print("STATE: perspective=%s turn=%s instances=%d legal=%d blocked=%d" % [
 		str(state.get("perspective")),
 		str(state.get("turn")),
 		state.get("instances", {}).size(),
 		legal.size(),
+		blocked.size(),
 	])
 	# The board's occupancy, in the form the ASCII renderer can be compared against by eye.
 	for line in _board.debug_grid_lines(state):

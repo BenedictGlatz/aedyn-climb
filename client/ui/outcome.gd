@@ -42,7 +42,7 @@ func _ready() -> void:
 
 ## Redraw from a state. Hidden for the whole game and shown once, which is why nothing here has to
 ## be undone: a `winner` never goes back to null.
-func show_outcome(state: Dictionary, _legal: Array) -> void:
+func show_outcome(state: Dictionary, _legal: Array, _blocked: Array) -> void:
 	var winner: Variant = state.get("winner")
 	visible = winner is float or winner is int
 	if not visible:

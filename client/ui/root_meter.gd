@@ -38,7 +38,7 @@ func _init() -> void:
 
 ## Redraw from a state. A "god" view is nobody's seat and has no Root of its own, which is the
 ## same guard the hand and the steps bar make.
-func show_root(state: Dictionary, _legal: Array) -> void:
+func show_root(state: Dictionary, _legal: Array, _blocked: Array) -> void:
 	var perspective: Variant = state.get("perspective")
 	if not (perspective is float or perspective is int):
 		return

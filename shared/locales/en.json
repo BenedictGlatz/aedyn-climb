@@ -531,6 +531,9 @@
   "ui.activate.cost": "{cost}: {text}",
   "ui.activate.other": "Use this card's effect",
 
+  "$comment.blocked": "The line shown for a target a RULE is withholding -- a Taunt card takes every other target an attacker had, and a board that silently stops offering a move reads as a bug. The keyword arrives as an id and resolves through keyword.*.name, so the server sends no prose; `cards` is the printed name of each card doing the withholding, plural because two Taunts in different directions lock an attacker and neither alone is the reason (Q38).",
+  "ui.blocked.line": "Not a legal target — {keyword} ({cards})",
+
   "$comment.refresh": "The chip on a market slot the refresh valve may be spent on (Phase 5 step 11). It carries no price: the valve's 1 Root is a flat constant in the engine rather than something on the wire the way `prices` is, so a number here would be a second copy of it. The chip appears only when the engine offered the action, which already says it is affordable.",
   "ui.refresh.chip": "Refresh",
 

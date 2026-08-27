@@ -5,6 +5,7 @@ ever needs:
 
     new_game(seed, harvesters, starting_player, bags) -> state
     legal_actions(state)                        -> list of action envelopes
+    blocked_actions(state)                      -> the ones a rule withholds, with why
     apply(state, action)                        -> state
     view(state, player)                         -> state, redacted
 
@@ -19,13 +20,14 @@ from typing import Any, Iterable
 
 from . import chain, setup
 from .apply import IllegalAction, apply as _apply
-from .legal import legal_actions as _legal_actions
+from .legal import blocked_actions as _blocked_actions, legal_actions as _legal_actions
 from .view import view as _view
 
 State = dict[str, Any]
 Action = dict[str, Any]
 
-__all__ = ["new_game", "legal_actions", "apply", "view", "replay", "IllegalAction", "ChainLoop"]
+__all__ = ["new_game", "legal_actions", "blocked_actions", "apply", "view", "replay",
+           "IllegalAction", "ChainLoop"]
 
 ChainLoop = chain.ChainLoop
 
@@ -46,6 +48,11 @@ def new_game(seed: int, harvesters: tuple[str, str] = ("nobb_apprentice", "bronn
 
 def legal_actions(state: State) -> list[Action]:
     return _legal_actions(state)
+
+
+def blocked_actions(state: State) -> list[Action]:
+    """The counterpart of `legal_actions`: what a rule is withholding, and which rule."""
+    return _blocked_actions(state)
 
 
 def apply(state: State, action: Action, *, check: bool = True) -> State:

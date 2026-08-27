@@ -29,13 +29,20 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 uniform vec4 tint : source_color = vec4(0.35, 0.75, 0.95, 1.0);
 uniform float thickness = 0.09;
 uniform float fill = 0.03;
+// Stripes per tile across the rim. 0 is a solid rim; anything else hatches it, which is how the
+// withheld state differs in FORM rather than only in colour.
+uniform float dash = 0.0;
 
 void fragment() {
 	// Distance to the tile edge in UV space: 0 at the centre, 1 at the border.
 	vec2 d = abs(UV - 0.5) * 2.0;
 	float edge = max(d.x, d.y);
 	float border = smoothstep(1.0 - thickness - 0.04, 1.0 - thickness, edge);
-	ALBEDO = tint.rgb * (border + fill);
+	// Diagonal, so the hatching crosses every side of the square rather than running along two of
+	// them and disappearing on the other two.
+	float stripe = step(0.5, fract((UV.x + UV.y) * max(dash, 1.0)));
+	float hatched = mix(1.0, stripe, step(0.001, dash));
+	ALBEDO = tint.rgb * (border * hatched + fill);
 }
 """
 
@@ -62,18 +69,28 @@ const SLAB_COLOUR := Color(0.10, 0.14, 0.18)
 ## both offered by the engine, and opposite intentions. One colour for the pair makes feeding the
 ## enemy Harvester look like feeding your own. An empty offered square is green: no card is
 ## standing on it, so there is no side for it to take.
-const IDLE := {"tint": Color(0.33, 0.62, 0.78, 1.0), "thickness": 0.09, "fill": 0.03}
-const SELECTED := {"tint": Color(1.0, 0.78, 0.25, 1.0), "thickness": 0.16, "fill": 0.14}
-const OFFERED := {"tint": Color(0.40, 1.0, 0.55, 1.0), "thickness": 0.22, "fill": 0.30}
-const OFFERED_ENEMY := {"tint": Color(1.0, 0.42, 0.38, 1.0), "thickness": 0.22, "fill": 0.30}
+## The fifth state, and the newest: a tile the geometry reached that a RULE is withholding -- a
+## Taunt card nearby takes every other target an attacker had. It is the size of an offered tile,
+## because that is the point of it (this square WOULD be a target), hatched and unfilled and grey,
+## because it is not one. Hollow-and-hatched against offered's flood is a difference of form; the
+## grey only agrees with it.
+##
+## Drawn from `blocked`, which the engine sends beside `legal` for exactly this. The client is not
+## working out what would otherwise be reachable -- that is geometry, and geometry is a rule.
+const IDLE := {"tint": Color(0.33, 0.62, 0.78, 1.0), "thickness": 0.09, "fill": 0.03, "dash": 0.0}
+const SELECTED := {"tint": Color(1.0, 0.78, 0.25, 1.0), "thickness": 0.16, "fill": 0.14, "dash": 0.0}
+const OFFERED := {"tint": Color(0.40, 1.0, 0.55, 1.0), "thickness": 0.22, "fill": 0.30, "dash": 0.0}
+const OFFERED_ENEMY := {"tint": Color(1.0, 0.42, 0.38, 1.0), "thickness": 0.22, "fill": 0.30, "dash": 0.0}
+const WITHHELD := {"tint": Color(0.70, 0.72, 0.78, 1.0), "thickness": 0.22, "fill": 0.0, "dash": 14.0}
 
-enum Lit {IDLE, SELECTED, OFFERED, OFFERED_ENEMY}
+enum Lit {IDLE, SELECTED, OFFERED, OFFERED_ENEMY, WITHHELD}
 
 const LOOK := {
 	Lit.IDLE: IDLE,
 	Lit.SELECTED: SELECTED,
 	Lit.OFFERED: OFFERED,
 	Lit.OFFERED_ENEMY: OFFERED_ENEMY,
+	Lit.WITHHELD: WITHHELD,
 }
 
 ## The top face of a slab, in world units above the board plane. Pieces stand on this.

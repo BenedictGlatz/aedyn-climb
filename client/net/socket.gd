@@ -13,10 +13,15 @@
 ## registered as `Net` in project.godot.
 extends Node
 
-## STATE: the seat's own redacted view, plus the actions that seat may take right now. They arrive
-## together deliberately -- asking separately would let a client render one board and offer actions
-## computed against another. An empty `legal` is information: it means wait.
-signal state_received(state: Dictionary, legal: Array)
+## STATE: the seat's own redacted view, the actions that seat may take right now, and the ones a
+## rule is withholding. All three arrive together deliberately -- asking separately would let a
+## client render one board and offer actions computed against another, and `blocked` joins them
+## for the same reason: it is a statement ABOUT this `legal`, and pairing it with an older one
+## would mark a target as withheld that is on offer again.
+##
+## An empty `legal` is information: it means wait. An empty `blocked` is information too: it
+## means nothing was taken away, rather than that nobody looked.
+signal state_received(state: Dictionary, legal: Array, blocked: Array)
 
 ## ERROR: `reason` is a **locale key**, never a sentence. The server owns no prose.
 signal server_error(reason: String)
@@ -90,8 +95,8 @@ func act(action: Dictionary) -> void:
 ## It is here rather than in `main.gd` so that everything downstream -- the board, the hand, the
 ## steps bar, targeting -- is reached by exactly the path a real STATE takes. A fixture that
 ## arrived by some other route would be checking a second wiring that no player ever uses.
-func feed(state: Dictionary, legal: Array) -> void:
-	state_received.emit(state, legal)
+func feed(state: Dictionary, legal: Array, blocked: Array = []) -> void:
+	state_received.emit(state, legal, blocked)
 
 
 ## `WebSocketPeer` is driven by hand -- nothing arrives until `poll()` is called -- so this runs
@@ -144,7 +149,8 @@ func _dispatch(message: Dictionary) -> void:
 	# the wire words live in exactly one place.
 	match kind:
 		Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.STATE]:
-			state_received.emit(message.get("state", {}), message.get("legal", []))
+			state_received.emit(message.get("state", {}), message.get("legal", []),
+					message.get("blocked", []))
 		Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.ERROR]:
 			server_error.emit(str(message.get("reason", "")))
 		_:

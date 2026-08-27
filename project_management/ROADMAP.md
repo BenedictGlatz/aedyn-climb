@@ -1308,6 +1308,62 @@ is the import setting, not the artwork, because Godot's default 2D import is los
 mode, which trades card legibility against download size and is the owner's call rather than a
 cleanup; it is not a structural problem and nothing about it blocks step 13.
 
+### The browser playtest, and the one thing the client could not explain
+
+Two reports out of the first game played in a browser, and they are opposite kinds of problem.
+
+**A hidden tab stopped the game.** Godot's main loop runs on `requestAnimationFrame`, which a
+browser gives a hidden tab none of -- so `_process` stops, `poll()` stops with it, and an
+opponent's whole turn queues in the peer's inbound buffer. That buffer is a **64 KB ring shared by
+every queued packet** rather than a per-packet cap, and STATE frames reach 13 KB, so about five
+fit. Past the end a packet is dropped, and the dropped one is usually the last: the frame that says
+it is your turn. Both seats then wait for each other, which is a deadlock rather than a delay, and
+only a reload cleared it.
+
+The buffer went to 2 MB, which narrows the window. What closes it is **asking again**: the client
+re-sends JOIN when its window is given focus back, and `Session._join` already replied with the
+current state, so this needed no protocol change -- it needed a test, since it had been an accident
+of the implementation and is now something a client depends on. Focus rather than a timer, because
+a poll would heal this bug and hide the next one of its kind, and a client that re-asks on a
+schedule stops being a client that is *told*.
+
+**"Razorback Boar can't attack to the back."** It could: its pattern is all eight directions at
+range 1. A Chomper standing beside it prints Taunt, and Taunt takes every other target away (Q38).
+Not a bug -- but the report is the finding, because **the client had no way to say so.** Which
+squares an attacker could otherwise reach is geometry and why one of them is not offered is
+`combat.py`'s two-stage narrowing, so a client explaining it would be holding two rules at once
+(hard rule 1). The engine knew and the wire had no field for it.
+
+Protocol **2.6** is that field: `blocked`, beside `legal` on the STATE message, carrying the
+actions a rule is withholding and the rule that withholds each. Deliberately not "every illegal
+action" -- that list is enormous and says nothing. This is the narrow case where geometry offered
+something and a rule took it back, which is the only kind a player is surprised by, and a future
+rule of the same shape joins the list rather than getting a field of its own.
+
+Three notes on how it is drawn, each a rule this board has already learned:
+
+- **Form, not colour.** A withheld square is the size of an offered one -- that is the whole point,
+  it WOULD be a target -- but hatched and unfilled where offered floods. The fourth time this
+  client has had to make two states differ in shape as well as hue, after the tiles in step 9, the
+  chips in 9a and the stats in step 11.
+- **The card is greyed as well as ringed**, because a card covers its own tile. Step 9 learned that
+  about strike targets and it bites twice as hard for a state meaning *not this one*.
+- **Said before the mistake, not after.** The report asked for a message on click, and there is one
+  -- but the hatching and the hover line are there from the moment the attacker is picked up, so
+  the usual case is a player who never makes the mis-aimed drag at all.
+
+The sentence is a lookup rather than prose from the server: `reason.keyword` is an id, resolved
+through `keyword.*.name`, which is what makes it German the day there is a German locale.
+`blocked.gd` builds the words and touches no autoload, `withheld.gd` looks the cards up, and
+`targeting.gd` decides when to ask -- the same three-way split as `offered_effects`/`activations`,
+and it is what lets `blocked_check.gd` read every sentence the client prints with no project loaded.
+
+**Two files went over the 300-line rule doing this, and were split rather than allowed to grow.**
+`Occupancy` takes the pure state-reading out of `board.gd` (who stands where, and the ASCII
+comparison), leaving `board.gd` the drawing; `Withheld` takes the withheld lookup out of
+`targeting.gd`. `board.gd` had in fact been over since step 11, which is worth noticing: the limit
+only works if something checks it.
+
 ### Three ways the same gesture failed, none of them the gesture
 
 `--drag`, `--tap` and `--drag-hand` push real events in through `Input.parse_input_event`, so what

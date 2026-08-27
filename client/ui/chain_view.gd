@@ -81,7 +81,7 @@ func _ready() -> void:
 
 ## Redraw from a state. Hidden outright when there is no chain and nothing waiting, which is most
 ## of the game -- an empty column down the side would be furniture.
-func show_chain(state: Dictionary, legal: Array) -> void:
+func show_chain(state: Dictionary, legal: Array, _blocked: Array) -> void:
 	_reading = Chain.read(state, legal)
 	_order.clear()
 	var links: Array = _reading["links"]

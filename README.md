@@ -240,6 +240,16 @@ you out of the market. A slot you may spend it on wears a **Refresh** chip besid
 chip, not the card, since pressing the card buys it. The chip goes when the valve is spent, and it
 never appears over the opponent's row, because the valve is never anyone else's.
 
+**When a target you expected is not offered.** A card the geometry reaches that a *rule* is
+withholding is drawn differently from one that is simply out of range: its square wears a hatched
+grey outline and the card itself greys out. Point at it and the panel on the right says why;
+press it and the same line appears under the board -- *Not a legal target — Taunt (Chomper)*.
+
+The commonest cause is **Taunt**: while a Taunt card is a legal target for your attacker, it is
+the *only* one, and two of them in different directions leave that attacker unable to strike at
+all. Both halves of the explanation come from the engine, which is the point -- what a card could
+otherwise reach is geometry, and the client is not allowed to work either out.
+
 **Looking into a pile.** Click a **Drained** or **Decay** pile beside the board and it opens: the
 cards in it, at a readable size, with the count in the title. Both players' are face up at a
 table, so both open -- and hovering a card in there feeds the panel on the right like anything

@@ -58,6 +58,9 @@ var _wanted: String = ""
 ## The instance under the pointer, when it is a card in play. Empty for a card in hand, in a pile
 ## or in the market: those are printed matter and have nothing live to say.
 var _wanted_instance: Dictionary = {}
+## A sentence about why this card is not a legal target right now, or "". Handed in rather than
+## worked out: `blocked.gd` builds it from what the engine sent.
+var _wanted_note: String = ""
 var _showing: String = ""
 var _frozen := false
 
@@ -100,11 +103,19 @@ func _ready() -> void:
 
 ## Point at a card. An empty id means the pointer is over nothing, and it empties the panel on the
 ## same delay -- see the note above about why that delay is on both directions.
-func point_at(card_id: String, instance: Dictionary = {}) -> void:
-	if _frozen or card_id == _wanted:
+func point_at(card_id: String, instance: Dictionary = {}, note: String = "") -> void:
+	if _frozen or (card_id == _wanted and note == _wanted_note):
 		return
+	# The note is part of the comparison, not just the card: pointing at the same card can mean
+	# something different once it has become a target a rule is withholding, and an early return on
+	# the id alone would leave the old line standing.
+	var only_the_note_changed := card_id == _wanted and note != _wanted_note
 	_wanted = card_id
 	_wanted_instance = instance
+	_wanted_note = note
+	if only_the_note_changed:
+		_timer.start()
+		return
 	if card_id == _showing:
 		# Back on the card already up -- from a gap crossed faster than the delay. Nothing to wait
 		# for and nothing to change, and stopping the timer is what cancels the pending blank.
@@ -131,6 +142,11 @@ func freeze(on: bool) -> void:
 func _on_settled() -> void:
 	_showing = _wanted
 	_live.text = "" if _showing == "" else _live_text(_wanted_instance)
+	if _wanted_note != "":
+		# **The note wins the line.** A player pointing at a card they have just been refused wants
+		# to know why before they want its remaining HP, and the two share one row.
+		_live.text = _wanted_note if _live.text == "" else "%s · %s" % [_live.text, _wanted_note]
+		_live.add_theme_color_override("font_color", CardPiece.WITHHELD_COLOUR)
 	if _showing == "":
 		_card.texture = null
 		return

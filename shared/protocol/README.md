@@ -77,6 +77,34 @@ card of the buyer's own faction.**
 
 Derived data on the wire. That was the exception when it was added and 2.5 made it the rule.
 
+## What 2.6 changed (Phase 5, from a playtest)
+
+One field, on the STATE **message** rather than in the state: **`blocked`**, the actions this seat
+could otherwise take that a rule is withholding, each carrying the rule that withholds it.
+
+It exists because a board that quietly stops offering a move is indistinguishable from a broken
+one. A Taunt card beside an attacker removes every other target it had; the squares simply stopped
+lighting, and the first person to meet that reported it as broken attack range. The engine knew
+why and had no way to say so.
+
+Three things about the shape:
+
+- **The counterpart of `legal`, not a second `legal`.** Nothing consumes it -- `apply` refuses
+  every entry, Phase 6 masks `legal` alone -- and it is deliberately NOT "every illegal action",
+  which is an enormous list that says nothing. It is the narrow case where geometry offered
+  something and a rule took it back, which is the only kind a player is surprised by.
+- **A whole action envelope plus a `reason`**, so a client reads a withheld action exactly as it
+  reads an offered one: same shape, same code path, one field apart.
+- **`reason.sources` is a list**, because the two Taunt rulings differ and one has no single
+  culprit. One Taunt in range names itself; two in different directions lock the attacker entirely
+  (Q38), and blaming either alone would be a sentence that is not true. `reason.keyword` is an id
+  from `keywords.json`, never prose -- the client resolves the word through `keyword.*.name`, the
+  same rule `ERROR.reason` follows.
+
+Both halves are things a client may not compute: what a card could otherwise reach is geometry, and
+why it may not is `combat.py`'s two-stage narrowing. Sending the answer is what keeps hard rule 1
+true of a client that has to explain itself.
+
 ## What 2.5 changed (Phase 5 step 11)
 
 One field, and it **reverses a decision** rather than following one: **`instance.effective`**, what

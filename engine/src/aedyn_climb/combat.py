@@ -39,6 +39,31 @@ def legal_targets(state: State, attacker: str) -> list[str]:
     return reachable
 
 
+def withheld_targets(state: State, attacker: str) -> list[tuple[str, dict[str, Any]]]:
+    """The targets geometry offered that a rule then took away, each with the rule that took it.
+
+    **The client cannot work either half of this out**, which is why it is here. Which cards a
+    pattern reaches is geometry, and why one of them is not offered is this file's two-stage
+    narrowing -- a client reconstructing "normally reachable" would be holding the rule (hard
+    rule 1), and one guessing at the reason would be inventing it. A player who has just been
+    told they cannot hit the card standing next to them reports it as a bug, and did.
+
+    The pairing with `legal_targets` is exact by construction: both start from `_reachable`, so
+    a target is in one list or the other and never in both or neither.
+
+    `sources` is a LIST because the two Taunt cases are different rulings and one of them has no
+    single culprit. One Taunt in range names it; two contradict each other and lock the attacker
+    entirely (Q38), and blaming either one alone would be a sentence that is not true.
+    """
+    reachable = _reachable(state, attacker)
+    allowed = set(legal_targets(state, attacker))
+    taunting = [iid for iid in reachable if effective.has_keyword(state, iid, "TAUNT")]
+    if not taunting:
+        return []
+    return [(iid, {"keyword": "TAUNT", "sources": list(taunting)})
+            for iid in reachable if iid not in allowed]
+
+
 def _reachable(state: State, attacker: str) -> list[str]:
     """Legal targets before Taunt: the printed pattern, the nearest card in each direction,
     friendly fire off, and an exhausted attacker projecting no range at all."""

@@ -20,7 +20,7 @@ from .context import Context
 State = dict[str, Any]
 Action = dict[str, Any]
 
-PROTOCOL_VERSION = "2.5"
+PROTOCOL_VERSION = "2.6"
 
 
 def legal_actions(state: State) -> list[Action]:
@@ -36,6 +36,36 @@ def legal_actions(state: State) -> list[Action]:
 
 def _envelope(player: int, action: Action) -> Action:
     return {"protocol_version": PROTOCOL_VERSION, "player": player, "action": action}
+
+
+def blocked_actions(state: State) -> list[Action]:
+    """Actions the player could otherwise take that a rule is withholding, and which rule.
+
+    **The counterpart of `legal_actions`, and it exists for the player rather than for the
+    engine.** Nothing consumes it: `apply` refuses every entry here, and Phase 6 masks
+    `legal_actions` alone. It is on the wire because a board that quietly stops offering a move
+    looks exactly like a bug -- a Taunt card removes every other target an attacker had, and
+    until this existed nothing could say so. The first person to hit it reported it as one.
+
+    It is deliberately NOT "every illegal action". That list is enormous and says nothing. This
+    one is the narrow case where geometry offered something and a rule took it back, which is the
+    only kind a player is surprised by. Taunt is the one rule with that shape today; a future one
+    belongs in this list rather than in a field of its own, which is why each entry carries its
+    own reason.
+    """
+    player = st.player_to_act(state)
+    if player is None or state["pending"]["decision"] is not None:
+        return []
+    if st.chain_is_open(state):
+        return []
+    found: list[Action] = []
+    for iid, inst in st.field(state):
+        if inst["controller"] != player or not combat.can_strike(state, iid):
+            continue
+        for target, reason in combat.withheld_targets(state, iid):
+            action = {"type": "STRIKE", "attacker": iid, "target": target}
+            found.append(_envelope(player, action) | {"reason": reason})
+    return found
 
 
 # --- responding to a chain -------------------------------------------------------------------

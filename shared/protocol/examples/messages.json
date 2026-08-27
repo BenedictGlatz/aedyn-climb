@@ -1,37 +1,59 @@
 {
   "$comment": "Worked wire messages, one per type. Three of the four are here in full; STATE is represented by its shape only, because a real one embeds an entire state.json document and the examples/ directory already holds six of those. Duplicating one inside a message would make this file a thousand lines that drift from state_opening.json the first time either changes. A real STATE is checked instead by test_protocol_message.py, which plays a session and validates every frame it emits.",
-
   "join": {
-    "protocol_version": "2.5",
-    "message": { "type": "JOIN", "seat": 0 }
+    "protocol_version": "2.6",
+    "message": {
+      "type": "JOIN",
+      "seat": 0
+    }
   },
-
   "act": {
     "$comment": "The action is an action.json envelope, unchanged. The client does not know whether it is legal -- it is asking.",
-    "protocol_version": "2.5",
+    "protocol_version": "2.6",
     "message": {
       "type": "ACT",
       "action": {
-        "protocol_version": "2.5",
+        "protocol_version": "2.6",
         "player": 0,
-        "action": { "type": "BEGIN_STEP", "step": "movement" }
+        "action": {
+          "type": "BEGIN_STEP",
+          "step": "movement"
+        }
       }
     }
   },
-
   "error_not_your_turn": {
     "$comment": "A locale key, never a sentence. The client renders it in the player's language; the server owns no prose.",
-    "protocol_version": "2.5",
-    "message": { "type": "ERROR", "reason": "error.not_your_turn" }
+    "protocol_version": "2.6",
+    "message": {
+      "type": "ERROR",
+      "reason": "error.not_your_turn"
+    }
   },
-
   "state_shape": {
-    "$comment": "What a STATE looks like with the two big fields elided. `state` is a full state.json document with `perspective` set to the receiving seat -- see state_opening_p0.json for a real one -- and `legal` holds whole action envelopes, empty for the seat that may not act.",
-    "protocol_version": "2.5",
+    "$comment": "What a STATE looks like with the big fields elided. `state` is a full state.json document with `perspective` set to the receiving seat -- see state_opening_p0.json for a real one. `legal` holds whole action envelopes and `blocked` holds the ones a rule is withholding, each with the rule that withholds it; both are empty for the seat that may not act. The `blocked` entry below is shown in full because it is the one field here whose shape is not obvious from its name: it is an ordinary action envelope with a `reason` on it.",
+    "protocol_version": "2.6",
     "message": {
       "type": "STATE",
       "state": {},
-      "legal": []
+      "legal": [],
+      "blocked": [
+        {
+          "protocol_version": "2.6",
+          "player": 0,
+          "action": {
+            "type": "STRIKE",
+            "attacker": "p0_razorback_boar",
+            "target": "p1_tharo"
+          },
+          "reason": {
+            "keyword": "TAUNT",
+            "sources": [
+              "p1_chomper"
+            ]
+          }
+        }
+      ]
     }
   }
 }

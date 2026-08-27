@@ -55,7 +55,7 @@ func _init(board: Board) -> void:
 ## Rebuild from a state and its `legal`. Connected straight to the socket rather than driven by
 ## `targeting.gd`: nothing about the valve depends on what is selected, and a chip that came and
 ## went with the selection would be a market action that looked like a card's.
-func show_valve(_state: Dictionary, legal: Array) -> void:
+func show_valve(_state: Dictionary, legal: Array, _blocked: Array) -> void:
 	clear()
 	var offered := Targets.refreshes(legal)
 	var slots: Array = offered.keys()

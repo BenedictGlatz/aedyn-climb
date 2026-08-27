@@ -36,9 +36,13 @@ var _inspector: Inspector
 var _piles: PileView
 var _decision: DecisionBar
 var _activations: Activations
+var _notice: Notice
 
 var _state: Dictionary = {}
 var _legal: Array = []
+## The actions a rule is withholding, straight off the wire beside `legal`. Held for the same
+## reason `legal` is: what lights depends on it, and it is a statement about THIS `legal`.
+var _blocked: Array = []
 ## The selected instance, board or hand, or "" for none.
 var _selected: String = ""
 ## Whether the mouse button is down and a gesture is under way.
@@ -46,7 +50,8 @@ var _aiming := false
 
 
 func _init(board: Board, hand: HandBar, routes: RouteView, inspector: Inspector,
-		piles: PileView, decision: DecisionBar, activations: Activations) -> void:
+		piles: PileView, decision: DecisionBar, activations: Activations,
+		notice: Notice) -> void:
 	name = "Targeting"
 	_board = board
 	_hand = hand
@@ -55,6 +60,7 @@ func _init(board: Board, hand: HandBar, routes: RouteView, inspector: Inspector,
 	_piles = piles
 	_decision = decision
 	_activations = activations
+	_notice = notice
 
 
 func _ready() -> void:
@@ -75,7 +81,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			# instance goes with the id, so a card in play can be shown what it is AT as well as
 			# what it prints; a market card answers with an empty dictionary and gets neither.
 			_inspector.point_at(_board.card_id_under(event.position),
-				_board.instance_under(event.position))
+				_board.instance_under(event.position),
+				_reason_at(_board.tile_under(event.position)))
 		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
@@ -129,6 +136,13 @@ func _press(position: Vector2) -> void:
 		_aiming = true
 		_aim_at(tile)
 		return
+	var refused := _reason_at(tile)
+	if refused != "":
+		# A press on a target a rule is withholding. Nothing is sent and nothing is selected -- the
+		# card standing there is not one you are about to inspect, it is the one you just tried to
+		# hit. Saying so beats the silence, which is what a press on empty space looks like too.
+		_notice.say(refused)
+		return
 	var iid: String = _board.occupant_ids(_state).get(tile, "")
 	_select("" if iid == _selected else iid)
 	# Picking a card up and dragging straight out to a tile is one gesture, so the aim begins here
@@ -181,6 +195,22 @@ func _market_entry(position: Vector2) -> Dictionary:
 	return _board.buy_entry(int(slot["seat"]), int(slot["index"]))
 
 
+## The tiles a rule is withholding from the current selection, and why one of them is. Both are
+## `withheld.gd`; what belongs here is only that a question OUTRANKS them -- while one is open the
+## squares belong to its answers, so nothing is being withheld from a selection that does not
+## currently mean anything.
+func _withheld() -> Dictionary:
+	if _decision.owns_board() or _selected == "":
+		return {}
+	return Withheld.tiles(_blocked, _state, _selected)
+
+
+func _reason_at(tile: Vector2i) -> String:
+	if _decision.owns_board() or _selected == "":
+		return ""
+	return Withheld.reason_at(_blocked, _state, _selected, tile)
+
+
 func _aim_at(tile: Vector2i) -> void:
 	var candidates: Array = _offered().get(tile, [])
 	# One route is drawn while aiming. Several is a question, and a question is not asked until the
@@ -209,9 +239,13 @@ func _offered() -> Dictionary:
 ## A new state means a new `legal`, and the old selection may no longer be anybody's -- the card
 ## was drained, or the turn passed. Kept when the instance is still there, because losing the
 ## selection on every state would clear it each time the opponent moved.
-func _on_state_received(state: Dictionary, legal: Array) -> void:
+func _on_state_received(state: Dictionary, legal: Array, blocked: Array) -> void:
 	_state = state
 	_legal = legal
+	_blocked = blocked
+	# A new state is a new set of constraints, so whatever the last one explained is no longer
+	# necessarily true.
+	_notice.clear()
 	_routes.clear()
 	if not _state.get("instances", {}).has(_selected):
 		_selected = ""
@@ -257,4 +291,4 @@ func _refresh() -> void:
 	if _selected == "":
 		_board.light({})
 		return
-	_board.light(_offered(), Targets.tile_of_instance(_state, _selected))
+	_board.light(_offered(), Targets.tile_of_instance(_state, _selected), _withheld())

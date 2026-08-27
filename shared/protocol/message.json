@@ -2,50 +2,77 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aedyn-climb/protocol/message.json",
   "title": "Aedyn Climb wire message",
-
   "$comment": "Phase 5. What travels over the socket between the engine and a client. It is the third contract, and it is deliberately the THINNEST of the three: state.json says what a game is, action.json says what a player may do, and this file says only who is talking and about which of those two. Four message types and no free text. A message carries no rule -- a client that receives a STATE renders it, and a client that sends an ACT is asking, not telling (CLAUDE.md hard rule 1). Error reasons are locale KEYS rather than sentences, for the same reason no card stores its own name.",
-
   "type": "object",
   "additionalProperties": false,
-  "required": ["protocol_version", "message"],
+  "required": [
+    "protocol_version",
+    "message"
+  ],
   "properties": {
-    "$comment": { "type": "string" },
+    "$comment": {
+      "type": "string"
+    },
     "protocol_version": {
       "$comment": "The same number state.json and action.json carry, checked by a test. One version names all three contracts, because a client that can read a state and not an action is broken in a way a second version number would only hide.",
-      "const": "2.5"
+      "const": "2.6"
     },
-    "message": { "$ref": "#/$defs/message" }
+    "message": {
+      "$ref": "#/$defs/message"
+    }
   },
-
   "$defs": {
     "message": {
       "$comment": "A closed union discriminated by `type`, written as four records rather than one with optional fields -- so a JOIN carrying an action fails here instead of being ignored three layers down.",
       "oneOf": [
-        { "$ref": "#/$defs/join" },
-        { "$ref": "#/$defs/state" },
-        { "$ref": "#/$defs/act" },
-        { "$ref": "#/$defs/error" }
+        {
+          "$ref": "#/$defs/join"
+        },
+        {
+          "$ref": "#/$defs/state"
+        },
+        {
+          "$ref": "#/$defs/act"
+        },
+        {
+          "$ref": "#/$defs/error"
+        }
       ]
     },
-
     "join": {
       "$comment": "Client to server: I am sitting in this seat. Hotseat sends two JOINs down one socket and the network case sends one each; the server does not care, which is what makes hotseat-first honest rather than a special mode.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "seat"],
+      "required": [
+        "type",
+        "seat"
+      ],
       "properties": {
-        "type": { "const": "JOIN" },
-        "seat": { "enum": [0, 1] }
+        "type": {
+          "const": "JOIN"
+        },
+        "seat": {
+          "enum": [
+            0,
+            1
+          ]
+        }
       }
     },
-
     "state": {
       "$comment": "Server to client: here is your view, and here is what you may do with it. The two travel together on purpose -- a client that asked for them separately could render a board and offer actions computed against a different one. `legal` is empty for the player who is not to act, which is how a client knows to wait rather than having to work it out from `active_player` and the chain.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "state", "legal"],
+      "required": [
+        "type",
+        "state",
+        "legal",
+        "blocked"
+      ],
       "properties": {
-        "type": { "const": "STATE" },
+        "type": {
+          "const": "STATE"
+        },
         "state": {
           "$comment": "A state.json document with `perspective` set to the receiving seat. Never the god state: what the server redacts is what the table hides.",
           "type": "object"
@@ -53,29 +80,48 @@
         "legal": {
           "$comment": "Whole action.json envelopes rather than indices. Phase 6 indexes them into a mask; a client never does, because an index is a promise about ordering that nothing here makes.",
           "type": "array",
-          "items": { "type": "object" }
+          "items": {
+            "type": "object"
+          }
+        },
+        "blocked": {
+          "$comment": "Actions the receiving seat could otherwise take that a RULE is withholding, each with the rule that withholds it. The counterpart of `legal`, and it is for the player rather than for the engine: nothing consumes it, `apply` refuses every entry, and Phase 6 masks `legal` alone. It exists because a board that quietly stops offering a move is indistinguishable from a broken one -- a Taunt card removes every other target an attacker had, and the first person to meet that reported it as a bug. Deliberately NOT 'every illegal action', which is an enormous list that says nothing: this is the narrow case where geometry offered something and a rule took it back, which is the only kind a player is surprised by. Empty for the seat that may not act, like `legal`. A future rule of the same shape joins this list rather than getting a field of its own, which is why every entry carries its own reason.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocked_action"
+          }
         }
       }
     },
-
     "act": {
       "$comment": "Client to server: I choose this one. The envelope is an action.json document, and it is checked for legality by the engine on arrival -- a client may send anything, and being well-formed is not being legal.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "action"],
+      "required": [
+        "type",
+        "action"
+      ],
       "properties": {
-        "type": { "const": "ACT" },
-        "action": { "type": "object" }
+        "type": {
+          "const": "ACT"
+        },
+        "action": {
+          "type": "object"
+        }
       }
     },
-
     "error": {
       "$comment": "Server to client: no. `reason` is a locale key, so the client shows a sentence in the player's language and the server never composes prose. The four reasons are the four ways a message can be refused, and a fifth would need a key before it could be sent.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "reason"],
+      "required": [
+        "type",
+        "reason"
+      ],
       "properties": {
-        "type": { "const": "ERROR" },
+        "type": {
+          "const": "ERROR"
+        },
         "reason": {
           "enum": [
             "error.bad_message",
@@ -83,6 +129,55 @@
             "error.not_your_turn",
             "error.illegal_action"
           ]
+        }
+      }
+    },
+    "blocked_action": {
+      "$comment": "An action.json envelope, plus why it is not on offer. The envelope is whole so that a client reads a withheld action exactly as it reads an offered one -- same shape, same code path, one flag apart.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "protocol_version",
+        "player",
+        "action",
+        "reason"
+      ],
+      "properties": {
+        "protocol_version": {
+          "type": "string"
+        },
+        "player": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "action": {
+          "type": "object"
+        },
+        "reason": {
+          "$ref": "#/$defs/blocked_reason"
+        }
+      }
+    },
+    "blocked_reason": {
+      "$comment": "Which rule took the action away. `keyword` is an id from keywords.json, so the client resolves a NAME through the locale files rather than being sent prose -- the server owns no sentences (the same rule ERROR.reason follows). `sources` is a LIST because the two Taunt rulings differ and one has no single culprit: one Taunt in range names itself, while two contradict each other and lock the attacker entirely (Q38), where blaming either alone would be a sentence that is not true.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keyword",
+        "sources"
+      ],
+      "properties": {
+        "keyword": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
         }
       }
     }

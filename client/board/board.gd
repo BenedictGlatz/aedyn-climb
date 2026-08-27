@@ -83,7 +83,7 @@ func _seat_camera(seat: int) -> void:
 	_zones.set_view_seat(seat)
 
 
-func _on_state_received(state: Dictionary, legal: Array) -> void:
+func _on_state_received(state: Dictionary, legal: Array, _blocked: Array) -> void:
 	var perspective: Variant = state.get("perspective")
 	# "god" is possible in a state document but never in a view; ignore it rather than crash.
 	if perspective is float or perspective is int:
@@ -201,14 +201,11 @@ func project(tile: Vector2i) -> Vector2:
 	return _camera.unproject_position(world)
 
 
-## Which instance id stands on which tile, as Vector2i -> iid. What a click on an occupied tile
-## selects, and the only thing the board is asked about the state that is not drawing.
+## Which instance id stands on which tile. Passed through to `Occupancy`, which is where reading
+## the state lives -- callers already hold this node, and giving them a second one to reach for
+## would be the only reason the split was visible from outside.
 func occupant_ids(state: Dictionary) -> Dictionary:
-	var ids: Dictionary = {}
-	var occupants := _field_occupants(state)
-	for tile in occupants:
-		ids[tile] = str(occupants[tile].get("iid", ""))
-	return ids
+	return Occupancy.ids(state)
 
 
 ## Light the grid: `offered` is the set of tiles the engine put on the table for the selected card,
@@ -221,41 +218,33 @@ func occupant_ids(state: Dictionary) -> Dictionary:
 ## Offered splits green/red by whose card is standing there. That is read off `controller` in the
 ## state against the viewing seat, not decided here -- the engine offered both, and the colour only
 ## says which one you are about to do.
-func light(offered: Dictionary, selected: Variant = null) -> void:
+## `withheld` is the counterpart: tiles the geometry reached that a RULE took away, straight out
+## of the engine's `blocked` list. Offered wins where the two ever overlap, which they cannot --
+## the engine builds both from one reachable set -- so the order here is a statement rather than a
+## tie-break: what you CAN do is never hidden by an explanation of what you cannot.
+func light(offered: Dictionary, selected: Variant = null,
+		withheld: Dictionary = {}) -> void:
 	for at in _tiles:
 		var how := BoardTile.Lit.IDLE
 		if offered.has(at):
 			how = BoardTile.Lit.OFFERED if _is_mine(at) else BoardTile.Lit.OFFERED_ENEMY
+		elif withheld.has(at):
+			how = BoardTile.Lit.WITHHELD
 		elif selected != null and at == selected:
 			how = BoardTile.Lit.SELECTED
 		_tiles[at].set_lit(how)
 	for at in _piece_at:
-		_piece_at[at].set_offered(offered.has(at), _is_mine(at))
+		if withheld.has(at) and not offered.has(at):
+			_piece_at[at].set_withheld(true)
+		else:
+			_piece_at[at].set_withheld(false)
+			_piece_at[at].set_offered(offered.has(at), _is_mine(at))
 
 
 ## Whether the card on this tile is the viewing seat's. An empty tile counts as yours: there is no
 ## card to belong to anyone, and a move destination is always somewhere you are going.
 func _is_mine(at: Vector2i) -> bool:
 	return int(_controller_at.get(at, _seat)) == _seat
-
-
-## Which instance stands on which tile, as Vector2i -> instance.
-func _field_occupants(state: Dictionary) -> Dictionary:
-	var field_zone := Protocol.ZONE_NAMES[Protocol.Zone.FIELD]
-	var occupants: Dictionary = {}
-	for iid in state.get("instances", {}):
-		var inst: Dictionary = state["instances"][iid]
-		if str(inst.get("zone", "")) != field_zone:
-			continue
-		var tile: Variant = inst.get("tile")
-		if not (tile is Dictionary):
-			continue
-		# The id is carried along inside the instance: the state keys instances by id but does not
-		# repeat it in the value, and every caller here wants both.
-		var carried: Dictionary = inst.duplicate()
-		carried["iid"] = iid
-		occupants[Vector2i(int(tile["x"]), int(tile["y"]))] = carried
-	return occupants
 
 
 ## Rebuild the pieces from scratch. Thirty tiles and a dozen cards is nothing to redo, and a full
@@ -265,7 +254,7 @@ func _refresh(state: Dictionary) -> void:
 		child.queue_free()
 	_piece_at.clear()
 	_controller_at.clear()
-	var occupants := _field_occupants(state)
+	var occupants := Occupancy.of(state)
 	for tile in occupants:
 		var inst: Dictionary = occupants[tile]
 		# Laid out by the card's OWN facing, not by who is looking -- see BoardSpace.facing_basis.
@@ -282,25 +271,6 @@ func _refresh(state: Dictionary) -> void:
 	_zones.refresh(state, _last_legal)
 
 
-## One line per occupied tile, for comparing against the engine's ASCII renderer.
-##
-## Because the grid is seat-independent, this is a **direct** comparison for either seat with no
-## rotation to undo -- which is the check that the board is right. Whether the right END of it is
-## nearest the player is a separate question, and it is about the camera.
+## One line per occupied tile, for comparing against the engine's ASCII renderer. See `Occupancy`.
 func debug_grid_lines(state: Dictionary) -> PackedStringArray:
-	var lines: PackedStringArray = []
-	var occupants := _field_occupants(state)
-	for y in Protocol.BOARD_HEIGHT:
-		for x in Protocol.BOARD_WIDTH:
-			var at := Vector2i(x, y)
-			if not occupants.has(at):
-				continue
-			var inst: Dictionary = occupants[at]
-			lines.append("%d,%d %d %s %s%s" % [
-				x, y,
-				int(inst.get("controller", 0)),
-				str(inst.get("card_id")),
-				str(inst.get("facing", "?")),
-				" x" if bool(inst.get("exhausted", false)) else "",
-			])
-	return lines
+	return Occupancy.debug_lines(state)

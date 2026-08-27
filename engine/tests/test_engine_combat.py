@@ -12,7 +12,7 @@ import pytest
 
 import boards
 import aedyn_climb as ac
-from aedyn_climb import combat, effective, state as st
+from aedyn_climb import combat, effective, legal, state as st
 
 # Chomper is the Taunt body in the starter bag: 2/2/0, Conqueror and Taunt.
 TAUNT = "chomper"
@@ -68,6 +68,60 @@ def test_two_taunts_in_different_directions_lock_everything() -> None:
     assert len(reachable) == 2, "both Taunt creatures must be legal targets for the lock to bite"
     assert combat.legal_targets(state, attacker) == []
     assert not boards.has_action(state, type="STRIKE", attacker=attacker)
+
+
+def test_a_taunted_attacker_is_told_which_targets_taunt_took_and_who_took_them() -> None:
+    """**A board that quietly stops offering a move looks exactly like a bug**, and this is the
+    position where it does: an all-round attacker with a Taunt card beside it may hit only that
+    card, and nothing else on the wire said why. It was reported as broken range the first time
+    somebody met it.
+
+    The pairing with `legal_targets` is the property worth holding: both start from the same
+    reachable set, so every target the geometry offered is in exactly one of the two lists.
+    """
+    state = boards.scenario(p0=[("razorback_boar", (2, 3))], p1=[(TAUNT, (3, 3))],
+                            harvesters=("ember", "tharo"),
+                            harvester_tiles=((2, 5), (1, 4)), step="strike")
+    attacker = boards.find(state, "razorback_boar")
+    chomper = boards.find(state, TAUNT, owner=1)
+    tharo = boards.find(state, "tharo", owner=1)
+
+    assert combat.legal_targets(state, attacker) == [chomper]
+    assert combat.withheld_targets(state, attacker) == [
+        (tharo, {"keyword": "TAUNT", "sources": [chomper]})
+    ]
+    allowed = set(combat.legal_targets(state, attacker))
+    withheld = {iid for iid, _ in combat.withheld_targets(state, attacker)}
+    assert allowed | withheld == set(combat._reachable(state, attacker))
+    assert not (allowed & withheld), "a target is offered or withheld, never both"
+
+
+def test_a_locked_attacker_blames_both_taunts_rather_than_either() -> None:
+    """Two Taunts in different directions leave nothing strikeable at all -- including the Taunt
+    cards themselves. There is no single culprit, which is why `sources` is a list: naming one of
+    them would be a sentence that is not true."""
+    state = boards.scenario(p0=[("nobb_apprentice", (2, 1))],
+                            p1=[(TAUNT, (1, 2)), (TAUNT, (3, 2))],
+                            harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((0, 0), (5, 4)), step="strike")
+    attacker = boards.find(state, "nobb_apprentice", index=1)
+
+    withheld = combat.withheld_targets(state, attacker)
+    assert {iid for iid, _ in withheld} == set(combat._reachable(state, attacker))
+    for _iid, reason in withheld:
+        assert reason["keyword"] == "TAUNT"
+        assert len(reason["sources"]) == 2, "both, because neither alone is the reason"
+
+
+def test_nothing_is_blocked_when_no_rule_is_withholding_anything() -> None:
+    """The list is the narrow case, not "every illegal action". An ordinary board offers a full
+    set of targets and withholds none, and a client lighting a withheld marker there would be
+    inventing a constraint."""
+    state = boards.scenario(p0=[("razorback_boar", (2, 3))], p1=[("emberfox", (3, 3))],
+                            harvesters=("ember", "tharo"),
+                            harvester_tiles=((2, 5), (1, 4)), step="strike")
+    assert combat.withheld_targets(state, boards.find(state, "razorback_boar")) == []
+    assert legal.blocked_actions(state) == []
 
 
 def test_shoot_high_is_a_liability_against_a_line_of_taunts() -> None:

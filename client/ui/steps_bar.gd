@@ -65,7 +65,7 @@ func _ready() -> void:
 
 ## Redraw from a state. Every chip's state comes out of `Steps.read`, which is the only thing in
 ## the client entitled to an opinion about the turn.
-func show_turn(state: Dictionary, legal: Array) -> void:
+func show_turn(state: Dictionary, legal: Array, _blocked: Array) -> void:
 	var reading := Steps.read(state, legal)
 
 	# Whose turn it is, rather than whether this seat may act -- those come apart during a chain,

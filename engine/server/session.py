@@ -29,7 +29,7 @@ Message = dict[str, Any]
 
 log = logging.getLogger("aedyn.server")
 
-PROTOCOL_VERSION = "2.5"
+PROTOCOL_VERSION = "2.6"
 
 SEATS = (0, 1)
 
@@ -73,11 +73,22 @@ class Session:
         return [action for action in game.legal_actions(self.state)
                 if action["player"] == seat]
 
+    def blocked_for(self, seat: int) -> list[Message]:
+        """What this seat could otherwise do that a rule is withholding, and why.
+
+        Filtered by seat exactly as `legal_for` is, and empty for the seat that may not act --
+        the two lists answer the same question from opposite sides and must not disagree about
+        whose turn it is.
+        """
+        return [action for action in game.blocked_actions(self.state)
+                if action["player"] == seat]
+
     def state_message(self, seat: int) -> Message:
         return envelope({
             "type": "STATE",
             "state": game.view(self.state, seat),
             "legal": self.legal_for(seat),
+            "blocked": self.blocked_for(seat),
         })
 
     def broadcast(self) -> list[tuple[int, Message]]:
