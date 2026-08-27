@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import boards
 import aedyn_climb as ac
-from aedyn_climb import effective, state as st
+from aedyn_climb import effective, state as st, zones
 
 PROVISIONS = "provisions_forest"
 TAUNT = "chomper"
@@ -65,7 +65,27 @@ def test_eating_a_fruit_always_names_a_consumer() -> None:
 
     consumer = boards.find(state, TAUNT, owner=0)
     after = _eat(state, fruit, consumer)
-    assert st.instance(after, fruit)["attached_to"] == consumer
+    # The Consumer is named and it is really the card the Fruit was set on -- read off the
+    # payload rather than off `attached_to`, which is gone by the time the link has resolved.
+    # `test_a_fruit_is_set_on_the_card_it_names` is the half that proves the attachment lands.
+    assert boards.action(state, type="EAT_FRUIT", fruit=fruit)["action"]["consumer"] in {
+        consumer, boards.find(state, "nobb_apprentice", owner=0)}
+    assert st.zone_of(after, fruit) == "drained"
+
+
+def test_a_fruit_is_set_on_the_card_it_names() -> None:
+    """The attachment itself, with a Fruit whose effect refers to its Consumer. Fire Berries
+    gives `+2/0/0` to `{select: consumer}`, so the buff landing on the named card is the only
+    proof available that the Fruit was set on THAT card and not merely eaten near it."""
+    state = boards.scenario(p0=[(TAUNT, (2, 1)), (TAUNT, (3, 1))], root=(9, 9))
+    (fruit,) = boards.put_in_hand(state, 0, "fire_berries")
+    consumer = boards.find(state, TAUNT, owner=0, index=1)
+
+    after = _eat(state, fruit, consumer)
+
+    other = boards.find(state, TAUNT, owner=0, index=0)
+    assert effective.stats(after, consumer)["attack"] > effective.stats(state, consumer)["attack"]
+    assert effective.stats(after, other)["attack"] == effective.stats(state, other)["attack"]
 
 
 def test_the_consumer_may_be_the_opponents_card() -> None:
@@ -78,32 +98,64 @@ def test_the_consumer_may_be_the_opponents_card() -> None:
     assert boards.has_action(state, type="EAT_FRUIT", consumer=theirs)
 
 
-def test_a_spent_fruit_drains_at_the_end_of_the_turn() -> None:
+def test_feeding_an_enemy_card_pays_the_player_who_ate_it() -> None:
+    """The half of the rule above that makes it safe rather than merely legal.
+
+    Root goes to the player *resolving*, never to the Consumer's controller -- so setting a Fruit
+    on an opponent's card never hands them the payout. That is what makes "the Consumer may be
+    your opponent's card" a targeting choice about Whirl and Teleport rather than a gift, and it
+    is the same rule that makes Coral Koi-Dragon firing an enemy card's effect pay you.
+
+    It also cannot be banked: Root resets to 0 in Preparation, tested in `test_engine_turn.py`.
+    Both halves have to hold, because either one alone would let a Fruit fund the wrong player.
+    """
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[(TAUNT, (2, 3))], root=(0, 0))
+    (fruit,) = boards.put_in_hand(state, 0, PROVISIONS)
+    theirs = boards.find(state, TAUNT, owner=1)
+
+    after = _eat(state, fruit, theirs)
+
+    assert st.root(after, 0) == 1, "the player who ate it gains the Root"
+    assert st.root(after, 1) == 0, "the Consumer's controller gains nothing"
+
+
+def test_a_spent_fruit_drains_as_soon_as_its_effect_has_resolved() -> None:
     """Q19: a Fruit that has been eaten goes to its owner's **Drained Zone**, like any other
     spent card, and comes back on the next reshuffle. The `(Decay):` clause five cards print is
-    an opt-in, not the default."""
+    an opt-in, not the default.
+
+    It goes there the moment its own link resolves rather than at the End Phase. Every Fruit in
+    the set is one `ACTIVATED` row that resolves once, so a spent one left on its Consumer was a
+    card sitting on a tile for the rest of the turn with nothing left to do.
+    """
     state = boards.scenario(p0=[(TAUNT, (2, 1))])
     (fruit,) = boards.put_in_hand(state, 0, PROVISIONS)
     consumer = boards.find(state, TAUNT, owner=0)
 
     after = _eat(state, fruit, consumer)
-    assert st.zone_of(after, fruit) == "field"
-
-    ended = ac.apply(after, boards.action(after, type="END_TURN"))
-    assert st.zone_of(ended, fruit) == "drained"
-    assert st.instance(ended, fruit)["attached_to"] is None
+    assert st.zone_of(after, fruit) == "drained", "spent the moment it resolved"
+    assert st.instance(after, fruit)["attached_to"] is None
+    assert st.zone_of(after, consumer) == "field", "the Consumer is untouched"
 
 
 def test_a_fruit_goes_wherever_its_consumer_goes() -> None:
     """Q35: a Fruit is set *on* a card, so when the Consumer leaves the field there is nothing
-    left for it to sit on. A property of the board, not of any card that does the removing."""
+    left for it to sit on. A property of the board, not of any card that does the removing.
+
+    The window this can happen in is a Fruit that has been eaten and whose link has not resolved
+    yet -- a chain resolves from the back, so a response that kills the Consumer runs first. That
+    board is `zones.set_fruit_on` without the activation that follows it in `apply`, which is
+    what this builds: driving it through EAT_FRUIT would resolve the Fruit and spend it, and the
+    assertion below would then pass for the wrong reason.
+    """
     state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[(TAUNT, (2, 2))])
     (fruit,) = boards.put_in_hand(state, 0, PROVISIONS)
     consumer = boards.find(state, TAUNT, owner=0)
-    state = _eat(state, fruit, consumer)
+    zones.set_fruit_on(state, fruit, consumer)
 
     attacker = boards.find(state, TAUNT, owner=1)
     state["active_player"] = 1
+    state = boards.begin(state, "strike")
     st.instance(state, consumer)["damage"] = 1
     after = boards.settle(
         ac.apply(state, boards.action(state, type="STRIKE", attacker=attacker,

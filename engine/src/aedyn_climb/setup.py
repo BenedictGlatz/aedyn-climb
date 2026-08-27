@@ -30,7 +30,7 @@ from . import board, cards, rng, state as st, zones
 
 State = dict[str, Any]
 
-PROTOCOL_VERSION = "2.2"
+PROTOCOL_VERSION = "2.8"
 
 #: Where a Harvester starts: the exact centre of the owner's first row. Player 1's tile is this
 #: one rotated 180 degrees, which on a five-wide board lands in the SAME column -- the two
@@ -49,6 +49,64 @@ def _rotated(tile: board.Tile) -> board.Tile:
 #: The default bag, as a count per card type. Ten cards, 7/3 -- the constant every Phase 4
 #: number is measured against (Q26). A sweep passes `counts` instead of editing these.
 DEFAULT_BAG: dict[str, int] = {"creature": 3, "fruit": 7}
+
+
+#: How many cards a Starter Bag holds. **Fixed, and not merely conventional**: `new_game` shuffles
+#: the two bags in player order off one seeded generator, so a bag of a different size would
+#: consume a different number of draws and change the OTHER player's shuffle. Ten cards each is
+#: what makes one seed mean one game whatever either player packed (hard rule 3).
+BAG_SIZE = 10
+
+
+def starter_pool(faction: str) -> list[str]:
+    """The starter cards a bag of this faction may hold, by id.
+
+    Today that is two -- the faction's creature and its own Provisions -- so "building a bag" is a
+    ratio and nothing more. Q27 is whether the pool widens; it is a rule question rather than a UI
+    one, and this function is where the answer will land, so nothing above it has to change when
+    it does.
+    """
+    return sorted(card["id"] for card in cards.card_index().of_source("starter")
+                  if card["faction"] == faction and card["type"] in DEFAULT_BAG)
+
+
+def playable_harvesters() -> list[str]:
+    """The Harvesters a game may START with, by id.
+
+    Not every Harvester card is one. A `*_root_induced` form is a state a Harvester transforms
+    INTO mid-game -- a real card with a real frame that nobody ever sits down as -- so offering it
+    as a choice would deal a game from the middle of a transformation.
+
+    Read off the transformations rather than off how the ids are spelled: `_root_induced` is a
+    naming convention, and a rule that depends on one stops being true the first time somebody
+    names a card sensibly. A Harvester nothing transforms into is a starting form.
+    """
+    index = cards.card_index()
+    becomes = {card["transformation"]["into"] for card in index
+               if card.get("transformation") is not None}
+    return sorted(card["id"] for card in index
+                  if card["type"] == "harvester" and card["id"] not in becomes)
+
+
+def check_bag(faction: str, bag: object) -> str | None:
+    """Why this bag may not be packed, as a locale key, or `None` if it may.
+
+    **A rule, so it lives here and not in the server** (hard rule 1). The server relays the key it
+    is given; it does not know what a bag is allowed to hold, and a second copy of these three
+    conditions living next to the socket is exactly how a client and an engine come to disagree
+    about a legal deck.
+    """
+    # `object` rather than `list[str]`, because this is what a client sent and the first thing
+    # worth saying about it may be that it is not a list at all. A caller that pre-flattened a
+    # malformed bag into an empty one would turn a client bug into a rules refusal.
+    if not isinstance(bag, list) or not all(isinstance(card, str) for card in bag):
+        return "error.bad_message"
+    if len(bag) != BAG_SIZE:
+        return "error.bag_size"
+    allowed = set(starter_pool(faction))
+    if not all(card in allowed for card in bag):
+        return "error.bag_card"
+    return None
 
 
 def starter_bag(faction: str, counts: dict[str, int] | None = None) -> list[str]:
@@ -96,6 +154,7 @@ def _empty_player(harvester_iid: str) -> dict[str, Any]:
         "harvester": harvester_iid,
         "refresh_used": False,
         "steps_used": {"movement": False, "summon": False, "strike": False},
+        "open_step": None,
     }
 
 

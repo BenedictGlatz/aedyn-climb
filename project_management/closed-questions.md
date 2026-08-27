@@ -1871,3 +1871,233 @@ Card changes made for balance reasons rather than to fix an error. Each also has
 
       Two details for whoever builds it: the third row needs **two glyphs**, turn arrow and decay,
       and `(Quick)` is still printed as a word where it probably wants a symbol.
+
+
+---
+
+## Closed in Phase 5 — the client's first playtest
+
+Both of these came out of the same session: the owner played the client, and the two things that
+were wrong with it were rules rather than rendering.
+
+- [x] **Q59 — a Step is ENTERED, not merely finished. `BEGIN_STEP` replaces `END_STEP`.**
+
+      Owner's ruling, and the rules change is the point rather than a side effect of a UI one.
+
+      The complaint was that a mis-drag on the board took a Step nobody meant to take. Under the
+      old model there was no action that *began* a Step -- you began one by acting, and the
+      engine read which Step was under way off the board (a card that had moved said Movement was
+      open). So the first thing a player did with a card was also the thing that committed them
+      to the Step, with no moment in between in which to change their mind.
+
+      Now: `BEGIN_STEP` enters a Step, and nothing on the board is legal until one has been
+      entered. Entering the next leaves the current one. **A Step is spent by being entered**, so
+      the three are still any order and each once, with *once* counting having been in the Step.
+
+      **`END_STEP` is gone rather than kept alongside.** With `BEGIN_STEP` doing the leaving,
+      the only thing ending a Step on its own could do is lock a player out of it for nothing --
+      a trap on the board, and in Phase 6 an index in the mask that no policy should ever pick.
+      The action count is unchanged at eleven.
+
+      **What this bought that is not about the UI:** `legal.open_step()` used to infer the open
+      Step from `moved_this_turn` and its two siblings, which cannot tell a Step somebody entered
+      from an effect that pushed a card during Preparation. `player.open_step` says it outright
+      (protocol 2.3), and `client/ui/steps.gd` stopped having to read it out of the SHAPE of
+      `legal` -- the inference step 9a was built around, which was correct and was never
+      something a client should have had to do.
+
+      **Preparation keeps its activations and its buying.** Only the three Steps are gated. Root
+      is made by exhausting cards in Preparation and the Observation is bought from at any time,
+      and neither is a Step; gating those would have made the Preparation Phase a phase in which
+      a player may do nothing, and moved the whole economy behind a Step that has nothing to do
+      with it.
+
+      **The greedy bot had to learn to open doors.** Scoring `BEGIN_STEP` flat would have left it
+      tied with ending the turn, and it would have spent whole games passing. It scores a Step by
+      the best action that Step would unlock (`legal.actions_in_step`), which also keeps the order
+      right -- move into range, then strike -- that the old engine gave it for free by offering
+      everything at once.
+
+- [x] **Q60 — a spent Fruit drains as soon as its effect resolves, not at the End Phase.**
+
+      Owner's ruling. Q19's destination is unchanged and is still the Drained Zone; only the
+      moment moves.
+
+      Every Fruit in the set is a single `ACTIVATED` row that resolves once, so a spent one sat on
+      its Consumer for the rest of the turn with nothing left to do -- and on the board that read
+      as a card that still meant something. The playtest complaint was exactly that: a Provisions
+      standing on a tile beside the creature that ate it.
+
+      **What it costs, stated rather than discovered later:** a spent Fruit is no longer on the
+      field to leave with a dying Consumer (Q35). Nothing is lost by that, because a Fruit only
+      reaches the drain once its effect has already happened -- but the window in which Q35 can
+      fire at all is now precisely *eaten, not yet resolved*, and its test had to be rebuilt to
+      construct that board rather than drive an eat that resolves. A test that passes for the
+      wrong reason is worse than no test, and this one would have.
+
+      The `(Decay):` opt-in is untouched: it is paid at activation and sends the card somewhere a
+      reshuffle cannot reach.
+
+- [x] **Q33 variant 1 — the cross-buy surcharge does not apply to a card of your own faction.**
+
+      Owner's ruling, taken in the client's second playtest and exactly the variant the owner's
+      own Phase 4 answer said to test first. **Q33 is not closed by it**: variants 2 and 3 -- a
+      discount on your own row, and dropping the surcharge outright -- are still open, and they
+      are the ones that add a second variable to the balance order.
+
+      This is the half of Q17 that had never been paid. A Harvester's faction gated nothing, was
+      read by no rule, and two players with different Harvesters bought from the Aedyn on
+      identical terms. One number changes that: your colour is what you reach across the table
+      for, and the opponent watching their own row knows which of their cards are not safe.
+
+      **Stated as a surcharge that does not apply, never as a discount.** One number instead of
+      two, it is what a table would say out loud, and nothing ever drops below its printed price
+      -- which makes Q33's floor question moot and leaves your own row untouched. Behind
+      `market.CROSS_BUY_EXEMPTS_OWN_FACTION`, so variant 0 stays runnable: Q33 asks for Harvester
+      win rate before and after, and a baseline that cannot be re-run is not a baseline.
+
+      **Measured on the way in**, because Q33 asked for it. Thirty greedy-bot games each way, one
+      Harvester pair: 30/30 finished both ways, mean game length 12.1 -> 12.3 turns, total
+      purchases 619 -> 664 (+7%). The rule bites without stretching the game. That is a
+      *sanity check and not the answer* -- the greedy bot buys the most expensive thing it can
+      afford and has no view about colour, so what it cannot measure is the only thing the rule
+      is for. Phase 6's agent is what tests whether a player reaches across the table for it.
+
+      **It also put the price on the wire (protocol 2.4).** Until now the client showed the
+      *printed* cost and let the greyed-out state carry affordability. With the exemption, the
+      number on the card and the number you pay come apart, and which applies is a rule -- a
+      client adding 1 to the opponent's row would be holding a rule it is not allowed to hold
+      (hard rule 1). So a view carries `prices[row][slot]`, what THAT seat pays for each of the
+      six slots, and the god document carries none: a price is a fact about a buyer and a slot.
+
+      This is the opposite of what step 6 decided for effective stats, and the difference is the
+      point. A card's stats are printed **on the card** and the client draws what is printed there
+      with damage over the top. A price is printed nowhere, because it depends on who is buying.
+
+      **What it cost elsewhere:** every random game moved, so the shared `random_match` fixture
+      needed a seed that still reaches a winner -- and the seed now lives in `conftest.py` alone
+      rather than in two files that were quietly required to agree.
+
+---
+
+## Closed in Phase 5 — step 16, what the RL agent emits
+
+- [x] **Q61 — Three different things wear the word "output", and only one is fixed by the
+      protocol.**
+
+      The roadmap wrote this step down before there was an agent, for a stated reason: settling it
+      late produces a strong agent that answers no balance question, which is the failure mode
+      `CLAUDE.md` already warns about for reward shaping. Three answers, and each is a different
+      artefact.
+
+      **1. The action a policy picks is a CANONICAL FLAT INDEX**, defined in
+      `shared/protocol/action_index.json` and coded in `engine/src/aedyn_climb/rl/action_index.py`.
+
+      The alternative — an index into the list `legal_actions` happens to return — was rejected
+      outright. That list is variable-length and its order is an implementation detail, so index 7
+      would mean something different at every step; a policy cannot generalise over it, and a
+      logged action stops replaying the moment enumeration order changes, which breaks hard rule 3.
+
+      The design problem is that an action names instances by `iid`, a per-game string. So the
+      space is **positional** — a card is named by where it stands — and **agent-relative**, with
+      `own` always the player to act, so one policy plays both seats. That second property is the
+      same decision the 3D board made in step 6 when it gave the seat to the camera and left the
+      grid alone, and for the same reason: a mirror is invisible on a near-symmetric opening and is
+      the bug class Phase 4 found by eye.
+
+      **`MOVE`'s key is the engine's own dedup key**, which is the argument for the whole scheme.
+      `offered_paths` already collapses routes to the shortest per `(destination, was_a_jump)`
+      because, in its own words, "Phase 6 masks and indexes this list: duplicate actions split the
+      probability mass of one move across several". The offer key *is* the index key. Nothing new
+      was invented, and the redundancy that biases a uniform policy cannot come back.
+
+      **The claim was tested rather than asserted**, and that test is what the rest of Phase 6
+      rests on: over **545,465 offers** across fifty random and greedy games, every envelope
+      encodes, decodes back to itself, and **no two offers collide**. Two of the three things that
+      could have gone wrong were found by the sweep rather than by reasoning:
+
+      - **`ACTIVATE` drops `cost_choices` from its key**, which is safe only because no card in
+        the set offers two ways to pay for one effect. That is now a test, so a future card making
+        the cost a real choice fails loudly instead of having one option discarded.
+      - **`CHOOSE_TARGETS_MULTI` is the one non-positional index in the space**, and it is written
+        down rather than hidden. Apex Ibex names X and must then pick exactly X cards, so the
+        answer set is combinatorial and no fixed positional key can hold it. Exactly **one** such
+        answer occurred in 545,465 offers. It is an ordinal into `legal_answers`' own deterministic
+        enumeration: it costs generalisation on one card and keeps every other index meaning the
+        same thing everywhere. A test asserts Apex Ibex is still the only card reaching it — a
+        second one is a signal to design a real encoding, not to widen the bound.
+
+      **2. What a balance pass reads is `engine/data/results.db`.** SQLite, pulled forward from
+      Phase 7 deliberately. JSONL was right for Phase 4, where a run answered one question and was
+      then finished with. Balancing is the opposite shape of work: the question is almost always
+      *what changed since the last run*, and that is a join rather than a re-scan. A summary
+      printed at the end of a script answers the question somebody thought of while writing it.
+
+      Card definitions **stay as JSON in git**, exactly as the roadmap says. Nothing in the
+      database is a source of truth; every row is regenerable by replaying `(seed, action_log)`.
+
+      **3. What a run leaves behind is a checkpoint plus a manifest**, and the field that matters
+      is `card_set_hash`. A balance change invalidates an agent — that is the entire point of
+      Phase 7 — so an artefact that cannot say which card data produced it is a number nobody can
+      trace. `balance_report.py` **refuses** to diff two runs whose hashes differ rather than
+      averaging them, and the Phase 4 greedy sweep is imported as `legacy-unrecoverable` precisely
+      because it predates Q33 variant 1 and its games were played at different prices.
+
+      **One thing found the hard way, and it is the most useful part of this entry.** The bounds
+      were set from that 50-game probe, where a hand reached 15 cards, so the bound was 16. A
+      four-million-step training run then met a hand of **17** and died on the raise. The guard
+      worked — it refused to clamp, because a silently truncated action is an agent trained on a
+      lie — but a bound set from a probe is not a bound. Two changes came out of it: every bound
+      now carries deck-scale headroom rather than probe-scale, and an unencodable action ends the
+      **episode** with a full incident written to disk rather than ending the **process**. The
+      information the raise was protecting is preserved; four hours of training is not thrown away
+      to protect it.
+
+- [x] **Q62 — What must be balanced, and what must only be capped.**
+
+      Raised by the owner while reading Q61's plan, and it corrects a real overstatement: the first
+      draft said the Aedyn needed no balancing at all. It does. **Variance is not the same thing as
+      the absence of a ceiling**, and a card that wins ninety per cent of the games it is bought in
+      is not variance doing its job — it is a card that decides who reaches it first.
+
+      **Every card is measured. What differs is the acceptance rule.**
+
+      | Pool | Chosen by | Rule |
+      |---|---|---|
+      | Harvesters | the player, before the game | **converge** toward 50% |
+      | Starter Bag | the player, before the game | **converge**; no card an auto-include |
+      | Aedyn | nobody — shared and random | **band**; spread is fine, a breach is not |
+
+      The reasoning is `CLAUDE.md`'s own design frame carried one step further. It already says the
+      Aedyn carries variance and the Starter Bag carries skill, and it is **silent about the
+      Harvester** — which is a pre-game choice like the bag, and therefore carries skill too. That
+      silence is why the N×N matrix had never been named as a first-class output. Both halves are
+      now one line in the frame.
+
+      **The band needs a number, and the number needs a correction that was not obvious.** The
+      first honest look at the data showed `win rate given bought` tracking **cost** almost
+      perfectly — 8-cost cards near 63%, 1-cost cards near 49%, monotonic all the way up. That is
+      not a statement about those cards. It is reverse causation: a player who can afford an 8-cost
+      card on turn 40 was already winning, and the purchase is a symptom of the lead rather than
+      its cause. Read naively it would have argued for nerfing every expensive card in the set.
+
+      So a card is judged against **its own cost peers**, and by the **median** of them rather than
+      the mean — a cost bucket holds only a handful of cards, and with a mean a genuine outlier
+      drags the baseline far enough to hide itself. A bucket below three cards falls back to the
+      pool-wide median, since a two-card median *is* the midpoint and hides an outlier just as
+      effectively. Both were found by a test written to check something else.
+
+      Flags are raised on the **confidence interval**, not the point estimate: a card whose
+      interval still straddles the band has not been shown to breach it. **Both tails count** — a
+      card nobody ever wins with is dead weight in an eighty-card pool, which is a different
+      failure from a card that wins on sight but a failure all the same.
+
+      Under the Phase 4 greedy baseline, **no Aedyn card breaches the band.** That is a result, and
+      the pool is left alone until an agent that actually chooses says otherwise.
+
+      **A consequence worth writing down: starter-card balance is not a measurable question
+      today.** A starter is never in the Observation, and with the pool at eight cards both players
+      hold the same starters in every game — so win-rate-given-held is undefined for a starter by
+      construction, not by omission. What is measurable is the **ratio** (Q26). Per-card starter
+      balance waits for Q27 to widen the pool, which is the point at which a bag becomes a choice
+      between cards rather than a choice of how many.

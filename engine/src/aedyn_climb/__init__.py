@@ -11,8 +11,8 @@ is striking, `chain` is Q23's windows, `checks` is what the board settles into a
 `market` is the Observation, and `effects/` is one handler per atom. `game` is the front door.
 """
 
-from .game import (ChainLoop, IllegalAction, apply, legal_actions, new_game, replay,
-                   view)
+from .game import (ChainLoop, IllegalAction, apply, blocked_actions, legal_actions,
+                   new_game, replay, view)
 
-__all__ = ["new_game", "legal_actions", "apply", "view", "replay",
+__all__ = ["new_game", "legal_actions", "blocked_actions", "apply", "view", "replay",
            "IllegalAction", "ChainLoop"]

@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [77].",
   "id": "ember",
   "name_key": "card.ember.name",
+  "subtitle_key": "card.ember.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "valley",
@@ -85,6 +86,7 @@
   ],
   "transformation": {
     "into": "ember_root_induced",
+    "text_key": "card.ember.transformation.text",
     "condition": {
       "compare": {
         "left": {
@@ -103,5 +105,5 @@
       }
     }
   },
-  "art": "placeholder/ember.png"
+  "art": "card_backgrounds/valley/ember.webp"
 }

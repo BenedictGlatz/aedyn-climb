@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [7].",
   "id": "dan_root_induced",
   "name_key": "card.dan_root_induced.name",
+  "subtitle_key": "card.dan_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "forest",
@@ -83,5 +84,5 @@
     }
   ],
   "transformation": null,
-  "art": "placeholder/dan_root_induced.png"
+  "art": "card_backgrounds/forest/dan.webp"
 }

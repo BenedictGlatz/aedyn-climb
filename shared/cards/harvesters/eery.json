@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [111].",
   "id": "eery",
   "name_key": "card.eery.name",
+  "subtitle_key": "card.eery.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "water",
@@ -63,6 +64,7 @@
   ],
   "transformation": {
     "into": "eery_root_induced",
+    "text_key": "card.eery.transformation.text",
     "condition": {
       "compare": {
         "left": {
@@ -80,5 +82,5 @@
       }
     }
   },
-  "art": "placeholder/eery.png"
+  "art": "card_backgrounds/water/eery.webp"
 }

@@ -20,6 +20,7 @@ numbers ascend within a group but not across the file.
 | C. Engine rules | *(none — all answered)* | Nothing. Q56 – Q58 closed as the engine met them. |
 | D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
+| F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
 
 ---
 
@@ -53,6 +54,19 @@ out of it — whether a token is a creature.
 
 ## D. Balance — Phase 7, because each one needs a player
 
+**How each of these is READ is now settled** — Q62, in
+[`closed-questions.md`](closed-questions.md). Every card is measured; what differs is the
+acceptance rule. Harvesters and the Starter Bag must **converge** toward 50%, because both are
+chosen before the game and therefore carry skill. The Aedyn is read against a **band**, because it
+is shared and random: spread is variance doing its job, and only a breach is a problem. What is
+still open below is the measuring, which needs the agent.
+
+**One thing Q62 settled that changes what Q26 and Q27 are for.** Per-CARD starter balance is not a
+measurable question today: a starter is never in the Observation, and with the pool at eight cards
+both players hold the same starters in every game, so win-rate-given-held is undefined for a
+starter by construction. Q26's **ratio** is the whole of what can be measured until Q27 widens the
+pool.
+
 **Moved out of Phase 4 after the first runs.** A bot can only answer questions about the kind of
 player it is. The random bot has no preferences, and the greedy bot buys the dearest card it can
 reach *by definition* -- so handing it a discount and watching it buy the discounted card measures
@@ -66,6 +80,25 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       payback is short enough: run **7/3 against 9/1 and 5/5**, over full games rather than
       opening hands — summon capacity grows during a game, so creature-heavy bags improve as the
       board fills.
+
+      **Owner's answer (Phase 5 step 16): train on a FIXED 7/3 bag, and pay for the sweep
+      separately.** The baseline agent holds 7/3 across all 144 Harvester pairs — one variable at
+      a time, applied to the agent itself, and the same constant Phase 4 held so the numbers stay
+      comparable. Varying the bag during training averages the policy over compositions, and the
+      ratio comparison then measures the agent's adaptability rather than the bag.
+
+      But the naive fix is biased the other way, and the plan pays for it rather than ignoring it:
+      an agent trained only on 7/3 and then *evaluated* on 9/1 and 5/5 is out of distribution, so
+      it plays the unfamiliar bags badly for reasons that have nothing to do with the bags, and
+      7/3 wins by construction. So the sweep is **one fine-tune per ratio from the shared baseline
+      checkpoint, at equal step budget**, each evaluated against its own ratio's opponent pool.
+      Equal budget is what makes it a comparison; the shared starting point is what stops it being
+      three unrelated runs. `train.py --start-from` and the manifest's `parent` exist for this.
+
+      The same trap does **not** apply to the Harvester matrix: one agent sees all twelve
+      Harvesters on both seats during training, so none is out of distribution and no per-Harvester
+      fine-tune is needed. Worth stating because the two look like the same problem and only one
+      is.
 
       **Owner's answer (Phase 4 entry): 7/3 is the constant the dumb bots hold, and the bag
       stops being a derivation.** Two separate things, and only the first is a balance ruling:
@@ -88,7 +121,16 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       composition rule is a rule removal today and a feature later. Per `CLAUDE.md`, expanding
       the starter pool comes **after** the Aedyn is tuned — one variable at a time.
 
-- [ ] **Q33 — Should a Harvester's faction discount its own cards?**
+- [ ] **Q33 — Should a Harvester's faction discount its own cards?** *(variant 1 adopted in
+      Phase 5; variants 2 and 3 still open — see [`closed-questions.md`](closed-questions.md))*
+
+      **Variant 1 is in the engine**, behind `market.CROSS_BUY_EXEMPTS_OWN_FACTION`: the
+      cross-buy surcharge does not apply to a card of your own faction. What remains open is
+      whether to widen it to your own row (variant 2) or drop the surcharge outright (variant 3),
+      and that is a Phase 7 measurement against variant 1 as the new baseline rather than
+      variant 0. The table below is kept because it is the order the variants are to be measured
+      in, and because variant 0 has to stay runnable for the comparison.
+
 
       Raised in Q17, where the owner asked for a Harvester's faction to *matter* rather than
       being a colour on a frame. Today it decides almost nothing: it gates nothing, it is read by
@@ -127,7 +169,7 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       | Variant | Own row | Opponent's row, your faction | Opponent's row, other faction |
       |---|---|---|---|
       | **0** baseline, today | printed | +1 | +1 |
-      | **1** *test first* | printed | **printed** | +1 |
+      | **1** *adopted, Phase 5* | printed | **printed** | +1 |
       | **2** widen to your own row | **-1**, floor 1 | printed | +1 |
       | **3** drop the surcharge | printed | printed | printed |
 

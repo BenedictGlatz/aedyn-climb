@@ -1,0 +1,198 @@
+"""The balance store and the numbers read out of it.
+
+Two things worth testing, and only one of them is arithmetic:
+
+* the metrics compute what they say -- win rates, the matrix, the cost-peer correction;
+* the store **refuses to pool runs played on different card sets**. That is the guard the whole
+  schema exists for, and a guard nobody tests is a comment.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from aedyn_climb.analysis import complexity, metrics, results_db
+
+
+@pytest.fixture
+def db(tmp_path):
+    return results_db.connect(tmp_path / "test.db")
+
+
+def a_match(match_id: int, h0: str, h1: str, winner, *, turns: int = 20, buys=(), seen=()):
+    return {
+        "setup": {"seed": 100 + match_id, "harvesters": [h0, h1], "starting_player": 0},
+        "outcome": "win" if winner is not None else "unfinished",
+        "winner": winner, "turns": turns, "match_id": match_id,
+        "buys": [{"card_id": c, "player": p, "cross": False, "cost": cost, "turn": 3}
+                 for c, p, cost in buys],
+        "seen": {card: 1 for card in seen},
+    }
+
+
+def seed_run(db, run_id: str, records, **fields) -> None:
+    fields.setdefault("kind", "eval")
+    fields.setdefault("policies", ("agent", "greedy"))
+    fields.setdefault("bag", "7/3")
+    results_db.start_run(db, run_id=run_id, **fields)
+    results_db.add_matches(db, run_id, records)
+
+
+# --- the store ---------------------------------------------------------------------------------
+
+
+def test_a_rerun_replaces_rather_than_doubling(db) -> None:
+    """Re-running an id must not silently double-count. An averaged mixture of two runs is the
+    quietest possible way for a balance number to be wrong."""
+    records = [a_match(i, "marco", "ricon", 0) for i in range(5)]
+    seed_run(db, "r", records)
+    seed_run(db, "r", records)
+    assert db.execute("SELECT COUNT(*) FROM matches WHERE run_id='r'").fetchone()[0] == 5
+
+
+def test_card_sets_are_reported_so_two_runs_are_never_pooled_blindly(db) -> None:
+    seed_run(db, "now", [a_match(0, "marco", "ricon", 0)])
+    seed_run(db, "old", [a_match(0, "marco", "ricon", 1)],
+             card_set_hash="legacy-unrecoverable")
+    assert len(results_db.card_sets_in(db, ["now", "old"])) == 2
+    assert len(results_db.card_sets_in(db, ["now"])) == 1
+
+
+# --- the matrix --------------------------------------------------------------------------------
+
+
+def test_the_matrix_is_seat_zeros_win_rate_per_ordered_cell(db) -> None:
+    seed_run(db, "r", [
+        a_match(0, "marco", "ricon", 0), a_match(1, "marco", "ricon", 0),
+        a_match(2, "marco", "ricon", 1), a_match(3, "ricon", "marco", 1),
+    ])
+    cells = metrics.harvester_matrix(db, "r")
+    assert cells[("marco", "ricon")].wins == 2
+    assert cells[("marco", "ricon")].total == 3
+    assert cells[("ricon", "marco")].wins == 0
+
+
+def test_overall_counts_a_harvester_in_both_seats(db) -> None:
+    """A Harvester measured only as player 0 has first-player advantage baked into its number."""
+    seed_run(db, "r", [a_match(0, "marco", "ricon", 0), a_match(1, "ricon", "marco", 1)])
+    overall = metrics.harvester_overall(db, "r")
+    assert overall["marco"].wins == 2 and overall["marco"].total == 2
+    assert overall["ricon"].wins == 0 and overall["ricon"].total == 2
+
+
+def test_unfinished_games_are_excluded_rather_than_counted_as_half(db) -> None:
+    """Phase 4's ruling: half a win from a game nobody was trying to win is a made-up number."""
+    seed_run(db, "r", [a_match(0, "marco", "ricon", 0), a_match(1, "marco", "ricon", None)])
+    assert metrics.harvester_overall(db, "r")["marco"].total == 1
+
+
+def test_a_thin_sample_is_marked_rather_than_believed(db) -> None:
+    seed_run(db, "r", [a_match(0, "marco", "ricon", 0)])
+    assert metrics.harvester_overall(db, "r")["marco"].thin
+
+
+# --- the cards ---------------------------------------------------------------------------------
+
+
+def test_a_card_both_players_bought_counts_for_neither(db) -> None:
+    """When both sides hold a copy the card cannot be what separated them, so crediting the winner
+    would credit it for a game it did not decide."""
+    seed_run(db, "r", [
+        a_match(0, "marco", "ricon", 0, buys=[("buffo", 0, 2), ("buffo", 1, 2)], seen=["buffo"]),
+        a_match(1, "marco", "ricon", 0, buys=[("buffo", 0, 2)], seen=["buffo"]),
+    ])
+    stats = metrics.card_stats(db, "r")
+    assert stats["buffo"]["bought"] == 3
+    assert stats["buffo"]["decided"] == 1, "the contested game must not be counted"
+    assert stats["buffo"]["wins"] == 1
+
+
+def test_cost_peers_are_what_a_card_is_judged_against(db) -> None:
+    """The correction that makes the Aedyn table readable. Win rate given bought tracks COST, so a
+    62% eight-cost among 63% eight-costs is unremarkable and a 62% two-cost is the outlier."""
+    # Realistic bucket sizes: a handful of cards per cost, as the real Aedyn has.
+    stats = {f"cheap_{i}": {"rate": metrics.Rate(50, 400)} for i in range(4)}
+    stats.update({f"dear_{i}": {"rate": metrics.Rate(280, 400)} for i in range(4)})
+    costs = {name: (1 if name.startswith("cheap") else 8) for name in stats}
+
+    baselines = metrics.cost_baselines(stats, costs)
+    assert baselines[1] == pytest.approx(0.125)
+    assert baselines[8] == pytest.approx(0.70)
+
+    # A 70% eight-cost sitting exactly on its peers must NOT be flagged, even though 70% is
+    # outside the raw band. This is the whole point of the correction.
+    flagged = [card_id for card_id, *_ in metrics.breaches(stats, costs)]
+    assert not [name for name in flagged if name.startswith("dear")]
+
+    # The same 70% on a CHEAP card is a real outlier, and the median baseline does not let the
+    # outlier hide itself the way a mean would.
+    stats["cheap_outlier"] = {"rate": metrics.Rate(280, 400)}
+    costs["cheap_outlier"] = 1
+    flagged = [card_id for card_id, *_ in metrics.breaches(stats, costs)]
+    assert "cheap_outlier" in flagged
+
+
+def test_a_tiny_cost_bucket_falls_back_to_the_pool_median(db) -> None:
+    """A bucket of two cannot supply a baseline: the median IS the midpoint, so one outlier drags
+    it halfway and hides itself. Below MIN_PEERS the pool-wide median is used instead."""
+    stats = {f"c{i}": {"rate": metrics.Rate(200, 400)} for i in range(6)}
+    costs = {name: 3 for name in stats}
+    stats["lonely"] = {"rate": metrics.Rate(360, 400)}
+    costs["lonely"] = 9
+    baselines = metrics.cost_baselines(stats, costs)
+    assert baselines[9] == pytest.approx(0.5), "a one-card bucket must not baseline on itself"
+    assert "lonely" in [card_id for card_id, *_ in metrics.breaches(stats, costs)]
+
+
+def test_both_tails_are_flagged(db) -> None:
+    """A card nobody ever wins with is dead weight in an eighty-card pool -- a different failure
+    from a card that wins on sight, but a failure all the same."""
+    stats = {"dud": {"rate": metrics.Rate(5, 200)}, "bomb": {"rate": metrics.Rate(195, 200)}}
+    directions = {direction for _, _, direction, _ in metrics.breaches(stats)}
+    assert directions == {"above", "below"}
+
+
+def test_a_rate_inside_the_band_is_never_flagged(db) -> None:
+    stats = {"fine": {"rate": metrics.Rate(100, 200)}}
+    assert not metrics.breaches(stats)
+
+
+# --- the ladder --------------------------------------------------------------------------------
+
+
+def test_every_card_lands_on_exactly_one_rung() -> None:
+    survey = complexity.survey()
+    counted = sum(len(ids) for ids in survey["by_rung"].values())
+    assert counted == survey["cards"]
+    seen: set[str] = set()
+    for ids in survey["by_rung"].values():
+        assert not (seen & set(ids))
+        seen |= set(ids)
+
+
+def test_type_is_not_treated_as_a_synergy_predicate() -> None:
+    """"Damage a creature" restricts what may be targeted; it does not make a card's value depend
+    on which other cards exist. Counting it put thirty cards on the engine rung and made the
+    measurement useless, which is how the distinction was found."""
+    assert "type" not in complexity.CLASS_PREDICATES
+    assert "tribe" in complexity.CLASS_PREDICATES
+
+
+def test_the_reactive_rung_is_the_one_being_measured() -> None:
+    """The number `design-ladder.md` exists to move. Pinned loosely -- this test should fail when
+    the set gets deliberately more interactive, and that failure is the signal to update the doc."""
+    survey = complexity.survey()
+    reactive = survey["by_rung"][3]
+    assert 3 <= len(reactive) <= 20, (
+        f"the reactive rung now holds {len(reactive)} cards; if that was deliberate, update the "
+        f"numbers quoted in shared/docs/design-ladder.md")
+    assert set(survey["quick"]) <= set(reactive)
+
+
+def test_headroom_only_lists_things_with_a_handler() -> None:
+    """The whole value of the list is that a card written from it costs a data edit. A reserved
+    keyword has no handler, so it is listed separately and never as free."""
+    headroom = complexity.headroom()
+    assert "ON_DAMAGED" in headroom["unused_triggers"]
+    assert set(headroom["reserved_keywords"]) >= {"AMBUSH", "CHARM", "DOUBLE_STRIKE"}
+    assert not set(headroom["reserved_keywords"]) & set(headroom["unused_triggers"])

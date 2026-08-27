@@ -1,0 +1,122 @@
+{
+  "$comment": "Worked wire messages, one per type. Six of the seven are here in full; STATE is represented by its shape only, because a real one embeds an entire state.json document and the examples/ directory already holds six of those. Duplicating one inside a message would make this file a thousand lines that drift from state_opening.json the first time either changes. A real STATE is checked instead by test_protocol_message.py, which plays a session and validates every frame it emits.",
+  "join": {
+    "protocol_version": "2.8",
+    "message": {
+      "type": "JOIN",
+      "seat": 0
+    }
+  },
+  "act": {
+    "$comment": "The action is an action.json envelope, unchanged. The client does not know whether it is legal -- it is asking.",
+    "protocol_version": "2.8",
+    "message": {
+      "type": "ACT",
+      "action": {
+        "protocol_version": "2.8",
+        "player": 0,
+        "action": {
+          "type": "BEGIN_STEP",
+          "step": "movement"
+        }
+      }
+    }
+  },
+  "set_bag": {
+    "$comment": "Ten cards of the seat's own faction, in the order they are packed -- the order is what the seed shuffles, so it is part of the game rather than a presentation detail. Refused once anybody has acted, and refused by the ENGINE (setup.check_bag) for anything that is not ten cards it recognises.",
+    "protocol_version": "2.8",
+    "message": {
+      "type": "SET_BAG",
+      "bag": [
+        "emberfox",
+        "emberfox",
+        "emberfox",
+        "emberfox",
+        "provisions_valley",
+        "provisions_valley",
+        "provisions_valley",
+        "provisions_valley",
+        "provisions_valley",
+        "provisions_valley"
+      ]
+    }
+  },
+  "new_game": {
+    "$comment": "What the client's menu sends when Play is pressed. Both Harvesters, who starts, and who is in the other seat; the seed is omitted, so the server picks one and writes it down. Refused with error.game_begun once anybody has acted, exactly as SET_BAG is.",
+    "protocol_version": "2.8",
+    "message": {
+      "type": "NEW_GAME",
+      "harvesters": [
+        "ember",
+        "tharo"
+      ],
+      "starting_player": 0,
+      "opponent": {
+        "kind": "bot",
+        "policy": "greedy",
+        "seat": 1
+      }
+    }
+  },
+  "new_game_human": {
+    "$comment": "The same message for a game against a person, which is every multiplayer case at once -- one screen, a second window, another machine. The server has never been able to tell them apart and this message does not ask it to: the seat is simply left for a connection to claim. A seed is named here, because a game somebody wants to reproduce is exactly the one worth naming (hard rule 3).",
+    "protocol_version": "2.8",
+    "message": {
+      "type": "NEW_GAME",
+      "harvesters": [
+        "ember",
+        "tharo"
+      ],
+      "starting_player": 0,
+      "seed": 31,
+      "opponent": {
+        "kind": "human"
+      }
+    }
+  },
+  "server_info": {
+    "$comment": "Sent unprompted the moment a client connects, and the only message that is. The menu lists these as opponents, so a policy this server does not have cannot be offered and a policy it grows in Phase 6 appears without the client changing.",
+    "protocol_version": "2.8",
+    "message": {
+      "type": "SERVER_INFO",
+      "policies": [
+        "greedy",
+        "random"
+      ]
+    }
+  },
+  "error_not_your_turn": {
+    "$comment": "A locale key, never a sentence. The client renders it in the player's language; the server owns no prose.",
+    "protocol_version": "2.8",
+    "message": {
+      "type": "ERROR",
+      "reason": "error.not_your_turn"
+    }
+  },
+  "state_shape": {
+    "$comment": "What a STATE looks like with the big fields elided. `state` is a full state.json document with `perspective` set to the receiving seat -- see state_opening_p0.json for a real one. `legal` holds whole action envelopes and `blocked` holds the ones a rule is withholding, each with the rule that withholds it; both are empty for the seat that may not act. The `blocked` entry below is shown in full because it is the one field here whose shape is not obvious from its name: it is an ordinary action envelope with a `reason` on it.",
+    "protocol_version": "2.8",
+    "message": {
+      "type": "STATE",
+      "state": {},
+      "legal": [],
+      "blocked": [
+        {
+          "protocol_version": "2.8",
+          "player": 0,
+          "action": {
+            "type": "STRIKE",
+            "attacker": "p0_razorback_boar",
+            "target": "p1_tharo"
+          },
+          "reason": {
+            "keyword": "TAUNT",
+            "sources": [
+              "p1_chomper"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

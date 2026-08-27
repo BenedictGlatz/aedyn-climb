@@ -165,7 +165,7 @@
       "ACTIVATE",
       "BUY",
       "REFRESH",
-      "END_STEP",
+      "BEGIN_STEP",
       "END_TURN",
       "PASS",
       "CHOOSE"
@@ -238,7 +238,17 @@
       "UNTIL_YOUR_NEXT_TURN",
       "PERMANENT"
     ],
-    "stat": [
+    "message_type": [
+    "JOIN",
+    "STATE",
+    "ACT",
+    "SET_BAG",
+    "NEW_GAME",
+    "SERVER_INFO",
+    "ERROR"
+  ],
+
+  "stat": [
       "attack",
       "hp",
       "movement"

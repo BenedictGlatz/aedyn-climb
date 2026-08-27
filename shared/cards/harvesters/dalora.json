@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [2].",
   "id": "dalora",
   "name_key": "card.dalora.name",
+  "subtitle_key": "card.dalora.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "forest",
@@ -58,6 +59,7 @@
   ],
   "transformation": {
     "into": "dalora_root_induced",
+    "text_key": "card.dalora.transformation.text",
     "condition": {
       "compare": {
         "left": {
@@ -73,5 +75,5 @@
       }
     }
   },
-  "art": "placeholder/dalora.png"
+  "art": "card_backgrounds/forest/dalora.webp"
 }

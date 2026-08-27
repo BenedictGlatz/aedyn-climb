@@ -53,6 +53,175 @@ question — the rules were already settled, the schema simply could not record 
 - **`moved_this_turn` and `attacks_used` on a field instance.** `steps_used` is per player and
   cannot say whether *this creature* has already swung.
 
+## What 2.3 changed (Q59)
+
+One field and one action, and both come from the same ruling: **a Step is entered rather than
+merely finished.**
+
+- **`player.open_step`.** Which of the three Steps a player is in, or null. It used to be derived
+  off the board -- a card that had moved said the Movement Step was under way -- which cannot tell
+  a Step somebody entered from an effect that pushed a card during Preparation, and left a client
+  reading the fact out of the SHAPE of `legal` rather than out of the state.
+- **`BEGIN_STEP` replaces `END_STEP`.** Entering a Step spends it and leaves whichever was open.
+  Nothing ends a Step on its own, because doing so could only ever cost a player something. The
+  count of action types is unchanged.
+
+## What 2.4 changed (Q33 variant 1)
+
+One field, and it exists because a rule moved: **the cross-buy surcharge no longer applies to a
+card of the buyer's own faction.**
+
+- **`prices`.** What the player whose view this is would pay for each Observation slot,
+  `[row][slot]`. Absent from the god document, which has no viewer -- a price is a fact about a
+  buyer and a slot, not about a card.
+
+Derived data on the wire. That was the exception when it was added and 2.5 made it the rule.
+
+## What 2.8 changed (Phase 5, step 18)
+
+Two messages, both about the moment **before** a game rather than during one: **`NEW_GAME`**, a
+setup the client chose, and **`SERVER_INFO`**, what this server can be asked for.
+
+They exist because the client grew a menu. Until now every fact about a game -- the Harvesters, who
+started, the seed, whether anybody was playing the other seat -- was a server command line, so
+changing one meant restarting a process, and facing the greedy bot was not possible at all.
+
+**`NEW_GAME` is guarded exactly as `SET_BAG` is**, and for the same reason: refused with
+`error.game_begun` once anybody has acted, so one seat cannot pull a game out from under the other
+mid-play. Inside that window rebuilding is exact and free, because nothing has happened yet.
+
+Three things about the shape:
+
+- **`opponent` is a property of the TABLE, not of the game.** The session never reads it. Whether
+  the other seat holds a person or a policy is `app.py`'s business, because the engine cannot tell
+  the difference and must not be made to -- a bot reaches `Session.handle` down the same path a
+  socket does (`bot_seat.py`), which is what makes "play the greedy bot" cost no rule at all.
+- **An omitted seed means "you pick one", and the server writes it down.** A client that invented
+  a random number would be inventing part of the game; a client that had to supply one would be
+  asking a player to care about something they cannot reason about. `reproduction()` still carries
+  whichever seed was used, so hard rule 3 holds either way.
+- **The Harvesters are checked against `setup.playable_harvesters`, not against "is a Harvester
+  card".** The four `*_root_induced` forms are Harvesters -- they are what a Harvester transforms
+  INTO mid-game -- so dealing one would start a game from the middle of a transformation. The
+  engine decides which is which by reading the transformations, never by the spelling of an id.
+
+**`SERVER_INFO` is the only unprompted message in the protocol**: it is sent the moment a
+connection opens, before anything is asked for. It carries the policy names from `bots.POLICIES`,
+which is what lets the client's menu offer the opponents that EXIST rather than a list typed into
+GDScript -- so the Phase 6 agent becomes an opponent by being registered and nothing else changing.
+It deliberately carries no Harvester list: the client already has every card in its generated
+bundle, and sending them twice is the drift this project keeps paying for.
+
+## What 2.7 changed (Phase 5, step 15)
+
+One message: **`SET_BAG`**, a seat's Starter Bag, sent before the game begins.
+
+The bag has been an input to `new_game` since Q26; this is the wire finally saying so, and it is
+the fifth message type rather than a field on JOIN because it is a different act -- a seat may
+join without packing, and a seat that packs may do it again before the first action.
+
+Three things about the shape:
+
+- **The game is rebuilt, not edited.** A bag is shuffled during setup, so changing one afterwards
+  would mean reaching into a shuffled pile and putting cards back, and the seed would stop
+  describing the game. `new_game` from the same seed is exact, and it is free precisely because
+  nothing has happened yet -- which is the condition `error.game_begun` enforces.
+- **Both seats are told.** The two bags are shuffled off one generator in player order, so a seat
+  repacking changes what the OTHER seat was dealt too. A reply to the sender alone would leave the
+  opponent looking at a board that no longer exists.
+- **Ten cards is a rule, not a convention.** A bag of another size would consume a different
+  number of draws and move the opponent's shuffle, so one seed would stop meaning one game
+  (hard rule 3). `setup.check_bag` says so, and the server only relays the refusal -- it does not
+  know what a bag may hold, because a second copy of that rule beside the socket is how a client
+  and an engine come to disagree about a legal deck.
+
+Two consequences worth naming. A session's `reproduction()` now carries the bags: the seed alone
+stopped describing the deal the moment a bag became a choice. And **the starter pool travels to
+the client in the generated card bundle**, because "the starter cards of my faction" is
+`setup.starter_pool` -- a rule, which a client is not allowed to re-derive from `source` and
+`faction`.
+
+## What 2.6 changed (Phase 5, from a playtest)
+
+One field, on the STATE **message** rather than in the state: **`blocked`**, the actions this seat
+could otherwise take that a rule is withholding, each carrying the rule that withholds it.
+
+It exists because a board that quietly stops offering a move is indistinguishable from a broken
+one. A Taunt card beside an attacker removes every other target it had; the squares simply stopped
+lighting, and the first person to meet that reported it as broken attack range. The engine knew
+why and had no way to say so.
+
+Three things about the shape:
+
+- **The counterpart of `legal`, not a second `legal`.** Nothing consumes it -- `apply` refuses
+  every entry, Phase 6 masks `legal` alone -- and it is deliberately NOT "every illegal action",
+  which is an enormous list that says nothing. It is the narrow case where geometry offered
+  something and a rule took it back, which is the only kind a player is surprised by.
+- **A whole action envelope plus a `reason`**, so a client reads a withheld action exactly as it
+  reads an offered one: same shape, same code path, one field apart.
+- **`reason.sources` is a list**, because the two Taunt rulings differ and one has no single
+  culprit. One Taunt in range names itself; two in different directions lock the attacker entirely
+  (Q38), and blaming either alone would be a sentence that is not true. `reason.keyword` is an id
+  from `keywords.json`, never prose -- the client resolves the word through `keyword.*.name`, the
+  same rule `ERROR.reason` follows.
+
+Both halves are things a client may not compute: what a card could otherwise reach is geometry, and
+why it may not is `combat.py`'s two-stage narrowing. Sending the answer is what keeps hard rule 1
+true of a client that has to explain itself.
+
+## What 2.5 changed (Phase 5 step 11)
+
+One field, and it **reverses a decision** rather than following one: **`instance.effective`**, what
+a card on the field is actually at -- `attack`, `movement`, `max_hp` and `remaining_hp`, with every
+modifier and every aura in and damage taken off.
+
+Phase 5 step 6 decided the other way: a card prints its printed stats and the client draws `damage`
+over the top, because summing base stats, modifiers and auras in GDScript would be rules in the
+client. That reasoning still holds -- which is exactly why the sum has to arrive already done. It
+took a board to see the cost: remaining HP, the number a player most wants, was the one number
+nobody could show, and a creature under a +2/+0 aura printed 3, hit for 5, and said so nowhere.
+
+Two things about the shape, both deliberate:
+
+- **View-only, like `prices`.** It is derived, and a view is rebuilt from the god document every
+  time one is sent, so it cannot drift from what it is derived from. In the state the engine
+  mutates it would be a second copy of the truth for every `apply` to remember.
+- **`damage` stays.** Q10's rule is that damage is MARKED rather than subtracted, which is what
+  makes a changing maximum harmless. `effective` is the reading; `damage` is the record.
+
+## `action_index.json` -- the space a POLICY emits into
+
+Phase 6, and it is a separate file from `action.json` for the reason `action.json` gives itself:
+that one is the contract between the engine and the **client**, and nothing on the wire ever
+carries an index. This is the contract between the engine and a **policy**.
+
+The problem it solves is that an action names instances by `iid`, a per-game string, and
+`legal_actions` returns a variable-length list whose order is an implementation detail. Neither can
+be a stable index. So the space is:
+
+- **positional** -- a card is named by where it stands, not by its id;
+- **agent-relative** -- `own` is always the player to act, so one policy plays both seats. The same
+  decision the 3D board made when it gave the seat to the camera and left the grid alone.
+
+**7,133 indices, about 13 legal per step.** `MOVE` is keyed on `(source, destination, jumped)`,
+which is `movement.offered_paths`' own dedup key -- so the offer key IS the index key and the
+route redundancy that would bias a uniform policy cannot reappear.
+
+Two honest imperfections, both written into the schema rather than hidden:
+
+- **`ACTIVATE` drops `cost_choices`.** Safe only because no card offers two ways to pay for one
+  effect. A test asserts that, so a future card that changes it fails loudly.
+- **`CHOOSE_TARGETS_MULTI` is an ordinal, not a position.** Apex Ibex names X and then picks X
+  cards, which is combinatorial. One such answer occurred in 545,465 offers.
+
+**The bounds are not rules.** Nothing in the game limits a hand or a Drained pile, so they are a
+policy-head size trade-off. They were first set from a 50-game probe -- and a four-million-step
+training run then met a hand one card past the bound and died on the raise, which is how they came
+to carry deck-scale headroom instead. A value past a bound RAISES rather than clamping: a silently
+truncated action is an agent trained on a lie.
+
+There is no generated GDScript half, and there should not be. The client never sees an index.
+
 ## Changing something here
 
 1. Change the **word** in `keywords.json` `vocabularies` first — it owns them.

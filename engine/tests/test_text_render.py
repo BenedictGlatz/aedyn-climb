@@ -56,10 +56,17 @@ def test_both_harvesters_appear_on_the_board(fresh) -> None:
     assert "0Nobb" in drawn and "1Bronn" in drawn
 
 
-def test_legend_names_cards_the_grid_truncated(fresh) -> None:
-    """The grid has seven columns and a name has as many as it likes; the legend is the record."""
+def test_legend_names_every_card_on_the_field(fresh) -> None:
+    """The grid has seven columns and a name has as many as it likes; the legend is the record.
+
+    Read through `locale.card_name` rather than typed out. Phase 5 step 7 split the epithet off
+    into `card.<id>.subtitle` so the card frame could print it on a second line, which shortened
+    every Harvester's name here -- a hardcoded string would have made that a renderer failure
+    instead of what it was, a locale change.
+    """
     rendered = render_state(fresh)
-    assert "Nobb, the Forest's Apprentice[p0_harvester]" in rendered
+    for card_id, iid in ((HARVESTERS[0], "p0_harvester"), (HARVESTERS[1], "p1_harvester")):
+        assert f"{locale.card_name(card_id)}[{iid}]" in rendered
 
 
 # --- describing actions -----------------------------------------------------------------------
@@ -76,7 +83,7 @@ def _one_of_each() -> dict[str, dict]:
         "ACTIVATE": {"type": "ACTIVATE", "iid": "p0_harvester", "effect_index": 0},
         "BUY": {"type": "BUY", "row": 1, "slot": 0},
         "REFRESH": {"type": "REFRESH", "slot": 2},
-        "END_STEP": {"type": "END_STEP", "step": "movement"},
+        "BEGIN_STEP": {"type": "BEGIN_STEP", "step": "movement"},
         "END_TURN": {"type": "END_TURN"},
         "PASS": {"type": "PASS"},
         "CHOOSE": {"type": "CHOOSE", "targets": ["p1_harvester"]},

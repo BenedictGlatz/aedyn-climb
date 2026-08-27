@@ -91,8 +91,8 @@ def describe(state: State, envelope: Action) -> str:
         iid = st.pile(state, player, "observation")[action["slot"]]
         return locale.text("ui.action.refresh", row=locale.text("ui.row.own"),
                            card=_card(state, iid) if iid else locale.text("ui.label.empty"))
-    if kind == "END_STEP":
-        return locale.text("ui.action.end_step",
+    if kind == "BEGIN_STEP":
+        return locale.text("ui.action.begin_step",
                            step=locale.text(f"ui.step.{action['step']}"))
     if kind == "END_TURN":
         return locale.text("ui.action.end_turn")

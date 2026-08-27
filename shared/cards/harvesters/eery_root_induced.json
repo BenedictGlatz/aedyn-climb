@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [112].",
   "id": "eery_root_induced",
   "name_key": "card.eery_root_induced.name",
+  "subtitle_key": "card.eery_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "water",
@@ -62,5 +63,5 @@
     }
   ],
   "transformation": null,
-  "art": "placeholder/eery_root_induced.png"
+  "art": "card_backgrounds/water/eery.webp"
 }

@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [79].",
   "id": "frost",
   "name_key": "card.frost.name",
+  "subtitle_key": "card.frost.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "valley",
@@ -65,6 +66,7 @@
   ],
   "transformation": {
     "into": "frost_root_induced",
+    "text_key": "card.frost.transformation.text",
     "condition": {
       "compare": {
         "left": {
@@ -83,5 +85,5 @@
       }
     }
   },
-  "art": "placeholder/frost.png"
+  "art": "card_backgrounds/valley/frost.webp"
 }

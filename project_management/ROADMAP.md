@@ -669,31 +669,1148 @@ running it.** A renderer built before the client, and a bot that sees only what 
 
 ---
 
-## Phase 5 — Client `[ ]`
+## Phase 5 — Client `[~]`
 
 Only now. Building the view earlier leaks rules into the UI layer.
 
-- [ ] WebSocket server wrapping the engine (FastAPI or plain `websockets`)
-- [ ] Godot: board grid, card rendering, border attack arrows
-- [ ] Targeting highlights driven by `legal_actions`, never computed client-side
-- [ ] Chain / priority window UI — the part players will find confusing
-- [ ] Hotseat first, then network
-- [ ] Web export, verify it actually runs in a browser
-- [ ] Ship to playtesters
+### The order to build it in
+
+Each step says who does it and what *done* looks like, so a step is either finished or it is
+obvious what is missing. **Owner** steps need this machine, this person's art, or this person's
+judgement; nothing else can do them.
+
+**Prerequisites — owner, and worth clearing before any client code**
+
+1. - [x] **Godot 4.7 on PATH.** Already true when the step was written: `godot --version` reports
+        4.7.1 and the suite runs 419 passed with **no skips**, so the protocol test really does
+        invoke Godot rather than skipping past it.
+2. - [x] **`websockets`, and the engine importable.** The blocker was not the dependency:
+        `websockets` is imported inside `serve()`, so `--help` never reached it. It was that
+        `aedyn_climb` is a source tree and only `conftest.py` ever put it on the path.
+        **`uv` is not installed and there is no lockfile**, so the roadmap's `uv sync --group
+        server` is not usable as written; `python -m pip install -e ./engine` is the honest fix,
+        since `engine/pyproject.toml` already declares `packages = ["src/aedyn_climb"]` and that
+        is what the declaration was for. With it, `python -m engine.server.app --help` works from
+        the repo root with no `sys.path` bootstrap at all.
+3. - [x] **Web export templates for 4.7.** All seven web templates are installed. It did block
+        step 12, exactly as predicted, and in a way worth writing down: **4.7's template manager
+        downloads templates individually, and the release publishes no individual templates.**
+        There is one asset, the 1.28 GB `.tpz`, and the manager pulls members out of it over HTTP
+        range requests -- which is why six arrived and `web_nothreads_release.zip` failed on its
+        own, and why retrying and changing mirrors did nothing (there is one mirror, and the asset
+        behind it was fine). The fix was to do the same thing by hand: read the zip's central
+        directory over ranges and take the one member, ~10 MB instead of 1.28 GB. If another
+        template ever fails the same way, that is the cheap route rather than *Install from File*.
+
+**The client**
+
+4. - [x] Server smoke test: `engine/tools/smoke_client.py`, which imports nothing from
+        `aedyn_climb` — it proves the *wire*, not the engine. `--validate` checks the received
+        frame against `message.json`, so a green run says the transport obeys the contract rather
+        than merely carrying bytes. Seat 0 prints 13 instances and 16 legal actions; seat 1 prints
+        8 and **0**, which is correct and is documented in the file, because the seat that may not
+        act is sent an empty list on purpose.
+5. - [x] **Godot: a socket that speaks the protocol.** `client/net/socket.gd` as the autoload
+        `Net`, with `client/net/envelope.gd` holding the frame shape and the version check. A
+        signal per message type; no rules, no board, and **no send queue** — a queue would be the
+        first piece of client-side game state.
+6. - [x] **The board**, in 3D. See below.
+7. - [x] **The card scene** (Q54), built from the card JSON. See below.
+8. - [x] **Card art** — owner. The art is in and the owner's own frame, `assets/art/frame/frame.png`,
+        is now **pasted rather than redrawn**: the border, its zigzag arrow slots and its corner
+        chamfers are the artwork, and the client draws only the colour that fills a slot. Step 7's
+        procedural frame is gone; its layout did not move, which is what step 7 said would happen.
+
+        **The frame's geometry is absolute pixels, not fractions of the card** — the slot pitch is
+        94.5 px on the short edge AND on the long one, so no pair of fractions can say it. That is
+        why `card_layout.gd` measures in the artwork's own 744x1039 space. Two files describing one
+        thing is the drift this repo keeps paying for, so `test_frame_art.py` re-derives every one of
+        those constants **from the PNG** and fails if the two disagree — the same shape of guard as
+        the generated card bundle in step 7, and it caught the chamfer leg being 7 px short on the
+        first run. Re-export the frame with its slots anywhere else and the test says so, instead of
+        the arrows quietly sliding off them.
+
+        **A Root amount is one markup token**, `[root]N[/root]`, and it is the only markup a locale
+        string may carry — the green symbol *is* the word, so "Gain 2 Root" printed it twice. A token
+        rather than a search for the word "Root", which would also find `Root-Induced State` and
+        `Root Bat` and would stop working the moment a translator reworded the sentence. See
+        `effect-model.md`.
+9. - [x] **Targeting highlights driven by `legal`**, never computed client-side. The list arrives
+        with the state for exactly this reason. *Done when:* selecting a card lights only tiles
+        the engine offered, and nothing lights when `legal` is empty. See below.
+9a. - [x] **The steps, shown and switched.** A bar across the top: Preparation, the three Steps,
+        End Phase. See below.
+
+9b. - [x] **Drag to act, not click-then-click.** And the client sends its first board action.
+        The path question it inherited turned out to be mostly a non-question -- see below.
+
+9c. - [x] **The second playtest's two answers: what a Step is, and where the money is.** Both
+        turned out to be rules rather than rendering, and both are written up in
+        `closed-questions.md` (Q59, Q60) rather than here. See below.
+
+10. - [x] **Chain / priority window UI** — the part players will find confusing, and the part the
+        protocol reserved shape for since Phase 2. Both done-conditions met, and the second one
+        needed a tool: see below.
+11. - [x] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
+        socket. *Done when:* a game reaches a winner without touching the terminal. **Two client
+        windows against one server play a whole game to a winner**, which is the done-condition
+        met. Protocol **2.5** landed here, and so did the three things playing found: **activation
+        chips**, the **outcome banner** and the **refresh valve** -- see below.
+
+        Step 6's question -- whether this should have been the greedy bot rather than a second
+        seat -- is answered by not needing an answer. Hotseat proved the client end to end, and
+        the bot-as-opponent is still worth having for the reason step 6 gave (it serves *does this
+        feel right* better than passing a device does). It is not a client change: `Session`
+        already applies actions and `GreedyBot` already exists, so it is the server acting for
+        seat 1 on its turn, and it belongs where the opponent question actually lives.
+12. - [x] **Web export, verified in a browser.** Compatibility renderer only. Two tabs against one
+        server play from both sides -- which is also the first half of step 13, since a tab is a
+        connection. The preset is a build product written by `engine/tools/make_export_preset.py`,
+        and the export exposed one real gap: **a browser has no command line.** See below.
+13. - [x] **Network**: one seat per connection, two machines. The server already cannot tell the
+        difference. *Done when:* two browsers finish a game against each other. **No code changed**,
+        which is what step 12 predicted: a seat is a connection either way, so the whole of it was
+        `--host 0.0.0.0`, a firewall rule and `?server=ws://<lan-ip>:8765`. The recipe is in
+        `README.md` under *Play across two machines*, along with the two things that bite -- a
+        `ws://` socket is blocked from an `https://` page, and 8765 has no authentication and must
+        not be port-forwarded.
+14. - [x] **Ship to playtesters** — owner. Tag it `playtest-v0.1`. **The download was 124.3 MB and
+        about 80 MB of that was card art imported losslessly** — see step 12's write-up.
+
+        **The texture decision is made and measured: 124.3 MB -> 47.9 MB.** `client/project.godot`
+        carries an `[importer_defaults]` block importing textures lossy at quality 0.85 and capping
+        them at 1536 px, so the 87 MB of `.ctex` became 9.6 MB and the pck 86 -> 9.9 MB. What is
+        left is the 37.7 MB wasm runtime, which is Godot's and not ours. It lives in project.godot
+        rather than in the `.import` files because `client/assets/` is a gitignored build product
+        and a per-file setting there does not survive a re-sync.
+
+        Reading a card at 4K went with it: the inspector was upscaling the board's 512 px bake to
+        the ~1000 physical pixels it draws at, and now asks for `DETAIL_TEXTURE_HEIGHT` instead.
+        A second resolution, not a second renderer — the board keeps 512, because a card at 49
+        degrees across a table cannot show the difference and a face costs 4x the VRAM at twice the
+        height.
+
+        **Shipping is answered rather than deferred.** The owner is the playtester for now, so
+        "ship" means the pipeline exists and is provable solo: two browser windows, one with
+        `&seat=1`. The hosting question that blocked it is closed — a Cloudflare quick tunnel needs
+        no account, and a player's client reaches the engine because the HOST dials out rather than
+        the player dialling in, which is what makes it work from behind a domestic router. The five
+        commands are in `README.md` under *Playing with someone on another network*.
+
+15. - [x] **Pack your own bag, and save it.** The engine has taken `bags` since Q26, so this is
+        plumbing and UI rather than a rule: `Session` and `engine.server.app` need to accept two
+        bags, the protocol needs a way to send one before the game starts, and the client needs a
+        screen to build one on. *Done when:* a bag built in the client survives a restart as a
+        named preset and is the bag the engine deals.
+
+        **Know what the choice actually is first.** The buildable starter pool is **eight cards**
+        -- four factions x (one creature, one Provisions) -- and a bag is normally the two of your
+        Harvester's own faction. So today a "deck builder" is a single slider from 0 to 10, and
+        7/3 against 9/1 against 5/5 is the whole space. That is Q26's sweep with a UI on it, which
+        is worth having and is not what a player will think a deck builder is.
+
+        Whether a bag may hold ANOTHER faction's starters is the question that turns the slider
+        into a builder, and it is a rules question rather than a UI one -- it is Q27, and
+        `CLAUDE.md`'s balance order says the pool widens after the Aedyn is tuned. So: build the
+        plumbing and the preset store now, keep the pool as it is, and let Q27 fill it later
+        without the client needing to change.
+
+        **Done, and it is protocol 2.7.** `SET_BAG` is the fifth message type -- a different act
+        from JOIN, since a seat may join without packing and may repack before the first action.
+        The write-up is in `shared/protocol/README.md`; three things are worth repeating here.
+
+        **The game is rebuilt rather than edited.** A bag is shuffled during setup, so changing
+        one afterwards would mean reaching into a shuffled pile, and the seed would stop
+        describing the game. `new_game` from the same seed is exact, and free only because
+        nothing has happened yet -- which is what `error.game_begun` enforces. Both seats are
+        told, because the bags shuffle off one generator in player order and one seat repacking
+        moves the other's deal.
+
+        **The rule stayed in the engine.** `setup.check_bag` decides size, faction and shape; the
+        server relays the key. `setup.starter_pool` decides what may be packed, and it reaches the
+        client **in the generated card bundle** rather than being re-derived in GDScript from
+        `source` and `faction` -- which is the version of this that would keep answering the old
+        way when Q27 lands. `test_bag_client.py` runs the real client and compares its pool
+        against the engine's, so that cannot drift quietly.
+
+        **Two files hit the 300-line limit on the way**, and both splits were the right shape
+        rather than a shave: `WireLog` took the transcript out of `main.gd` (the thinning step 10
+        asked for), and `BagPresets`/`BagPresetRow` took storing-and-picking-a-kept-bag out of the
+        builder. One thing to remember: **a node parented in a `--script` SceneTree is never sent
+        `_ready`**, and the autoloads do not exist there either, which is why `card_db.gd` now has
+        a public `reload()`.
+
+16. - [x] **Decide what the RL agent emits, before there is one.** Q61, and **Q62** raised
+        alongside it. Three different questions wear the word "output" -- the action the policy
+        picks, the numbers a balance pass reads, and the artefact a training run leaves behind --
+        and only the first is fixed by the protocol. Settling it now is what stops Phase 6
+        producing a strong agent that answers no balance question, which is the failure mode
+        `CLAUDE.md` already warns about for reward shaping.
+
+        **All three are answered and built**, which took the step past a decision and into the
+        first half of Phase 6: `shared/protocol/action_index.json` (the space),
+        `engine/data/results.db` (the log), and a checkpoint plus a manifest pinning the card set
+        it was trained on. Q62 is the owner's correction to the plan -- the Aedyn is measured like
+        everything else, against a band rather than against 50%. See below.
+
+17. - [x] **Watch a bot game back.** A replay viewer: step forward, step back, play/pause at a
+        chosen rate. *Done when:* a finished game can be read a position at a time. **Done** --
+        `engine/tools/make_replay.py` writes the frames and `--replay=` steps through them.
+
+        **It needed no engine work and no protocol change**, which is the interesting part.
+        `replay(seed, actions)` has existed since Phase 3, `play_match(keep_log=True)` since
+        Phase 4, and nothing about a game is stored anywhere because the bots are seeded off the
+        match seed -- so `--from-run` pulls a game out of a ten-thousand-game sweep from the one
+        line that sweep wrote. The tool walks the log and writes a `{state, legal, blocked,
+        caption}` per position: the same document `--fixture=` already took, many times over.
+
+        **A replay is a list of positions, not a game being played**, and that is what keeps hard
+        rule 1 true of it. Stepping forward chooses a different index in a list the ENGINE
+        computed; the client evaluates no rule to do it, and stepping BACKWARDS costs nothing
+        even though the engine has no undo, because frame 11 was worked out once and kept. Every
+        frame carries an empty `legal`, so the board is dark and unclickable while you watch --
+        the picture a seat that may not act already gets, rather than a "watching" mode somebody
+        had to invent.
+
+        Two things fell out of building it. The captions are the ENGINE's sentences
+        (`text.actions.describe`, the renderer the terminal log uses), rendered at record time
+        because describing an action needs the state from before it -- the i18n rule is intact,
+        the `ui.action.*` keys are merely resolved early, which for a dev artefact of one run is
+        the honest thing anyway. And `main.gd` was at 283 of its 300 lines, so the wiring went
+        into `ReplayView` rather than into it; the file still wants the thinning step 10 asked
+        for.
+
+18. - [x] **One screen to start from.** Every use of the client was a different command line -- a
+        game was a server in one terminal and `godot --path client` in another, a bag was the `B`
+        key inside a running game, a replay was `--replay=`, and playing the greedy bot was not
+        one of them at all. A main menu instead: **Play**, **Pack a bag**, **Replays**. Play
+        chooses the opponent -- greedy, random, another person (shared screen, host a game, join a
+        game) and, once Phase 6 has one, the RL agent -- plus both Harvesters and a bag per seat.
+
+        **Done: `godot --path client` reaches a live game against the greedy bot with no second
+        terminal and no flag**, and the client starts and stops the engine itself. Protocol **2.8**
+        landed here; the write-up is in `shared/protocol/README.md`. What is worth repeating:
+
+        **The bot is server work, which step 11 said before it was built.** `BotSeat` holds a seat
+        the way a connection does -- it picks from the list `Session` already produced and hands it
+        back through the same `handle` -- so a bot and a person reach the engine by exactly one
+        route and the client cannot tell them apart. One broadcast per bot turn: the intermediate
+        states would arrive in the same burst and flash past unread, so **pacing the bot's moves so
+        they can be watched is deliberately not in this step**. It needs the client to hold a
+        queue, which is the first piece of client-side game state and not something to add by
+        accident.
+
+        **The client is told which opponents exist rather than listing them.** `SERVER_INFO` is the
+        only unprompted message in the protocol and carries `bots.POLICIES`, so the Phase 6 agent
+        appears on the menu by being registered and nothing in GDScript changing. The same move as
+        the starter pool riding in the card bundle -- and it needed a second one: `NEW_GAME` checks
+        Harvesters against **`setup.playable_harvesters`**, a new engine function, because "every
+        card whose type is harvester" includes the four `*_root_induced` forms and dealing one
+        would start a game from the middle of a transformation.
+
+        **The flags all still work, and that was the constraint.** Every existing recipe is what
+        the headless checks and every screenshot run on, so the menu is what happens when
+        `--server=`, `--seat=` or `--shot=` did NOT say which game this run wanted. `main.gd` is
+        finally the thin router steps 10 and 17 both asked for: `_build_table()` moved out to
+        `table_view.gd`, and each screen is its own file.
+
+        **Three things only running it could have found**, all in the launcher:
+
+        - **`OS.create_process` inherits Godot's working directory, which is the PROJECT folder.**
+          `python -m engine.server.app` only resolves from the repo root, so the server started and
+          could never be reached -- and the only evidence was a socket that never opened. The fix
+          is `engine/tools/serve.py`, which puts both paths on `sys.path` itself and takes the same
+          arguments; the client runs it by absolute path and knows nothing about namespace packages.
+        - **Two things polling one `WebSocketPeer` deadlock.** `Net.open()` throws away whatever
+          the peer was doing, so a launcher retrying a connection while the client retried the same
+          connection destroyed each other's handshake forever. One opener, awaited by everyone else.
+        - **Reopening a peer that is still CONNECTING is the same bug at a smaller scale**, because
+          a handshake takes longer than a sensible poll interval. `Net.is_connecting()` exists for
+          exactly that check.
+
+        **A shared screen needed one piece of configuration, and it is worth naming.** A client
+        holding both seats is sent both views of every position, and `broadcast()` returns them in
+        seat order -- so without `Net.showing` a shared screen would draw seat 1 all game, which is
+        nobody's decision. It chooses between two documents the engine already wrote and evaluates
+        nothing, which is the same category as `--seat`. The camera swing came free: the grid is
+        seat-independent and the board re-seats itself off `state["perspective"]`, exactly as step
+        6 predicted.
+
+### Step 6: the board is 3D, and the camera carries the seat
+
+Prompted by a Master Duel screenshot, and the decision is worth recording because it removed a bug
+class rather than adding polish.
+
+**The grid never moves.** Tile `(x, y)` has one fixed world position for the whole game, and the
+seat decides only where the **camera** stands — seat 0 at `+z`, seat 1 at `-z`, both looking at the
+middle of the board. The 2D alternative needed a seat→grid mapping where seat 1 is a 180° rotation,
+and writing that as a mirror is **invisible on a near-symmetric opening position**: exactly the
+shape of the transposed-board bug Phase 4 found by eye. There is now no second coordinate system to
+disagree with the first. If a seat looks wrong the camera is wrong and the board is still right,
+and the two are checked separately.
+
+That also made the ASCII comparison stronger rather than weaker: because occupancy is
+seat-independent, `Board.debug_grid_lines()` is a **direct** comparison against `render_state` for
+either seat, with no rotation to undo.
+
+**The camera angle is a legibility rule, not a taste.** ~49° above the table, which is higher than
+Master Duel's. Master Duel can afford a shallow cinematic tilt because it has ten zones in two rows
+and position barely matters; this board is thirty tiles and Phase 7 wants positioning to be the
+skill, so the camera stays high enough to count tiles between two cards.
+
+**Two things the renderer had to decide, both forced by hard rule 1:**
+
+- **No attack and no remaining HP on a piece.** *(Reversed in step 11 -- protocol 2.5 puts the sum
+  on the wire. The reasoning below is why it had to be the ENGINE that did it.)* The state carries
+  `damage` and `modifiers`;
+  turning those into effective stats is `effective.stats()` and `effective.remaining_hp()` — base
+  stats from the card JSON, plus every modifier, minus damage. Summing modifiers in GDScript would
+  be rules in the client. The piece shows what the wire actually says, and **step 7 inherits the
+  question** rather than rediscovering it. The third option — putting derived display stats in the
+  state — is a Phase 2 contract change and was not taken.
+- **A card face is unshaded.** The key light is fixed in world space, so a lit face reads bright
+  from seat 0 and dark from seat 1 — the same card telling the two players different things. The
+  card still *casts* a shadow, which is what grounds it on its tile.
+
+**The set, added after the first board rendered.** Prompted by a Master Duel screenshot and the
+owner's board painting. The diagnosis worth keeping is that the gap was never the quality of the
+painting: **a flat image cannot occlude anything**, so it reads as a decal at any resolution. Depth
+comes from objects at different distances. So the tiles became solid slabs with a top edge for the
+light to catch, the playfield got a plinth and a frame, a rim light was added behind, and the
+painting was moved to a curved wall in the distance with the arena floating in front of it.
+`arena.gd` owns all of it, split from `board.gd` so set dressing cannot end up depending on a card.
+
+**Framing is one setting in three parts, and the parts fight.** Where the eye *is* decides how the
+board reads -- depth compresses by sin(angle), so the ~40 degrees here keeps 64% of true depth and
+a row stays countable. Where the eye *looks* is then free, and aiming above the board is what makes
+room for a background at no cost to the foreshortening; but tilting up raises the bottom of the
+frame, so distance and FOV have to pay for it or the near tile row crops. Moving any one of the
+three alone breaks the other two.
+
+**One thing that cannot be tuned away**, written down so it is not rediscovered: looking down at a
+board, the window past its far edge is inherently **wide and short**, and that aspect comes from
+the FOV and the tilt -- moving a backdrop nearer or further does not change it. A 3:2 painting can
+never fill the background here. Only a band of it is ever visible, and the backdrop's placement is
+the choice of which band.
+
+**Three renderer traps, each of which looked like something else:**
+
+- **Fog paints over the sky.** The sky sits at infinite depth, so fog applies to it at full
+  strength by default and it stops being a sky at all. Past the open bottom of the backdrop it
+  showed as a large pale dome that no amount of retuning the sky's own colours touched.
+  `fog_sky_affect = 0` -- fog belongs on the geometry.
+- **Texture `v` runs down from the top of the image.** A fade meant to sink the painting's waterline
+  into atmosphere darkened the sky instead, and looked exactly like a fade that had not been
+  applied.
+- **Seam count has to be chosen against the seat count.** Two seats 180 degrees apart and a
+  backdrop wrapped three times puts seams 120 degrees apart, and one seat stares straight down a
+  join. Two wraps turned a quarter turn puts both seams on the flanks and centres a whole copy of
+  the picture behind each end of the board.
+
+**Art lives outside the Godot project and is copied in** by `engine/tools/sync_assets.py`, since
+Godot cannot import across its own project boundary. `client/assets/` is a gitignored build
+product. The backdrop is capped at 2048px on import: the source is 5376x3584, which is ~77 MB of
+VRAM uncompressed and would not survive web export.
+
+**The flanks mirror for the viewer; the board never does.** Each player gets the market on their
+left and their own piles on their right, whichever end they sit at -- which a fixed table cannot
+give both of them at once.
+
+It is safe here for a reason that would not hold one metre to the right: **the zones carry no
+geometry in the rules.** Observation is a list index, and every spatial predicate -- `in_range_of`,
+`in_front_of`, attack and summon patterns -- reads board tiles. Nothing about a card's legality
+knows which side its market was drawn on. Mirroring the *grid* is the bug this project already
+found once, and the grid stays seat-independent.
+
+The trade was reasoned out by scenario, which is what made it decidable:
+
+| | seats per client | needs to turn round? |
+|---|---|---|
+| AI vs AI | one view | no |
+| Player vs AI | one | no |
+| Player vs Player, online | one each | no |
+| Player vs Player, one screen | two | **yes** |
+
+Only the last needs it, and mirroring **forecloses it**: a camera orbiting 180 degrees around a
+fixed table *produces* the fixed-table result by construction, and that is what makes the move
+legible -- nothing changes but the viewpoint. With a mirrored layout there is no honest motion to
+show, because the world itself changes, so it would have to be a cut with the cards teleporting
+across the table. Mirroring and animating are alternatives, not a pair.
+
+**This puts a question on step 11, which is currently hotseat.** Its stated purpose is that "a game
+reaches a winner without touching the terminal" -- proving the client works end to end. Player
+versus the greedy bot proves the same thing, serves the owner's actual need (does this feel right)
+better, and needs no device-passing screen and no hidden-hand handover: `GreedyBot` exists and
+`Session` already applies actions, so the server need only act for seat 1 on its turn. Nothing is
+burned either way -- the server's two-JOINs-down-one-socket support stays and stays tested,
+whether or not a client ever uses it.
+
+**Glow is faked, deliberately.** Tile frames are drawn with an additive shader rather than by the
+Environment's glow, because glow support in the Compatibility renderer cannot be relied on and
+Compatibility is what web export requires. It looks like glow on any renderer and costs nothing.
+
+**Art lives outside the Godot project, and is copied in.** Godot cannot import a file outside its
+own project folder, and `assets/art/` is deliberately not under `client/`. `engine/tools/sync_assets.py`
+copies changed files into `client/assets/`, which is gitignored as a build product — `assets/` stays
+the single source of truth. This recurs at step 8 and at step 12.
+
+**Rendering is checked from a terminal.** `godot --path client -- --shot=board.png` renders one
+frame and quits, because a rendering step cannot be checked by a test that never draws anything and
+every remaining Phase 5 step is a rendering step.
+
+### Step 9: the hand was the missing half, and colour was not enough
+
+**`targets.gd` is a transcription, and saying so is the whole design.** It holds a table of what
+each action type names -- `MOVE` its path, `STRIKE` its target's square -- and reads tiles out of
+actions the engine already decided were legal. It computes no range, no reachability and no cost.
+The distinction matters because the two look identical on screen and only one of them stays right
+when an aura, a Taunt or an exhausted card changes what is really possible.
+
+**The hand had to be built to finish the step.** Half the cards a player selects are in hand -- a
+Fruit to eat, a creature to summon -- and until now the hand was in the state and nowhere on
+screen. It is a 2D strip rather than cards laid on the table for a reason about the camera: at 52
+degrees, anything flat in the near foreground is foreshortened worst exactly where it has to be
+read. The empty band `CAMERA_AIM_HEIGHT` leaves under the arena is where it goes.
+
+**Two things only a render could have found**, which is what `--shot` is for:
+
+- **Colour alone did not read.** Idle blue and offered green are far apart on paper and the same
+  tile at that size and angle -- the first render had to be difference-checked against an
+  unselected one to prove the highlight was there at all. The states now differ in how MUCH of the
+  tile is lit as well: idle is a rim, offered floods the square. That survives the distance, the
+  angle and a colourblind player, and colour never has to carry it alone.
+- **A card covers its own tile.** A strike target or a Fruit's Consumer is a CARD, so lighting the
+  square underneath it lit nothing anybody could see. The piece grows a halo outside the rim that
+  says whose it is -- two rings, because whose card it is stays true while it is being aimed at.
+
+**Offered splits green and red, and that is about intent rather than legibility.** The Consumer of
+a Fruit may be the opponent's card (`rules_overview.md`) and a strike target always is: both legal,
+both offered, and opposite intentions. One colour for the pair made feeding the enemy Harvester
+look like feeding your own. Read off `controller` against the viewing seat, so it is still the
+state talking. An empty offered square is green -- no card is standing on it, so it takes no side.
+
+That the rule is safe rests on two engine facts, and only one of them was under test. Root goes to
+the player *resolving*, never to the Consumer's controller, so a Fruit on an enemy card never funds
+them; and Root resets to 0 in Preparation, so nothing carries. The first now has a test of its own
+in `test_engine_effects.py` -- either half alone would let a Fruit pay the wrong player.
+
+**Two steps came out of the first playtest of this**, both about how an action is expressed
+rather than about what is legal, and both are 9a and 9b above: nothing on screen says which Step
+is open, and clicking twice is the wrong verb for putting a Fruit on a card.
+
+**Clicking a lit tile does not send anything yet, and that is deliberate.** Two routes to one
+square cost different amounts of movement, which is why `action.json` makes MOVE carry the whole
+PATH; a click that picked one of them would be the client choosing on the player's behalf, and
+that is a rule. Step 11 has to ask the question properly.
+
+**Picking a tile is arithmetic, not physics.** A ray against the plane the cards lie in, through
+`BoardSpace.tile_of` -- the inverse of the mapping that placed the tiles. The thirty Area3Ds
+step 6 had left ready were deleted: they were a second, physics-shaped copy of a mapping this
+project keeps in one place on purpose.
+
+`test_targeting.py` runs `targets.gd` headlessly over a real `Session` opening and compares it
+against tiles derived independently from the same wire format -- including the empty-`legal` case,
+because two empty sets are equal and a client that lights nothing would otherwise pass. It also
+round-trips all sixty tile centres, both seats, through the pick ray: clicking is the half of
+step 9 no screenshot can check, and a mirrored seat would show up there as a tile picking back as
+a different tile.
+
+### Step 9a: the bar reads the shape of `legal`, and sends the first action
+
+The playtest complaint was that a card would simply stop offering moves and nothing said why. The
+reason was a rule the engine has always had -- three Steps, any order, each once, and once one is
+under way the engine offers nothing from the other two. All of it was in the state and in `legal`
+already; none of it was drawn.
+
+**The client cannot work out which Step is open, and must not.** `legal.open_step()` reads it off
+the board -- a card that has moved says the Movement Step is under way -- and the protocol never
+writes it down. So the bar reads it out of the one thing a client is entitled to: **the SHAPE of
+the list the engine sent.** The engine offers an `END_STEP` for every Step a player may take, which
+is every unspent one when none is open and *only the open one* when one is. A Step whose sibling
+was excluded is therefore open, and the exclusion is the evidence.
+
+**The one case that cannot be told apart is the one where the difference means nothing.** With a
+single unspent Step left, "under way" and "not begun" offer exactly the same actions. The
+distinction is only ever legible when it EXCLUDES another Step, and exactly then it is derivable --
+which is why the ambiguity is written down in `steps.gd` rather than fixed by reading
+`moved_this_turn`, which would be the engine's rule restated in GDScript.
+
+**Master Duel's bar, inverted.** There, pressing a phase MOVES you into it. Here nothing begins a
+Step -- you begin one by acting -- so pressing a chip **ends** it, which is the only thing
+`action.json` offers. A chip is pressable exactly when the engine put an `END_STEP` for it in
+`legal`, and what is sent is that entry itself.
+
+**The third done-condition was already met before the step started**, and saying so is the point:
+"a card offers only what the current Step allows" is the engine narrowing `legal`, and the client
+was already obeying it by transcription. What was missing was not the behaviour but the
+explanation. The bar adds no filter of its own -- a client-side one would need a table mapping
+action types to Steps, which is precisely the thing the condition forbids.
+
+**Colour never carries a state alone**, carried over from step 9's tiles. The four states differ in
+how much of the chip is lit as well as in hue: a rim for merely available, a flood and a solid pip
+for the one under way, and a spent Step is **struck through**, which survives any palette and any
+eye. The pip is a place-marker, so the two Phase chips do not wear one -- End Phase is a button,
+not somewhere a turn can be. Everything is drawn rather than typed, the same decision
+`card_glyphs.gd` made: the default font has nothing dependable for a tick or a caret.
+
+### Step 9b: the path question mostly dissolved, and the engine is where it went
+
+Step 9 stopped short of sending anything because two routes to one tile can cost different
+movement, so a click that picked one would be the client choosing on the player's behalf. 9b was
+supposed to answer that with the route the pointer traced. It did not need to.
+
+**Applying every competing route and diffing the resulting states settles it outright.** The only
+thing two same-destination routes can disagree about is `moved_by_effect_this_turn` -- the Jump
+verdict, which `resolve_move` reads off the last two tiles. Movement is calculated all at once so a
+cheaper route buys nothing (Q56); no trigger in the vocabulary fires on a tile being *passed
+through*; and the route the state remembers sits in the pending chain frame and is gone once it
+resolves. Over eight random games that is 4,905 MOVE entries for 4,661 distinct outcomes -- of the
+315 destinations reachable more than one way, **113 are a real walk-or-jump choice and 202 are one
+move written out several times.**
+
+So the question was never the client's. It belonged to `legal_actions`, which was offering
+redundant actions: **enumeration and offer are two jobs.** `legal_paths` still finds every route
+because legality needs them; `offered_paths` hands over the shortest per (destination, jumped).
+That matters twice over -- a client could not tell the meaningful pair from the meaningless ones,
+and Phase 6 masks this list, where duplicates split one move's probability mass and bias a uniform
+policy toward whatever destination happens to have the most routes.
+
+**What survives is a real decision, and the client refuses to make it.** Walking to a tile and
+jumping there off your own card differ by Moved by Effect, which is what a waiting Lie in Wait is
+looking for. Six cards print Jump and two are Harvesters, so it is not exotic. `route_view.gd`
+draws both routes -- one hopping over a friendly card, one going round -- and puts a numbered chip
+above the square. **It names neither of them**: saying "jump" would be a rule the client worked
+out, and the chip's label is the route's own length, which is arithmetic on the action.
+
+**Clicking and dragging are one gesture, not two code paths.** A press picks a card up, a release
+over a lit tile acts on it. Press and release on the same card is a click that selects; press on a
+card and release on a tile is a drag; clicking a lit tile with something already selected is the
+old click-then-click. All three fall out of three handlers, which is what stops one working while
+the other is broken -- the roadmap asked for both and this is the cheapest way to have both.
+
+**A press on an offered tile acts rather than selects**, even when a card is standing there. A lit
+enemy card is one you are about to strike, not one you are about to inspect.
+
+### Step 9c: the playtest asked for a UI and the answer was two rules
+
+Two complaints, and neither was fixable in the client without lying about the state.
+
+**"A mis-drag takes a Step I did not mean to take."** There was no action that BEGAN a Step -- you
+began one by acting -- so the first thing a player did with a card was also what committed them,
+with no moment in between. `BEGIN_STEP` replaces `END_STEP`, nothing on the board is legal until a
+Step is entered, and entering the next leaves the current one. **A Step is spent by being
+entered**, which keeps *any order, each once* exactly as it was. Master Duel's bar, now in the
+obvious direction: pressing a chip enters that Step, and step 9a's inversion is retired.
+
+That also retired step 9a's cleverest piece, and it should be read as the point rather than as a
+loss. The bar used to work out which Step was open from the SHAPE of `legal`, because the engine
+derived it off the board and the protocol never wrote it down. `player.open_step` (protocol 2.3)
+says it outright. The inference was correct and it was never something a client should have had
+to do; the fix was in the engine, which is where every one of these has been.
+
+**"Nothing says what I can afford."** The Root total was in the state and nowhere on screen, and
+the market was three face-up cards with no price and no sign of which were reachable.
+`root_meter.gd` prints the seat's Root; each Observation slot prints what **this seat** would pay
+for it; and a card is lit exactly when the engine put a `BUY` for its slot in `legal`. Both halves
+come from the engine, which is the whole design -- the client neither adds the surcharge nor
+decides whether the faction exemption applies. A lit card is clickable and buys, which is what
+makes the grey mean anything.
+
+**The inspector, which the owner asked for and Master Duel is the reference for.** There, hover
+pops an enlarged copy beside the card and a deliberate right-click opens a full detail window --
+two tiers, because its hover zoom is only an image. Here the panel is the whole printed face at a
+readable size, so the second tier has nothing to add. What is kept is why its hover does not
+become annoying: a **fixed place** so the eye learns where to look, a **200 ms delay** so a
+pointer crossing the market does not strobe, and **frozen mid-drag**, because aiming a move is not
+reading a card. The delay runs in **both directions** -- pointing at nothing empties the panel, so
+the right-hand card is always the one under the pointer, and emptying on the same delay is what
+stops the gap between two cards flashing it blank on the way past.
+
+**A third complaint needed no ruling at all: you could not look into your own Drained Zone.** The
+pile is face up at a physical table and always has been, and both players' are -- the client was
+simply drawing every pile as one face-down card and a number. `pile_view.gd` opens it.
+
+**Two placement notes, both from the first look at it.** The panel is **centred on the screen**,
+with the inspector's column taken off BOTH sides when deciding how wide it may be -- centring it
+in the room left over put it visibly off to one side, which reads as a mistake rather than as a
+panel deferring to something. And the **inspector draws above the browser's backdrop**: a pile you
+opened in order to read a card should not dim the card. That is now what the HUD's add order
+means, and it is written down where the nodes are built -- the hand goes under the browser because
+it is behind a modal, and Root, the inspector and the phase bar go over it because all three stay
+true while a pile is open.
+
+What is worth keeping is how *which* piles open is decided, because a pile browser is the first
+thing in this client that could show a card a seat may not see. It is not a list of zone names:
+a public pile arrives on the wire as a list of ids and a hidden one arrives as `{hidden, count}`
+with the instances behind it dropped from the map entirely, so the question is whether the engine
+sent the contents. The Sproutbag and the Aedyn therefore refuse without being named, and
+`test_piles.py` holds that from the other side -- it checks a public pile opens to exactly the ids
+the engine sent, and that neither deck nor the opponent's hand opens at all.
+
+**Two rulings came out of the same session.** Q60: a spent Provisions was standing on the board
+beside the creature that ate it, so a Fruit now drains the moment its effect resolves. And **Q33
+variant 1**, which is the one that reached furthest -- the cross-buy surcharge no longer applies
+to a card of your own faction, which is the half of Q17 that had never been paid. It took the
+*price* onto the wire with it (protocol 2.4): once the number on the card and the number you pay
+come apart, which one applies is a rule, and a client adding 1 to the opponent's row would be
+holding it. The market slot now prints `state.prices[row][slot]` and works out nothing.
+
+### Step 10: the responses were already built, and the questions were not
+
+The step that was expected to be the hardest in the client split cleanly in two, and only one half
+was new.
+
+**A RESPOND window needed almost nothing.** The Quick effects a player may add to a chain arrive as
+ordinary `EAT_FRUIT` and `ACTIVATE` entries with an actor, so the hand lights them and a drag
+plays them exactly as on an ordinary turn -- which is what the engine enumerating responses into
+the same `legal` list was always for. What was missing was the `PASS` and the fact that a window
+was open at all. Dragging a Quick Fruit onto the card being struck was working before a line of
+step 10 was written; nothing on screen said it could be.
+
+**The questions were the real work, and there are six of them.** A client that could only ever be
+asked things it answers with a card and a tile stops dead on a `CHOOSE_NUMBER`, and a seat that
+cannot answer is a game that cannot continue -- so the bar is the general case rather than the two
+kinds the fixtures cover. `decision_bar.gd` prints what is being asked and offers whatever
+`legal_answers.py` enumerated, sorted **by the shape of the payload rather than by the kind of
+question**: one CHOOSE answers all six, so a table mapping kind → payload would be the engine's
+rule about what answers what, written a second time in GDScript.
+
+**A question outranks a selection.** While one is open, the lit squares belong to the question and
+not to a card the player picked up -- which is the engine's own doing, since nothing else is legal
+until it is answered. That is one branch in `targeting.gd` and it is why answering a
+`CHOOSE_TARGETS` is a click on the card, where the player is already looking, rather than a list
+of names in a panel. A candidate that is *not* on the field -- in a Drained Zone, in a hand -- has
+no tile to light and gets a chip in the bar instead. Both send the same document.
+
+**One rule was needed that no card in the set exercises.** `up_to 2` offers one-card and two-card
+answers, so the first click cannot be the whole reply; every question actually in the First Set is
+`exactly 1`, where waiting for a confirmation would cost two clicks for nothing. So a click sends
+when the pick matches an answer **that no larger answer extends**, and otherwise waits for a
+*That is all* chip -- read off the offered list by `Chain.extendable`, which knows nothing about
+cards. It is probed in the test rather than played into, because a rule that only runs on a card
+nobody has written yet is a rule nobody has tested.
+
+**The triggers are answered where they are drawn.** Ordering simultaneous triggers is the one
+question whose answer is "these, in this order", so the list IS the question and clicking down it
+is the answer; `chain_view.gd` sends as soon as what has been clicked is one of the permutations
+the engine offered. The chain itself is drawn **newest at the top**, because Q23 resolves from the
+back and a list that put the oldest first would read as a queue -- exactly the wrong mental model.
+
+**The second done-condition needed a tool, and it is worth recording why.** "Both windows in the
+Phase 2 fixtures are reachable by hand" could not be done: those fixtures are god-perspective
+states with no `legal` list, and a client is only ever handed the two together.
+`engine/tools/make_fixture.py` is the missing half -- it redacts a state to **the seat being
+asked** (a RESPOND window belongs to whoever was offered it, not to seat 0) and asks the engine
+what that seat may say. Its output is gitignored: a build product of an example and the engine,
+where a checked-in copy would be one more thing to keep in step.
+
+`--answer=Pass` and `--order=1,0` are the terminal handles for the two, in the family of `--press`
+and `--select`, and for the same reason: answering is the half of this step no screenshot can
+reach. `test_chain_ui.py` is the data-side check -- the two fixtures plus **the first position of
+each decision kind a greedy self-play game walks into**, since a question nobody has ever played
+into is a question nobody has tested.
+
+**Step 10's own prerequisite, done first:** `main.gd`'s growth was all command-line handling, so
+the arguments, their documentation and `--shot` moved to `cli.gd`. The split is by kind rather
+than by size -- `cli.gd` knows what an argument is called, `gestures.gd` knows what a gesture
+does, and `main.gd` keeps the wiring and the WHEN.
+
+### Step 11: the one sum a client may not do, and the decision it reversed
+
+Found by playing, which is what step 11 is for: **nothing on the board said how much HP anything
+had left.** The piece printed the card's printed stats with `2 damage` written under it, and a
+player had to do the subtraction -- when they could, since a creature under an aura has a maximum
+that is not the printed one either.
+
+**Step 6 decided this deliberately and step 11 reverses it.** The reasoning has not changed and is
+exactly why the engine had to be the one to answer: remaining HP is base HP plus every modifier
+plus every aura less damage, and a client computing it would be holding a rule (hard rule 1). What
+step 6 could not see from a board with nothing on it is that this makes it the ONE number a player
+most wants and the one nobody could show. Protocol **2.5** puts `instance.effective` on the wire --
+attack, movement, the current maximum and how much is left.
+
+**View-only, like `prices`.** A view is rebuilt from the god document every time one is sent, so a
+derived field there cannot drift; the same field in the state the engine mutates is a second copy
+of the truth for every `apply` to remember. That is the mistake the board itself avoids by being
+derived from instances rather than stored beside them -- and it cost the golden replays nothing but
+the version string, because the god document did not change at all.
+
+**The face is baked with the live numbers rather than having them drawn over it.** One card
+renderer (Q54) still, and a live badge therefore sits exactly where the printed one did instead of
+beside it. The cache key grew from the card id to the card id AND those numbers, which is what
+keeps a damaged copy and a healthy one from being each other.
+
+**A changed stat is ringed as well as recoloured** -- red below what the card prints, green above.
+The third time this board has had to learn that colour alone does not survive the size and the
+angle a card is read at, after the tiles in step 9 and the chips in 9a.
+
+**The inspector keeps the printed card and grows a line under it**: `HP 3/4 · Attack 2 (prints 0) ·
+exhausted`. Not a preference -- a face is baked once per card and worn by every copy, so a panel
+showing one copy's damage would be lying about the other three. It is also the right split: the
+printed card is what you check a rule against, and what THIS copy is at belongs beside it. That
+line is where there is room to say both numbers, which is what answers *why did that hit for five*.
+
+### Step 11: the two things a played game found
+
+Both reported from an actual game, and both were things the client had never been asked to draw.
+
+- **A card's own effects could not be reached.** Every other action names a place -- a MOVE its
+  path, a STRIKE its target's square, a BUY its market slot -- so a tile could be lit and a
+  release on it could send. **An ACTIVATE names no square at all**, so there was nothing to aim
+  at and nothing to press, and the whole Root economy runs through it: exhausting a starter
+  creature for 2 Root is how a turn is paid for. The chips ARE the place, drawn over the card
+  through `Board.project`, one per ACTIVATE the engine offered.
+- **A game ended by stopping.** The losing Harvester left the field, `legal` came back empty, and
+  a board with nothing lit is what an ordinary opponent's turn looks like. `winner` has been in
+  the state since Phase 3 and `state.json` says in as many words that the field exists *so a
+  client never has to work it out* -- nothing drew it. `outcome.gd` is deliberately thin: a real
+  end screen is worth having and is not this.
+
+**The chip's label is the card's printed row, and that is an assumption worth pinning.**
+`effect_index` numbers the card's effects and the bundle's rows are written in that order, so a
+chip quoting the wrong row is a player exhausting a creature for something it does not do.
+`test_activations.py` checks the labels against `shared/cards/` rather than against the bundle,
+which is the same second-opinion arrangement `test_targeting.py` uses.
+
+**A script that names an autoload cannot be loaded by a headless `--script` run**, and that is
+what split `offered_effects.gd` out of `activations.gd`. It is the `steps.gd` / `steps_bar.gd`
+split again -- what a chip SAYS is data, where it GOES needs a board -- and here the pattern was
+forced rather than chosen: the half worth checking had to be the half with no autoload in it.
+Worth knowing before the next check is written, because the failure is a compile error in a file
+the check never mentions, and Godot leaves the process running rather than exiting.
+
+**`CardText.plain` came out of the same chip.** Step 8's `[root]N[/root]` is the one markup a
+locale string may carry, and a Button cannot draw the green symbol it stands for -- so the raw
+token went out to the player on the first render. The token exists so the frame does not print the
+word AND the symbol; anywhere the symbol cannot be drawn is exactly where the word is needed back.
+
+**One pre-existing bug fixed on the way**: `Board.card_id_under` indexed `players` on a state that
+had not arrived yet. The pointer can move before the first STATE does -- it is wherever the window
+opened -- and the win-banner fixture is what happened to make that ordinary.
+
+**One thing found on the way and not fixed**, because it is neither new nor mine: the single-card
+gallery render (`--gallery --card=`) is **timing-sensitive**. With identical layout inputs -- same
+size, same `text_width`, same computed font size, same two lines -- two runs produce two different
+pictures, one with the name's second line inside the bar and one with it dropped below. It happens
+on unmodified `card_face.gd` too; adding a `print` to the layout is enough to flip it. Worth
+knowing before anybody trusts a one-card screenshot as a regression check.
+
+### Step 11: the refresh valve, and the one number the client refuses to print
+
+The last action in the vocabulary the client could not send. The valve is what stops a row of
+three unaffordable cards freezing a player out of the market for the rest of the game, and until
+now the only way out of a stuck row was to stop buying.
+
+**It named a place that was already spoken for.** Unlike an ACTIVATE, a REFRESH does name
+somewhere -- a slot in your own Observation -- but a press on a market card already BUYS it, and
+one square cannot mean two actions. So it is a chip again, `refresh_valve.gd`, beside the card it
+would decay rather than on it: the Observation is a column of three, so *below* a slot is on top of
+the next one, and the first render put every chip half over the card beneath it. The direction is
+**measured, not typed** -- the board's middle tile is projected and the chip pushed that way --
+because the flanks mirror for the viewer and a hard-coded "to the right" would be agreeing with
+that by luck.
+
+**The chip does not print the price, and that is the interesting decision.** A market slot prints
+one because `state.prices` puts it on the wire; the valve's 1 Root is a flat constant in
+`market.py` and is not on the wire at all, so a `1` typed into GDScript would be a second copy of
+an engine constant with nothing keeping the two in step -- and it is a constant the balance work is
+explicitly watching (the flat tax against the flat valve). What the chip says instead is the thing
+a client is entitled to say: it exists exactly when the engine offered the action. If the price
+ever stops being flat it goes beside `prices` in the view, which is a protocol change and was not
+worth one for an integer that has never moved.
+
+**The second chip is what split `chip.gd` out.** `activations.gd` had grown a `_chip` and a
+`_style` that were about how a chip LOOKS rather than what it offers, and the amber only keeps
+meaning *you may do this now* while everything wearing it agrees -- so copying thirty lines into
+the second file was the way to lose that quietly.
+
+`market_check.gd` reads the valve out beside the buyable slots, and `test_market.py` runs the
+**spent** position next to the fresh one. A client that drew a chip on every market card looks
+right for the first refresh of a turn and offers an illegal action for the rest of it, so the case
+that proves the rule is the one where the answer is nothing.
+
+### Step 12: the browser has no command line, and the pck is mostly art
+
+Two tabs against one server play from both sides. The export itself was uneventful -- the project
+has been Compatibility-only since step 6, so there was nothing to convert -- and everything
+interesting was around it.
+
+**A browser has no argv, and `--seat=1` is how the second player joins.** That is not a cosmetic
+gap: without it a web build can only ever be seat 0, so two tabs both ask for the same seat and
+the second is refused. `Cli.arguments()` therefore reads the query string on web -- `?seat=1`
+becomes `--seat=1`, and `?server=` with it, which step 13 needs anyway. It is worth being clear
+that this is **configuration and not a rule**: which seat to ASK for and which server to ask are
+facts about a connection, and the engine still refuses a seat it will not give. `gestures.gd`
+reads through the same function, so `?drag=2,0:2,1` works too -- the one handle that matters when
+something goes wrong only in a browser.
+
+**The preset is a build product, and the tool is the record.** `export_presets.cfg` is gitignored
+because it can hold signing credentials for other platforms, and that blanket rule is the right
+one -- so `engine/tools/make_export_preset.py` holds the settings instead, with `--check` to say
+whether the file on disk has drifted. It drifts by the editor rewriting it, which happens the
+moment anybody opens the export dialog.
+
+**Thread support is off deliberately.** Godot's threaded web build needs `SharedArrayBuffer`,
+which the HOST enables by sending cross-origin isolation headers. itch.io has a checkbox; GitHub
+Pages cannot send them at all and neither can `python -m http.server`. Off means the build runs
+anywhere, which is what made this step checkable before picking a host -- and it is why the
+single-threaded template was worth chasing when its download failed.
+
+**Screenshots were being packed into the build.** `--shot=` resolves relative to the PROJECT
+rather than to the terminal, so every render ever taken landed in `client/`, was imported as a
+texture, and was packed by `export_filter="all_resources"`. Ninety of them, plus eighty-seven
+orphaned `.import` stubs for renders long since deleted. They now go in `client/shots/`, which
+carries a **`.gdignore`** so Godot does not import them at all -- the folder is tracked and its
+contents are not. The client's own `tests/*.gd` were shipping too, and are now excluded.
+
+**What that left is the number step 14 has to deal with: the pck is 86 MB, and about 80 MB of it
+is card art.** Forty-five faces at ~2 MB each, from source webp totalling 14 MB -- the inflation
+is the import setting, not the artwork, because Godot's default 2D import is lossless. With the
+37.7 MB wasm that is a ~124 MB download for a playtester. The lever is those textures' compression
+mode, which trades card legibility against download size and is the owner's call rather than a
+cleanup; it is not a structural problem and nothing about it blocks step 13.
+
+### The browser playtest, and the one thing the client could not explain
+
+Two reports out of the first game played in a browser, and they are opposite kinds of problem.
+
+**A hidden tab stopped the game.** Godot's main loop runs on `requestAnimationFrame`, which a
+browser gives a hidden tab none of -- so `_process` stops, `poll()` stops with it, and an
+opponent's whole turn queues in the peer's inbound buffer. That buffer is a **64 KB ring shared by
+every queued packet** rather than a per-packet cap, and STATE frames reach 13 KB, so about five
+fit. Past the end a packet is dropped, and the dropped one is usually the last: the frame that says
+it is your turn. Both seats then wait for each other, which is a deadlock rather than a delay, and
+only a reload cleared it.
+
+The buffer went to 2 MB, which narrows the window. What closes it is **asking again**: the client
+re-sends JOIN when its window is given focus back, and `Session._join` already replied with the
+current state, so this needed no protocol change -- it needed a test, since it had been an accident
+of the implementation and is now something a client depends on. Focus rather than a timer, because
+a poll would heal this bug and hide the next one of its kind, and a client that re-asks on a
+schedule stops being a client that is *told*.
+
+**"Razorback Boar can't attack to the back."** It could: its pattern is all eight directions at
+range 1. A Chomper standing beside it prints Taunt, and Taunt takes every other target away (Q38).
+Not a bug -- but the report is the finding, because **the client had no way to say so.** Which
+squares an attacker could otherwise reach is geometry and why one of them is not offered is
+`combat.py`'s two-stage narrowing, so a client explaining it would be holding two rules at once
+(hard rule 1). The engine knew and the wire had no field for it.
+
+Protocol **2.6** is that field: `blocked`, beside `legal` on the STATE message, carrying the
+actions a rule is withholding and the rule that withholds each. Deliberately not "every illegal
+action" -- that list is enormous and says nothing. This is the narrow case where geometry offered
+something and a rule took it back, which is the only kind a player is surprised by, and a future
+rule of the same shape joins the list rather than getting a field of its own.
+
+Three notes on how it is drawn, each a rule this board has already learned:
+
+- **Form, not colour.** A withheld square is the size of an offered one -- that is the whole point,
+  it WOULD be a target -- but hatched and unfilled where offered floods. The fourth time this
+  client has had to make two states differ in shape as well as hue, after the tiles in step 9, the
+  chips in 9a and the stats in step 11.
+- **The card is greyed as well as ringed**, because a card covers its own tile. Step 9 learned that
+  about strike targets and it bites twice as hard for a state meaning *not this one*.
+- **Said before the mistake, not after.** The report asked for a message on click, and there is one
+  -- but the hatching and the hover line are there from the moment the attacker is picked up, so
+  the usual case is a player who never makes the mis-aimed drag at all.
+
+The sentence is a lookup rather than prose from the server: `reason.keyword` is an id, resolved
+through `keyword.*.name`, which is what makes it German the day there is a German locale.
+`blocked.gd` builds the words and touches no autoload, `withheld.gd` looks the cards up, and
+`targeting.gd` decides when to ask -- the same three-way split as `offered_effects`/`activations`,
+and it is what lets `blocked_check.gd` read every sentence the client prints with no project loaded.
+
+**Two files went over the 300-line rule doing this, and were split rather than allowed to grow.**
+`Occupancy` takes the pure state-reading out of `board.gd` (who stands where, and the ASCII
+comparison), leaving `board.gd` the drawing; `Withheld` takes the withheld lookup out of
+`targeting.gd`. `board.gd` had in fact been over since step 11, which is worth noticing: the limit
+only works if something checks it.
+
+### Three ways the same gesture failed, none of them the gesture
+
+`--drag`, `--tap` and `--drag-hand` push real events in through `Input.parse_input_event`, so what
+runs is the path a player's mouse takes rather than a helper calling the handler. That is the only
+reason these were found here rather than by the owner:
+
+- **`unproject_position` answers in viewport coordinates; `parse_input_event` takes window ones.**
+  Under `canvas_items` stretch those differ by the scale factor, so a gesture aimed at a tile
+  landed on a different one. It looks exactly like a handler that does not work.
+- **The GUI hit-tests with `global_position`, unhandled input reads `position`.** Setting only the
+  second gave a client where dragging across the board worked perfectly and every press on a card
+  in hand silently missed, because the GUI tested at (0, 0).
+- **The press that a card in hand had already handled arrived at the board handler too**, where an
+  off-board press means "clear the selection" -- so the hand cleared what it had just selected. A
+  press cannot start a gesture while one is under way, and saying so fixes it wherever the
+  delivery order lands.
+
+One more that was not the gesture at all: a card in hand has no position until the container sorts
+its children at the end of the frame, so a gesture driven on the same frame as the state that
+built the hand aims at the top-left corner of the screen.
+
+**`--fixture=` came out of needing to see the chooser.** A walk-or-jump position takes a contrived
+board, and the client could only ever be handed a state by a socket. It loads `{state, legal}` --
+the two halves of a STATE message -- and feeds it through `Net.feed`, so everything downstream is
+reached by exactly the path a real STATE takes. Step 10 wants it: its done-condition is that both
+windows in the Phase 2 fixtures are reachable, and those are files.
+
+**`--server=` came out of losing a port fight**, and step 13 is two machines anyway.
+
+**One thing for step 10 to do first:** `main.gd` is at 239 lines and the growth is all
+command-line handling. It is under the limit and it is the file that is meant to be thin, so the
+terminal handles want lifting out before the chain UI adds more.
+
+### What the first action the client ever sent found
+
+Two bugs, neither of them in the bar. Sending anything at all is new -- until now the client only
+ever received -- and it went wrong immediately.
+
+- **Every number Godot parses out of JSON is a float, and JSON cannot say otherwise.** A `legal`
+  entry that arrived as `"player": 0` went back out as `0.0`, and the server indexed a list with
+  it. Fixed in `envelope.gd`, on the way out and for every action type at once, because the
+  protocol has no fractional numbers at all -- a per-action fix is one step 11 gets to forget about
+  a tile coordinate.
+- **The server died on it.** `legal_actions` answers *legality*, not *shape*, and Python thinks
+  `0.0 == 0`, so the action passed the legality comparison and blew up inside the engine -- taking
+  the connection, and the other player's game, with it. `Session._act` now catches it, tells the
+  seat, and **logs the traceback**: the cause was a malformed client, but it is also where an
+  engine bug would surface and the two must not look the same from the console. The state is
+  untouched either way, since `apply` works on a copy.
+
+**One engine change, and it is a display field.** `phase` said PREPARATION while a creature was
+walking, because only `END_STEP` ever called `enter_action_phase` -- `turn.py`'s own docstring said
+otherwise and nothing had ever looked. No rule reads `phase`, which is why it survived three
+phases; a bar that prints it is what made it wrong. Taking any Step action now ends Preparation,
+and buying or exhausting for Root deliberately does not, because both are legal on either side of
+that line. Both golden replays moved by exactly one line each.
+
+### The server, and the line through the middle of it
+
+`engine/server/` is two files with a hard line between them, and the line is the design.
+`session.py` is a whole match as a **pure message-in / messages-out function** with no socket in
+it; `app.py` is a WebSocket adapter with no rule in it. So the entire protocol is tested by
+playing games through it without opening a port, and swapping the transport touches one file.
+
+The server **restates no rule**. It checks who is talking, offers the action to `apply`, and
+reports the refusal — an illegal move is a caught `IllegalAction`, not a condition written twice.
+
+**Protocol 2.2 gained a third schema**, [`message.json`](../shared/protocol/message.json), and it
+is deliberately the thinnest: four message types, no free text, and error reasons that are
+**locale keys** rather than sentences, so the server owns no prose. One version number names all
+three contracts, checked by a test — a client that can read a state and not an action is broken
+in a way a second version would only hide. `message_type` went into the registry rather than
+being declared by the schema, per the Phase 2 rule, so `protocol.gd` gained it by regeneration.
+
+Two decisions worth writing down:
+
+- **A STATE carries the view *and* the legal actions together.** Asking for them separately would
+  let a client render one board and offer actions computed against another. The seat that may not
+  act gets an empty list, and that emptiness is information — it is how a client knows to wait
+  without deducing it from `active_player` and the chain.
+- **The speaking seat comes from the connection, never from the frame.** A client that could name
+  its own seat in the message body could act for its opponent. The one exception is a hotseat
+  connection holding both seats, where the body decides only because both seats are the same
+  person — which is also why **hotseat is not a mode**: two JOINs down one socket and one down
+  each of two are the same thing to a `Session`.
+
+
+### Step 7: the card renderer generates the derived half rather than pinning it
+
+Q54 offered two ways to keep the frame-row rule from being written twice: **generate it, or
+pin the two against each other with a test.** The generated arm was taken, so the done
+condition it was written against -- "a test fails if the two row derivations disagree" --
+describes a design that was not built. There is no second derivation. `aedyn_climb.frame` is
+the one implementation, `gen_card_data.py` runs it, and `test_client_data.py` fails if the
+bundle in `client/` is not what running it produces. That is strictly stronger than two
+implementations agreeing, and it is cheaper: nothing has to be kept in step.
+
+**Done when, as built:** every card in the set renders (`godot --path client -- --gallery
+--shot=cards.png`, three pages), and the row an effect prints in is derived exactly once.
+
+**Three things the printed card needed that the data did not have.** All three came off the
+owner's own frame rather than out of the schema, which is worth recording because none of them
+would have been found by reading the JSON:
+
+- the name bar prints **two lines**, so a name and its epithet are two locale keys. Splitting
+  one string at render time fails on a quarter of the Harvesters -- `Dalora the Tactician` has
+  no punctuation to split on -- and a formatting rule hidden inside a translated string is
+  invisible to the translator who has to honour it;
+- declared keywords print **inline in the infinity row**, with the permanent effect, rather
+  than in a strip of their own;
+- a Harvester has a **fourth row**, the DNA row, holding its transformation condition. It is a
+  printed row that is not an effect, so `frame_row()` can never produce it. The English was
+  transcribed from the sheet's `Effect 4` column; the four sentences are the four conditions in
+  `effect_shapes.json`, three Harvesters each.
+
+**The rows are sorted into frame order, not effect order.** Nobb lists only his activated
+Teleport, and his Jump prints above it under the infinity glyph. Coralwhipper's effects happen
+to be listed in frame order already, which is what made this easy to miss.
+
+**The frame is drawn, not composited** -- the owner's call, and the reason is balance rather
+than art: while costs and stats are still moving, a procedural frame shows a JSON change
+immediately with no art pass in between. `--plain-cards` and F2 strip the decoration for
+reading twenty faces in a row. Step 8 swaps the drawing for the real layers; the layout does
+not move when it does.
+
+**The glyphs are drawn for a harder reason.** Godot's default font has nothing dependable for
+the turn arrow or the crossed circle and nothing at all for a DNA helix, so the bundle carries
+the glyph's NAME and `card_glyphs.gd` draws the symbol. Same family of decision as the faked
+tile glow: the thing that would have been easy is the thing that renders differently per
+machine.
+
+**`project.godot` is Godot's file, and it strips comments.** Anything explained in it is lost
+the next time the editor or an `--import` run saves settings, so the two decisions that were
+commented there live here instead:
+
+- **`canvas_items` stretch, `expand` aspect.** The design resolution is 1920x1080 and that is
+  NOT a cap: with `canvas_items` the 3D scene renders at the window's true pixel size, and the
+  number only says what the 2D HUD is laid out against before being scaled. `viewport` stretch
+  would cap 3D at that size and upscale it, which is the mode to avoid here. `expand` means a
+  wider window shows MORE board rather than letterboxing.
+- **`locale/translations` points at a compiled `.translation`**, which is gitignored: Godot
+  builds it on import from `res://locale/strings.csv`, and that CSV is the tracked build
+  product `gen_translations.py` writes. One source, two consumers.
+
+**One renderer feeds the board.** The 2D face is baked into a texture once per card id and
+worn by the board pieces and the market, which is what Q54 meant by one implementation rather
+than two -- a later hand or inspector UI is the same scene again. Step 6's ruling survives it
+intact: the face shows the card's PRINTED stats, and `damage` and `exhausted` are drawn over
+the top, because summing modifiers in GDScript would be rules in the client.
+---
+
+### Step 16: three things wear the word "output", and the bounds were set from too small a sample
+
+The step existed to stop Phase 6 producing a strong agent that answers no balance question. The
+rulings are **Q61** and **Q62** in [`closed-questions.md`](closed-questions.md); what belongs here
+is the work and the two things it found.
+
+**The action space is a canonical flat index**, `shared/protocol/action_index.json`, and it is a
+separate file from `action.json` for the reason `action.json` itself gives: that one is the
+contract between the engine and the CLIENT, and nothing on the wire ever carries an index. **7,133
+indices, ~13 legal per step**, which is the shape `CLAUDE.md` predicted. Positional, because an
+`iid` is a per-game string; agent-relative, because one policy has to play both seats.
+
+**It was verified by playing, not by reading.** 545,465 offers across fifty random and greedy
+games: every envelope encodes, decodes back to itself, and no two collide. The sweep found the two
+places the design is imperfect, and both are now written down rather than hidden — `ACTIVATE`
+drops `cost_choices` (safe today, tested so it fails loudly when it stops being), and Apex Ibex's
+multi-target answer is the one non-positional index in the space, reached exactly once in 545,465
+offers.
+
+**The observation is 2,499 floats over 29 planes**, built from `view(state, player)` and nothing
+else — the same rule that made Phase 4's run double as a redaction test, and there is now a test
+that says two seats of one position must encode differently. The keyword planes are **derived from
+the card set** rather than listed: printed keywords, keywords implied by printing a keyword's row
+(the bug Phase 3 found), and keywords another card can grant. Miss any of the three and a plane is
+permanently zero.
+
+**What the training run found, and it is the most useful thing in this step.** The bounds were set
+from that 50-game probe, where a hand reached 15 cards, so `hand_slots` was 16. A four-million-step
+run then met a hand of **17** and died. The codec did the right thing — it raised rather than
+clamping, because a silently truncated action is an agent trained on a lie — but **a bound set from
+a probe is not a bound**, and the guard cost four hours to learn that. Two changes:
+
+- every bound now carries deck-scale headroom rather than probe-scale, and a test asserts the
+  headroom rather than merely asserting the maximum seen fits;
+- an unencodable action now ends the **episode**, with the seed, the log and the hand sizes written
+  to `engine/data/incidents/`, rather than ending the **process**. The information the raise was
+  protecting is preserved; a run is not.
+
+**Throughput is engine-bound, not GPU-bound**, which is worth recording because it decides where
+effort goes. Profiling puts the cost in `apply`'s deep copy and `auras.of_kind` — hard rule 4 being
+paid for — so the knob is `--envs`, not the network. ~260 env-steps/s across twelve workers on the
+4080 SUPER, where a single worker manages 99.
+
+**Evaluation runs on the CPU and across processes**, the opposite of the intuition. Inference here
+is one small MLP forward pass per action, so a GPU round trip costs more than the arithmetic it
+saves, and sixteen CPU workers beat one GPU doing batches of one.
+
+### Step 16: the balance log, and the correction that makes it readable
+
+`engine/data/results.db` is SQLite, pulled forward from Phase 7 deliberately — balancing always
+asks *what changed since the last run*, which is a join rather than a re-scan. The Phase 4 greedy
+sweep is imported so there is a baseline to measure against, and imported as
+**`legacy-unrecoverable`**: those 10,000 games predate Q33 variant 1, so they were played at
+different prices, and `balance_report.py` **refuses** to diff across card sets rather than
+averaging two different games. The import reproduces the published Phase 4 numbers exactly — Marco
+83.9%, Ricon last at 28.8% — which is what says the ingest and the metrics are right.
+
+**The N×N matrix is the output Q62 exists to name.** 12×12 ordered cells with the diagonal reading
+as first-player advantage, and an overall across both seats underneath it, because a Harvester
+measured only as player 0 has first-player advantage baked into its number.
+
+**The one thing that would have been read wrong.** The first honest look at the Aedyn table showed
+`win rate given bought` tracking **cost** almost perfectly: 8-cost cards near 63%, 1-cost near 49%,
+monotonic all the way up. That is reverse causation — a player who can afford an 8-cost card on
+turn 40 was already winning — and read naively it argues for nerfing every expensive card in the
+set. So a card is judged against its own **cost peers**, by their **median**, with a fallback to
+the pool median for buckets under three cards. Both refinements were found by a test written to
+check something else: with a mean, an outlier drags its own baseline far enough to hide itself.
+
+Under the Phase 4 baseline, **no Aedyn card breaches the band**. That is a result, and the pool is
+left alone until an agent that actually chooses says otherwise.
+
+### Step 16: the ladder says the set is short of interaction, not of synergy
+
+`shared/docs/design-ladder.md` and `engine/tools/card_complexity.py`. Five rungs — vanilla,
+activated, triggered, reactive, engine — with each card at the highest it reaches. The measurement
+is sharper than the impression that prompted it, and it points somewhere different:
+
+```
+  0    1    1.4%  vanilla
+  1   22   31.4%  activated
+  2   11   15.7%  triggered
+  3    7   10.0%  reactive
+  4   29   41.4%  engine
+```
+
+**41% of the set is on the engine rung, so the set is not short of synergy.** What it is short of
+is interaction: **7 of 70 cards can do anything at all on the opponent's turn** — three Quick
+Fruits and four Lie in Wait creatures. Everything else resolves unopposed. The trigger histogram
+agrees from the other side: 52 `ACTIVATED` and 24 `ON_EXHAUST` against 12 board-event triggers in
+the whole set, only 4 of which fire on something the opponent did.
+
+That is the real content of "normal monsters with some basic traps and spells", and it says which
+half of the Yu-Gi-Oh comparison to copy: **the trap half, not the combo half.** The chain, priority
+windows and the client's decision bar were all built in Phase 2 and Phase 5 step 10 and are tested
+— the rails exist and three Fruits are riding them. `ON_DAMAGED` and `ON_DRAIN` have handlers and
+no card at all, and `quick: true` is a one-word edit that moves a card from rung 1 to rung 3.
+
+One measurement fix worth recording: counting `type` as a synergy predicate put thirty cards on the
+engine rung and made the number useless. "Damage a creature" restricts what may be targeted; it
+does not make a card's value depend on which other cards exist.
 
 ---
 
-## Phase 6 — RL `[ ]`
+## Phase 6 -- RL `[~]`
 
-Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken cards far cheaper.
+The contracts and the harness landed in Phase 5 step 16, because deciding what the agent emits
+turned out to require building the thing that emits it. What is left is the training itself and
+what the numbers say.
 
-- [ ] PettingZoo AEC env wrapping the engine
-- [ ] **Action masking** — mandatory. Thousands of actions, ~20 legal per step.
-- [ ] Observation: 5×6 feature planes (own/enemy, attack, damage, exhausted, movement, one per
-      keyword) + vectors for hand, Observation row, Root, deck counts
-- [ ] Reward: sparse ±1 on win. **No HP-differential shaping** — it biases toward aggro and
-      corrupts the balance conclusions this whole exercise exists to produce.
-- [ ] `MaskablePPO` self-play against a pool of frozen checkpoints
+- [x] **The env wraps the engine.** `rl/env.py` is the two-seat game as a stepping object with no
+      learning library in sight; `rl/gym_env.py` is the single-agent Gymnasium wrapper PPO trains
+      against. The split is the Phase 4 renderer/bot split again, and it is what lets a match
+      between two policies be played without importing torch. **The PettingZoo AEC env was not
+      built**: nothing would consume it -- `MaskablePPO` needs a Gymnasium env, and `rl/env.Match`
+      already defines a two-agent match for everything else. A deliberate omission rather than an
+      oversight, and cheap to add if something ever wants it.
+- [x] **Action masking**, over a canonical flat space of 7,133 with ~13 legal per step.
+      `action_masks()` is the hook `MaskablePPO` looks for, and an index the mask did not offer
+      raises rather than being applied.
+- [x] **Observation**: 2,499 floats -- 29 planes of 5x6 (own/enemy, harvester, effective attack,
+      remaining and max HP, damage, movement, exhausted, moved, struck, summoned, moved-by-effect,
+      carries-fruit, plus one per keyword a card can hold or be granted) and vectors for the hand
+      per slot, both Observation rows with the price THIS seat pays, Root, deck counts, the open
+      Step and the pending chain. **From the view only**, with a test that says so.
+- [x] **Reward: sparse win/loss**, no HP-differential shaping -- `CLAUDE.md` is explicit that it
+      biases toward aggro and corrupts the balance conclusions this whole exercise exists to
+      produce -- and a test asserting every non-terminal step is exactly zero. An unfinished game
+      is zero for both, never half a win.
+- [x] `MaskablePPO` self-play against a **pool of frozen checkpoints**, seeded with random and
+      greedy: an agent that cannot beat the published Phase 4 baseline has not learned anything.
+- [ ] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs, until
+      `eval_agent.py` shows the checkpoint beating the greedy bot. Nothing downstream is
+      trustworthy until that number clears.
 - [ ] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
       not balance results.**
 
@@ -701,15 +1818,25 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 ## Phase 7 — Balance and enhance loop `[ ]`
 
-- [ ] SQLite match telemetry (`engine/data/results.db`) — this is where a database earns its
-      place; card definitions stay as JSON in git for diffable history
-- [ ] Metrics: win rate by Harvester, card pick rate, win rate when card is in deck, game
-      length, first-player advantage. Based on that, create a tier column in the card export.
-- [ ] Card cost sweeps: vary one card's cost, measure win-rate delta
-- [ ] Feed results back into `shared/cards/` — each balance change is a commit with a reason
+- [x] SQLite match telemetry (`engine/data/results.db`) -- **pulled forward into step 16**,
+      because Q61's second question is exactly this one. This is where a database earns its
+      place; card definitions stay as JSON in git for diffable history, and every row in the
+      database is regenerable from `(seed, action_log)`, so nothing in it is a source of truth.
+- [x] Metrics: win rate by Harvester (the N x N matrix), card pick rate, win rate given bought,
+      game length, first-player advantage -- `engine/tools/balance_report.py`. **The tier column is
+      not built and should not be**: the honest version is `vs peers`, a card against the median of
+      its own cost bucket, and a letter grade would throw away the confidence interval that decides
+      whether a flag is real.
+- [ ] Card cost sweeps: vary one card's cost, measure win-rate delta. Note that a cost change
+      moves the card's PEER GROUP as well as its win rate, which is the comparison to make.
+- [ ] Feed results back into `shared/cards/` -- each balance change is a commit with a reason.
+      **A card change invalidates every agent trained before it**; `manifest.card_set_hash` refuses
+      the comparison rather than letting it be made quietly, so expect to retrain
 - [ ] The cards are allowed to change massively to enhance the experience. I want to make it
       a high skilled game, where positioning is very relevant and you get to do combos like in
-      Yu-Gi-Oh.
+      Yu-Gi-Oh. **[`design-ladder.md`](../shared/docs/design-ladder.md) is the guidance for this**,
+      and its measurement says the set is short of *interaction* rather than of synergy: 41% of
+      cards are on the engine rung and only 10% can act on the opponent's turn.
 
 ### Handed up from Phase 4, because they need a player rather than a bot
 
@@ -720,8 +1847,12 @@ kept as the **baseline** to measure the change against, which is the only thing 
 - [ ] **Q26 — the bag ratios.** 7/3 against 9/1 and 5/5, over full games. A greedy bot cannot
       answer it: it has no view about what belongs in a bag.
 - [ ] **Q27 — widening the starter pool.** After the Aedyn is tuned, one variable at a time.
-- [ ] **Q33 — the faction discount**, in the owner's four variants, variant 1 first. Measure
-      Harvester win rate before and after switching it on, or the effect cannot be attributed.
+- [ ] **Q33 — the faction discount.** **Variant 1 is in** since Phase 5 (the cross-buy surcharge
+      does not apply to a card of your own faction), behind
+      `market.CROSS_BUY_EXEMPTS_OWN_FACTION` so variant 0 stays runnable. What is left for this
+      phase is Harvester win rate before and after, which needs an agent that *chooses* -- the
+      greedy bot has no view about colour, which is the only thing the rule is for -- and then
+      whether variants 2 and 3 are worth their second balance variable.
 - [ ] **Q34 — Ricon.** Win rate and board size after transforming, against an agent that will
       actually use a second summon per turn.
 - [ ] **Variance from the six face-up cards**, and **the refresh valve against the cross-buy** —

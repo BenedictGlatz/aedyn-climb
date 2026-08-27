@@ -114,6 +114,51 @@ def test_the_cross_buy_surcharge_is_flat_and_never_scales() -> None:
     assert market.CROSS_BUY_SURCHARGE == 1
 
 
+def test_the_surcharge_is_waived_for_a_card_of_your_own_faction() -> None:
+    """Q33 variant 1, and the reason the owner asked for this one first: it is what finally makes
+    a Harvester's colour decide something. Your colour is what you reach across the table for,
+    and the opponent watching their own row knows which of their cards are not safe.
+
+    Nobb is Forest and Bronn is Mountain, so one card in Bronn's row is Nobb's colour and one is
+    not -- which is the whole rule in a single position.
+    """
+    state = boards.scenario(observation=((), ("feastweaver", "buffo")), root=(9, 9),
+                            aedyn=["warperry"])
+    assert cards.card("feastweaver")["faction"] == market.faction_of(state, 0)
+    assert cards.card("buffo")["faction"] != market.faction_of(state, 0)
+
+    assert market.price(state, 0, 1, 0) == cards.card("feastweaver")["cost"], "your colour"
+    assert market.price(state, 0, 1, 1) == cards.card("buffo")["cost"] + 1, "and theirs"
+
+
+def test_your_own_row_is_printed_whatever_colour_it_is() -> None:
+    """The exemption only ever matters ACROSS the table. Your own row was never surcharged, so a
+    foreign card in it is still its printed price -- otherwise variant 1 would have quietly become
+    variant 2, which is a discount and a second balance variable."""
+    state = boards.scenario(observation=(("buffo",), ()), root=(9, 9), aedyn=["warperry"])
+    assert cards.card("buffo")["faction"] != market.faction_of(state, 0)
+    assert market.price(state, 0, 0, 0) == cards.card("buffo")["cost"]
+
+
+def test_variant_0_is_still_runnable(monkeypatch) -> None:
+    """Q33 is a balance question, and its answer named four variants to be measured in order. The
+    baseline the Phase 4 numbers were taken against has to stay reachable, or a win-rate shift
+    cannot be attributed to the rule rather than to everything else that changed since."""
+    state = boards.scenario(observation=((), ("feastweaver",)), root=(9, 9), aedyn=["warperry"])
+    monkeypatch.setattr(market, "CROSS_BUY_EXEMPTS_OWN_FACTION", False)
+    assert market.price(state, 0, 1, 0) == cards.card("feastweaver")["cost"] + 1
+
+
+def test_the_buyers_faction_is_their_harvesters() -> None:
+    """Read off the Harvester rather than stored on the player, so a transformed Harvester keeps
+    its colour without a special case -- Nobb Root-Induced is the same Forest as Nobb."""
+    state = boards.scenario(harvesters=("nobb_apprentice", "bronn"))
+    assert market.faction_of(state, 0) == cards.card("nobb_apprentice")["faction"]
+    assert market.faction_of(state, 1) == cards.card("bronn")["faction"]
+    assert (cards.card("nobb_root_induced")["faction"]
+            == cards.card("nobb_apprentice")["faction"]), "transformation keeps the colour"
+
+
 def test_a_bought_card_goes_to_the_drained_zone_and_the_slot_refills() -> None:
     """*You get it on your next reshuffle, not this turn.* And the Observation refills on demand
     -- a slot fills only when a card has left it, never on a timer."""
@@ -159,7 +204,8 @@ def test_buying_is_not_a_link_and_cannot_happen_while_a_chain_is_open() -> None:
     mid-chain."""
     state = boards.scenario(p0=[("supersonic_beetle", (2, 1))], p1=[(TAUNT, (2, 3))],
                             p1_hand=["vortex_bloom"],
-                            observation=(("buffo",), ()), root=(9, 9), aedyn=["warperry"])
+                            observation=(("buffo",), ()), root=(9, 9), aedyn=["warperry"],
+                            step="strike")
     assert boards.has_action(state, type="BUY")
 
     attacker = boards.find(state, "supersonic_beetle")

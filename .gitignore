@@ -222,3 +222,7 @@ __marimo__/
 #   REPORT, not an input -- and an xlsx does not diff, so committing it would add binary churn
 #   to every card edit. Regenerate it when you want to look at the set in a spreadsheet.
 project_management/card_export.xlsx
+
+# Excel's lock file for a workbook somebody has open. Appears beside `Stat Analysis.xlsx` the
+# moment it is opened and vanishes on close, so it is never something to commit.
+~$*.xlsx

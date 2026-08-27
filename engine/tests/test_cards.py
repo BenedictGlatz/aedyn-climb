@@ -20,6 +20,7 @@ needs an engine, so it lands in Phase 3.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -78,9 +79,14 @@ def iter_atoms(card: dict[str, Any]):
 
 
 def text_keys(card: dict[str, Any]) -> list[str]:
-    """Every locale key a card points at: its name, one per effect row, and the transitional
-    card-level one where printed text is still waiting to be modelled."""
+    """Every locale key a card points at: its name, its subtitle where it has one, one per effect
+    row, the Harvester DNA row, and the transitional card-level one where printed text is still
+    waiting to be modelled."""
     keys = [card["name_key"]] + [effect["text_key"] for effect in card["effects"]]
+    if "subtitle_key" in card:
+        keys.append(card["subtitle_key"])
+    if card.get("transformation"):
+        keys.append(card["transformation"]["text_key"])
     return keys + ([card["text_key"]] if "text_key" in card else [])
 
 
@@ -242,6 +248,56 @@ def test_only_unfinished_cards_carry_a_card_level_text_key(cards: list[dict[str,
     assert not bad, f"finished cards still carrying a card-level text key: {bad}"
 
 
+def test_a_subtitle_key_names_its_own_card(cards: list[dict[str, Any]]) -> None:
+    """`card.<id>.subtitle`, the same convention `name_key` follows. Only the Harvesters carry
+    one -- every other card in the set is a plain noun with nothing to put on a second line."""
+    bad = [(card["id"], card["subtitle_key"]) for card in cards
+           if "subtitle_key" in card and card["subtitle_key"] != f"card.{card['id']}.subtitle"]
+    assert not bad, f"subtitle keys that do not match their card: {bad}"
+
+    without = [card["id"] for card in cards
+               if card["type"] == "harvester" and "subtitle_key" not in card]
+    assert not without, f"Harvesters with no subtitle: {without}"
+
+
+def test_no_name_still_carries_its_subtitle(
+    cards: list[dict[str, Any]], locale: dict[str, str]
+) -> None:
+    """The split has to actually happen in the locale, not only in the schema.
+
+    A name string that still reads `Nobb, the Forest's Apprentice` would print the epithet twice
+    on the frame -- once on the name line and once under it. The comma is the tell for the ten
+    that were punctuated that way; the other epithets (`Dalora the Tactician`) have no punctuation
+    at all, which is why the split is a locale key and not a render-time rule.
+    """
+    bad = [card["id"] for card in cards
+           if "subtitle_key" in card and "," in locale[card["name_key"]]]
+    assert not bad, f"names that still contain their subtitle: {bad}"
+
+
+def test_every_transformation_prints_how_it_happens(cards: list[dict[str, Any]]) -> None:
+    """The DNA row is a printed row that is not an effect (Phase 5 step 7).
+
+    `frame_row()` files effects into the three effect rows and can never produce this one, so the
+    text hangs off `transformation` itself. A Harvester that transforms always prints how -- the
+    schema requires the key, and this pins its name to the card the way the effect keys are
+    pinned to their position.
+    """
+    bad = [(card["id"], card["transformation"]["text_key"]) for card in cards
+           if card.get("transformation")
+           and card["transformation"]["text_key"] != f"card.{card['id']}.transformation.text"]
+    assert not bad, f"transformation text keys that do not match their card: {bad}"
+
+
+def test_only_a_transforming_card_prints_a_dna_row(cards: list[dict[str, Any]]) -> None:
+    """A Root-Induced form does not transform again, so it prints no DNA row at all -- the
+    schema's `additionalProperties: false` on a null transformation is what enforces it, and this
+    says out loud which half of the twenty-four Harvesters is which."""
+    with_row = {card["id"] for card in cards if card.get("transformation")}
+    assert len(with_row) == 12, f"expected 12 transforming Harvesters, got {sorted(with_row)}"
+    assert not any(card_id.endswith("_root_induced") for card_id in with_row)
+
+
 def test_every_faction_and_tribe_has_a_display_name(
     registry: dict[str, Any], locale: dict[str, str]
 ) -> None:
@@ -292,6 +348,13 @@ def test_card_text_mentions_every_printed_keyword_it_uses(
     GAIN_ROOT atom is named "Gain Root" and Provisions prints "Gain 1 Root". Keywords flagged
     `printed: false` are skipped -- their card-facing form is notation or a phrase, never the
     name, so requiring it would only teach people to disable this test."""
+    # `Gain [root]1[/root].` prints as the green Root symbol with the 1 inside it -- the symbol IS
+    # the word, so it satisfies this guard exactly as the spelled-out "1 Root" did. Expanded here
+    # rather than left to chance: the raw token happens to contain the letters "root", so without
+    # this the test would pass on its markup rather than on what a player can read.
+    def as_printed(text: str) -> str:
+        return re.sub(r"\[root\](.*?)\[/root\]", r"\1 root", text)
+
     printed = {
         entry["id"]: locale[entry["name_key"]]
         for entry in registry["keywords"]
@@ -300,7 +363,7 @@ def test_card_text_mentions_every_printed_keyword_it_uses(
     bad = []
     for card in cards:
         for effect in card["effects"]:
-            text = locale[effect["text_key"]].lower()
+            text = as_printed(locale[effect["text_key"]].lower())
             used = {atom["effect"] for atom in effect["atoms"]}
             # A cost is as player-facing as an atom: Inferno Phoenix's wipe is unavailable unless
             # you exhaust three creatures, and a player who cannot read that off the card is
@@ -735,3 +798,35 @@ def test_a_side_of_own_is_printed_as_your(
                 if "your" not in text:
                     bad.append((card["id"], atom["effect"], locale[effect["text_key"]]))
     assert not bad, f"effects narrowed to your own cards without saying so: {bad}"
+
+
+def test_art_sits_in_its_own_faction_folder(cards: list[dict[str, Any]]) -> None:
+    """`card_backgrounds/<faction>/<id>.webp`.
+
+    The faction is on the card AND in the path, which is a fact in two places -- so it is checked
+    rather than trusted. Without this, a balance pass that moves a card between factions leaves
+    its art in the old folder, which nothing would notice: the renderer just reads the string.
+
+    The id in the path is the ART's id, not the card's. A Root-Induced Harvester reuses its base
+    form's illustration, because the transformation is a state and not a different creature.
+    """
+    bad = []
+    for card in cards:
+        parts = card["art"].split("/")
+        if len(parts) != 3 or parts[0] != "card_backgrounds":
+            bad.append((card["id"], card["art"], "not card_backgrounds/<faction>/<file>"))
+        elif parts[1] != card["faction"]:
+            bad.append((card["id"], card["art"], f"card's faction is {card['faction']}"))
+    assert not bad, f"art paths that disagree with their card: {bad}"
+
+
+def test_a_transformed_harvester_reuses_its_base_form_art(cards: list[dict[str, Any]]) -> None:
+    """Both printed Nobb cards carry the same toad. Pinned so a later art pass has to be a
+    deliberate choice rather than a file quietly appearing under a transformed card's name."""
+    art = {card["id"]: card["art"] for card in cards}
+    for card in cards:
+        base = card["id"].removesuffix("_root_induced")
+        if base == card["id"]:
+            continue
+        base = "nobb_apprentice" if base == "nobb" else base
+        assert art[card["id"]] == art[base], f"{card['id']} does not share {base}'s art"

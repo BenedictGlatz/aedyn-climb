@@ -95,6 +95,12 @@ def _player_block(state: State, player: int) -> list[str]:
     head = (f"  {_player_name(state, player)} | "
             f"{locale.text('ui.label.steps_used')}: "
             f"{steps or locale.text('ui.label.steps_none')}")
+    # Which Step is OPEN is a different question from which are spent -- a Step is spent by being
+    # entered, so the one under way appears in both lists and only this line says so.
+    open_step = st.open_step(state, player)
+    if open_step is not None:
+        head += (f" | {locale.text('ui.label.step_open')}: "
+                 f"{locale.text('ui.step.' + open_step)}")
     if state["players"][player]["refresh_used"]:
         head += f" | {locale.text('ui.label.refresh_used')}"
     hand = state["players"][player]["hand"]

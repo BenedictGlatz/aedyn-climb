@@ -58,4 +58,12 @@ The frame prints **one row per effect**, so the text divides the same way.
   The schema allows it only on a card that also has a `$todo`. Finishing a card means moving that
   text onto the effect you modelled and deleting the key — a card that still has one is not
   print-ready.
+- **A name is two strings.** `name_key` is the name and `subtitle_key` is the epithet, because
+  the frame's name bar prints two lines. Only the twenty-four Harvesters carry a subtitle. Do
+  not merge them and split at render time -- `Nobb, the Forest's Apprentice` and `Dalora the
+  Tactician` are punctuated differently, and a translator cannot see a rule that lives inside
+  the string.
+- **A Harvester prints a fourth row**, `transformation.text_key`, beside the DNA glyph. It is a
+  printed row that is not an effect, so it hangs off `transformation` rather than off `effects`
+  -- and it is required wherever a transformation exists.
 - A balance change is a commit of its own, `balance(cards): …`, with the reason in the body.

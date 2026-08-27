@@ -88,7 +88,11 @@ The opponent's Harvester reaches 0 HP.
 
 ### Action Phase
 
-Three steps, **in any order, each once per turn**.
+Three steps, **in any order, each once per turn**. You **say which step you are in** before you
+act in it, and doing so ends the one you were in — so a step is spent by being entered rather than
+by being finished, and a step you have left is not one you can go back to. Buying, eating a Fruit
+and activating an effect belong to no step and stay available throughout the turn, Preparation
+included.
 
 - **Movement Step** — move your cards, up to each card's Movement.
   - Cards move **horizontally and vertically only, like a rook**. Each tile costs 1 movement
@@ -144,6 +148,9 @@ into your **Drained Zone** — you get it on your next reshuffle, not this turn.
 - **Cross-buy:** you may buy out of your **opponent's** Observation for **+1 Root**. The
   surcharge is flat and never scales, so it matters early and stops mattering late — by then
   nothing on their side of the table is safe either.
+- **Your own faction is not surcharged.** A card of your Harvester's faction costs its printed
+  price out of *either* row. So your colour is what you reach across the table for, and a player
+  watching their own Observation knows which of their cards are not safe.
 - **Refresh valve:** once per turn, pay **1 Root** to decay one card in your own Observation and
   refill it. This is what stops a row of three unaffordable cards from freezing.
 - **Refill on demand.** A slot refills only when a card leaves it, never on a timer.
@@ -156,7 +163,8 @@ choose from several instead of taking what comes.
 
 ## Fruits
 
-A Fruit is **set on a card**, and that card is its **Consumer**. Fruits last until end of turn.
+A Fruit is **set on a card**, and that card is its **Consumer**. A Fruit is spent as soon as its
+effect has resolved: it goes to its owner's Drained Zone and comes back on the next reshuffle.
 
 - **Every Fruit needs a Consumer**, even one whose text never mentions it — Provisions is still
   set on a card. On turn one the only legal Consumer is your own Harvester.

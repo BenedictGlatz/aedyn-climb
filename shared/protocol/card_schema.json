@@ -13,6 +13,11 @@
     "$todo": { "type": "array", "items": { "type": "string" } },
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
     "name_key": { "type": "string", "pattern": "^card\\.[a-z0-9_]+\\.name$" },
+    "subtitle_key": {
+      "$comment": "Phase 5 step 7. The frame's name bar prints TWO lines -- the name, then the epithet under it in a smaller face -- so the two are separate strings. Optional, because most cards have no epithet. Splitting the one string at render time was rejected: the sheet's own names are `Nobb, the Forest's Apprentice` AND `Dalora the Tactician`, so there is no punctuation that finds the break on every card, and a formatting rule hidden inside a translated string is invisible to a translator.",
+      "type": "string",
+      "pattern": "^card\\.[a-z0-9_]+\\.subtitle$"
+    },
     "text_key": {
       "$comment": "TRANSITIONAL, and optional for that reason. A finished card carries its printed English on its effects, one key each, because the frame prints one row per effect. This holds text no modelled effect carries yet -- a column the importer refused -- so it may only appear on a card that also carries `$todo`, and it goes away when the card is finished.",
       "type": "string",
@@ -40,10 +45,15 @@
     "transformation": {
       "type": ["object", "null"],
       "additionalProperties": false,
-      "required": ["into", "condition"],
+      "required": ["into", "condition", "text_key"],
       "properties": {
         "into": { "type": "string" },
-        "condition": { "$ref": "#/$defs/condition" }
+        "condition": { "$ref": "#/$defs/condition" },
+        "text_key": {
+          "$comment": "Phase 5 step 7. The DNA row is a printed row that is NOT an effect, so it needs a key of its own -- `frame_row()` maps effects onto the three EFFECT rows and can never produce this one. Required whenever a transformation exists, because a Harvester that transforms always prints how. The English is transcribed from the sheet's `Effect 4 (Evolution, Harvester specific)` column rather than generated from `condition`: Q7 deferred generating card text, and word order is exactly what differs between the two target locales.",
+          "type": "string",
+          "pattern": "^card\\.[a-z0-9_]+\\.transformation\\.text$"
+        }
       }
     },
     "eaten_by": {

@@ -229,6 +229,30 @@ like a transcription error and is not one (Q16) — an upgrade with a real downs
 
 ---
 
+## The three Steps
+
+### A Step is entered, not merely finished (Q59)
+
+You say which Step you are in before you act in it. Nothing on the board is legal until you have:
+in the Preparation Phase there is no move, no summon and no strike, and the Action Phase begins
+the moment you enter your first Step.
+
+**A Step is spent the moment it is entered.** Entering the next one leaves the one you were in,
+and a Step you have left is never available again — so the three are still *any order, each once*,
+with *once* counting having been in the Step rather than what you did there. A player may still
+move two cards and then a third: that is all one Movement Step.
+
+There is no way to leave a Step without entering another or ending the turn, because there is
+nothing to gain by it. Leaving early can only cost a player something, and an action that can
+only ever hurt is a trap at the table and a wasted index in the Phase 6 action space.
+
+**What belongs to no Step stays available throughout the turn**, Preparation included: buying from
+the Observation, the refresh valve, eating a Fruit, and activating an effect. That is what keeps
+the Preparation Phase what it is — where Root is made and cards are bought — rather than a phase
+in which a player may do nothing at all.
+
+---
+
 ## The chain (Q23)
 
 The overview is enough to play. This is the exact model, because the chain is the one part of the
@@ -372,14 +396,24 @@ moment nobody can see on the board.
 The overview lists the zones. These three rulings say which one a card lands in, and all three
 are enforced by `shared/protocol/state.json` rather than only written down here.
 
-### A spent Fruit drains (Q19)
+### A spent Fruit drains (Q19, timing revised by Q60)
 
-A Fruit that has been eaten goes to its owner's **Drained Zone** at the end of the turn, like any
-other spent card, and comes back on the next reshuffle.
+A Fruit that has been eaten goes to its owner's **Drained Zone**, like any other spent card, and
+comes back on the next reshuffle.
+
+It goes there **as soon as its own effect has resolved**, not at the end of the turn. Every Fruit
+in the set is a single activated row that resolves once, so a spent one left standing on its
+Consumer was a card doing nothing on a tile for the rest of the turn — and a card on the board
+that means nothing is the worst thing a board can hold.
+
+The window in which a Fruit is on the field at all is therefore *eaten, not yet resolved*, which
+is exactly the window [Q35](#a-fruit-goes-wherever-its-consumer-goes-q35) is about: a chain
+resolves from the back, so a response that kills the Consumer runs before the Fruit does.
 
 The `(Decay):` clause that Venomplum, Aquagem and Enigma Berries print is an **opt-in**: a bigger
 payoff bought by giving the card up for good. If decaying were the default, those clauses would
-be charging for something the player was going to get anyway.
+be charging for something the player was going to get anyway. It is paid at activation and is
+unaffected by any of this.
 
 ### A token is a creature (Q58)
 
@@ -528,6 +562,16 @@ balancing rather than when playing.
   decision. Late, when it is rounding, nothing on your side of the table is safe any more — the
   opponent's row is effectively a second row they can take from. Rising threat as the game goes on
   is the intended shape, not a side effect.
+- **The faction exemption is what makes a Harvester's colour decide something** (Q33 variant 1).
+  Q17 asked for the faction to matter and it did not: it gated nothing, no rule read it, and two
+  players with different Harvesters bought from the Aedyn on identical terms. Waiving the
+  surcharge for your own colour costs one number and produces a real tension — your colour is
+  worth reaching for, and the opponent can see which of their cards you are reaching for.
+
+  Stated as *the surcharge does not apply* rather than as *a discount*: nothing ever drops below
+  its printed price, so there is no floor to argue about and your own row is untouched. The wider
+  variants — a discount on your own row, dropping the surcharge outright — are still open, and
+  they are the ones that would put a second variable into the balance order.
 - **The refresh valve exists to guarantee no stuck row.** Three slots is small, and a row of three
   unaffordable cards would otherwise freeze with no way out.
 - **Mill is a tempo attack, never a clock.** Because the Aedyn reshuffles from the two Observation

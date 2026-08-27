@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [38].",
   "id": "tharo",
   "name_key": "card.tharo.name",
+  "subtitle_key": "card.tharo.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "mountain",
@@ -58,6 +59,7 @@
   ],
   "transformation": {
     "into": "tharo_root_induced",
+    "text_key": "card.tharo.transformation.text",
     "condition": {
       "compare": {
         "left": {
@@ -74,5 +76,5 @@
       }
     }
   },
-  "art": "placeholder/tharo.png"
+  "art": "card_backgrounds/mountain/tharo.webp"
 }
