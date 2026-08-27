@@ -1,0 +1,261 @@
+{
+  "$comment": "Phase 6. The CANONICAL FLAT ACTION SPACE -- the answer to Q61's first question, 'what does the policy emit'. `action.json` says an action is flat 'so Phase 6 can index the space without reshaping it, though the index itself is Phase 6's and deliberately not here'. This is that index, and it is a separate file for exactly the reason that sentence gives: `action.json` is the contract between the ENGINE and the CLIENT, and nothing on the wire ever carries an index. This is the contract between the engine and a POLICY. The problem it solves: an action names instances by `iid`, which is a per-game string, and `legal_actions` returns a variable-length list whose order is an implementation detail. Neither can be an index. So the space is POSITIONAL (a card is named by where it stands, not by its id) and AGENT-RELATIVE (`own` is always the player to act, so one policy plays both seats and the mirrored-seat bug class the 3D board avoided cannot come back in through the observation). Every bound below is MEASURED rather than guessed, over 545,465 offers across 50 random and greedy self-play games -- and the measurement is kept as a test (`test_action_index.py`), not as a comment.",
+  "version": "1.0",
+  "protocol_version": "2.8",
+  "bounds": {
+    "$comment": "Caps. A value beyond a cap RAISES rather than clamping: a silently truncated action is an agent trained on a lie, and the importer set the precedent for this project -- never guess. THE BOUNDS ARE NOT RULES, but one of them is now DERIVED from a rule rather than sampled. `owned_card_ceiling` is the most cards one player can ever hold: their Starter Bag (setup.BAG_SIZE) plus every copy in the shared Aedyn, because nothing else can enter their zones. Hand, deck, Drained and Decay are all subsets of what a player owns, and CHOOSE_NUMBER's ceiling is deck+drained (legal_answers._number_ceiling) -- so a single bound above that covers all five and cannot be wrong. It took two failures to stop guessing. A 50-game probe put the hand at 15, so the bound was 16, and a training run met a hand of 17 and died. The bound was raised to 48 by eye, and the next run met a CHOOSE_NUMBER of 64 against a Drained pile of 64. A bound set from a sample is not a bound; a bound derived from the rules is. `test_action_index.py` recomputes the ceiling from the card set, so adding cards to the Aedyn fails there rather than four hours into a run. `activatable_slots` is the contiguous PREFIX of the slot space -- field, attached and own hand, the only three places a card can be activated from -- so ACTIVATE does not carry the whole space in mostly-dead indices for piles nothing can be activated in.",
+    "tiles": 30,
+    "hand_slots": 96,
+    "effect_slots": 8,
+    "activatable_slots": 156,
+    "observation_slots": 3,
+    "aedyn_slots": 16,
+    "drained_slots": 96,
+    "decay_slots": 96,
+    "number_max": 96,
+    "order_max": 4,
+    "multi_target_slots": 64,
+    "owned_card_ceiling": 90
+  },
+  "observed": {
+    "$comment": "What the probes and the real runs found. The two `_in_training` entries are the ones that mattered: both were beyond a bound set from a 50-game probe, which is why the owned-card bounds are now derived rather than sampled.",
+    "offers_examined": 545465,
+    "collisions": 0,
+    "legal_per_step_mean": 12.9,
+    "legal_per_step_max": 128,
+    "hand_size_max": 15,
+    "effect_index_max": 3,
+    "drained_index_max": 46,
+    "aedyn_index_max": 4,
+    "choose_number_max": 19,
+    "order_length_max": 2,
+    "multi_target_answers": 1,
+    "hand_size_max_in_training": 17,
+    "choose_number_max_in_training": 64
+  },
+  "slots": {
+    "$comment": "The INSTANCE-SLOT space: how a canonical index names a card without using its iid. Regions are laid out in this order and their offsets are DERIVED, never written down twice. `field` is the unattached occupant of a tile; `attached` is a Fruit riding on the card standing there, which shares its Consumer's tile and so cannot be addressed as that tile (`state.occupant` deliberately excludes it). The opponent's hand and both decks are absent ON PURPOSE: a policy reads `view(state, player)`, which does not contain them, so a slot for one could only ever be filled by cheating. Each region names the `bound` it takes its size from, and a test asserts the two agree -- the sizes are written here as well so the file reads on its own, and a second copy that nothing checks is exactly the drift this repository keeps paying for.",
+    "regions": [
+      {
+        "name": "field",
+        "size": 30,
+        "of": "tile",
+        "bound": "tiles"
+      },
+      {
+        "name": "attached",
+        "size": 30,
+        "of": "tile",
+        "bound": "tiles"
+      },
+      {
+        "name": "own_hand",
+        "size": 96,
+        "of": "pile index",
+        "bound": "hand_slots"
+      },
+      {
+        "name": "own_observation",
+        "size": 3,
+        "of": "slot",
+        "bound": "observation_slots"
+      },
+      {
+        "name": "opponent_observation",
+        "size": 3,
+        "of": "slot",
+        "bound": "observation_slots"
+      },
+      {
+        "name": "aedyn_top",
+        "size": 16,
+        "of": "pile index",
+        "bound": "aedyn_slots"
+      },
+      {
+        "name": "own_drained",
+        "size": 96,
+        "of": "pile index",
+        "bound": "drained_slots"
+      },
+      {
+        "name": "opponent_drained",
+        "size": 96,
+        "of": "pile index",
+        "bound": "drained_slots"
+      },
+      {
+        "name": "own_decay",
+        "size": 96,
+        "of": "pile index",
+        "bound": "decay_slots"
+      },
+      {
+        "name": "opponent_decay",
+        "size": 96,
+        "of": "pile index",
+        "bound": "decay_slots"
+      }
+    ]
+  },
+  "segments": [
+    {
+      "name": "MOVE",
+      "shape": [
+        "tiles",
+        "tiles",
+        2
+      ],
+      "axes": [
+        "source tile",
+        "destination tile",
+        "was a jump"
+      ],
+      "$comment": "The key is the ENGINE'S OWN dedup key, which is the whole argument for it. `movement.offered_paths` already collapses every route to the shortest per (destination, was_a_jump) because -- in its own words -- 'Phase 6 masks and indexes this list: duplicate actions split the probability mass of one move across several'. So the offer key IS the index key: no new concept, and the redundancy that biases a uniform policy cannot reappear. Decoding therefore re-derives the path from `offered_paths` rather than storing one."
+    },
+    {
+      "name": "SUMMON",
+      "shape": [
+        "hand_slots",
+        "tiles"
+      ],
+      "axes": [
+        "hand slot",
+        "destination tile"
+      ]
+    },
+    {
+      "name": "STRIKE",
+      "shape": [
+        "tiles",
+        "tiles"
+      ],
+      "axes": [
+        "attacker tile",
+        "target tile"
+      ]
+    },
+    {
+      "name": "EAT_FRUIT",
+      "shape": [
+        "hand_slots",
+        "tiles"
+      ],
+      "axes": [
+        "fruit's hand slot",
+        "consumer's tile"
+      ],
+      "$comment": "The Consumer is always a plain tile: `legal._eat_actions` skips attached instances, so a Fruit is never eaten by another Fruit."
+    },
+    {
+      "name": "ACTIVATE",
+      "shape": [
+        "activatable_slots",
+        "effect_slots"
+      ],
+      "axes": [
+        "source instance slot",
+        "effect index"
+      ],
+      "$comment": "`cost_choices` is NOT part of the key, and that is a measured decision rather than an omission. `activation.cost_options` returned more than one option for the same (source, effect_index) in zero of 545,465 offers, so no two legal ACTIVATEs have ever collided here. The test asserts it, so a future card that makes the cost a real choice fails loudly instead of having one of its options silently discarded."
+    },
+    {
+      "name": "BUY",
+      "shape": [
+        2,
+        "observation_slots"
+      ],
+      "axes": [
+        "own row / opponent row",
+        "slot"
+      ]
+    },
+    {
+      "name": "REFRESH",
+      "shape": [
+        "observation_slots"
+      ],
+      "axes": [
+        "slot"
+      ]
+    },
+    {
+      "name": "BEGIN_STEP",
+      "shape": [
+        3
+      ],
+      "axes": [
+        "movement / summon / strike"
+      ]
+    },
+    {
+      "name": "END_TURN",
+      "shape": [
+        1
+      ],
+      "axes": []
+    },
+    {
+      "name": "PASS",
+      "shape": [
+        1
+      ],
+      "axes": []
+    },
+    {
+      "name": "CHOOSE_NUMBER",
+      "shape": [
+        "number_max"
+      ],
+      "axes": [
+        "the number itself"
+      ],
+      "$comment": "Q49's `choose`: Apex Ibex's X, where the player names the value instead of the board doing it. Encoded as the literal, because the number MEANS something -- adjacent indices are adjacent quantities, which is exactly the structure a policy can generalise over."
+    },
+    {
+      "name": "CHOOSE_TILE",
+      "shape": [
+        "tiles"
+      ],
+      "axes": [
+        "tile"
+      ]
+    },
+    {
+      "name": "CHOOSE_TARGET",
+      "shape": [
+        "slots"
+      ],
+      "axes": [
+        "the single chosen instance"
+      ]
+    },
+    {
+      "name": "CHOOSE_NO_TARGETS",
+      "shape": [
+        1
+      ],
+      "axes": []
+    },
+    {
+      "name": "CHOOSE_ORDER",
+      "shape": [
+        "order_permutations"
+      ],
+      "axes": [
+        "permutation of this player's simultaneous triggers"
+      ],
+      "$comment": "Q23 ruling 8, answered in one CHOOSE. Sized as the sum of n! for n up to `order_max`, enumerated lexicographically -- 34 slots for up to four triggers, against a measured maximum of two."
+    },
+    {
+      "name": "CHOOSE_TARGETS_MULTI",
+      "shape": [
+        "multi_target_slots"
+      ],
+      "axes": [
+        "ordinal among the multi-target answers the engine enumerated"
+      ],
+      "$comment": "THE ONE PLACE THE SPACE IS NOT POSITIONAL, written down rather than hidden. Apex Ibex names X and must then pick exactly X cards, so the answer set is C(pool, X) -- combinatorial, and no fixed positional key can hold it. Exactly ONE such answer occurred in 545,465 offers and it was Apex Ibex. So this segment is an ordinal into `legal_answers`' own deterministic enumeration: it costs generalisation on one card and keeps every other index meaning the same thing everywhere. The test asserts Apex Ibex remains the only card reaching it -- a second one is a signal to design a real encoding, not to widen this."
+    }
+  ]
+}
