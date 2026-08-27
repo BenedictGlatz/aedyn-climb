@@ -767,12 +767,174 @@ judgement; nothing else can do them.
         server play from both sides -- which is also the first half of step 13, since a tab is a
         connection. The preset is a build product written by `engine/tools/make_export_preset.py`,
         and the export exposed one real gap: **a browser has no command line.** See below.
-13. - [ ] **Network**: one seat per connection, two machines. The server already cannot tell the
-        difference. *Done when:* two browsers finish a game against each other.
-14. - [ ] **Ship to playtesters** — owner. Tag it `playtest-v0.1`. **The download is ~124 MB and
-        about 80 MB of that is card art imported losslessly** — see step 12's write-up. Decide the
-        texture compression before handing anybody a URL, since it is the one thing a playtester
-        meets before the game.
+13. - [x] **Network**: one seat per connection, two machines. The server already cannot tell the
+        difference. *Done when:* two browsers finish a game against each other. **No code changed**,
+        which is what step 12 predicted: a seat is a connection either way, so the whole of it was
+        `--host 0.0.0.0`, a firewall rule and `?server=ws://<lan-ip>:8765`. The recipe is in
+        `README.md` under *Play across two machines*, along with the two things that bite -- a
+        `ws://` socket is blocked from an `https://` page, and 8765 has no authentication and must
+        not be port-forwarded.
+14. - [x] **Ship to playtesters** — owner. Tag it `playtest-v0.1`. **The download was 124.3 MB and
+        about 80 MB of that was card art imported losslessly** — see step 12's write-up.
+
+        **The texture decision is made and measured: 124.3 MB -> 47.9 MB.** `client/project.godot`
+        carries an `[importer_defaults]` block importing textures lossy at quality 0.85 and capping
+        them at 1536 px, so the 87 MB of `.ctex` became 9.6 MB and the pck 86 -> 9.9 MB. What is
+        left is the 37.7 MB wasm runtime, which is Godot's and not ours. It lives in project.godot
+        rather than in the `.import` files because `client/assets/` is a gitignored build product
+        and a per-file setting there does not survive a re-sync.
+
+        Reading a card at 4K went with it: the inspector was upscaling the board's 512 px bake to
+        the ~1000 physical pixels it draws at, and now asks for `DETAIL_TEXTURE_HEIGHT` instead.
+        A second resolution, not a second renderer — the board keeps 512, because a card at 49
+        degrees across a table cannot show the difference and a face costs 4x the VRAM at twice the
+        height.
+
+        **Shipping is answered rather than deferred.** The owner is the playtester for now, so
+        "ship" means the pipeline exists and is provable solo: two browser windows, one with
+        `&seat=1`. The hosting question that blocked it is closed — a Cloudflare quick tunnel needs
+        no account, and a player's client reaches the engine because the HOST dials out rather than
+        the player dialling in, which is what makes it work from behind a domestic router. The five
+        commands are in `README.md` under *Playing with someone on another network*.
+
+15. - [x] **Pack your own bag, and save it.** The engine has taken `bags` since Q26, so this is
+        plumbing and UI rather than a rule: `Session` and `engine.server.app` need to accept two
+        bags, the protocol needs a way to send one before the game starts, and the client needs a
+        screen to build one on. *Done when:* a bag built in the client survives a restart as a
+        named preset and is the bag the engine deals.
+
+        **Know what the choice actually is first.** The buildable starter pool is **eight cards**
+        -- four factions x (one creature, one Provisions) -- and a bag is normally the two of your
+        Harvester's own faction. So today a "deck builder" is a single slider from 0 to 10, and
+        7/3 against 9/1 against 5/5 is the whole space. That is Q26's sweep with a UI on it, which
+        is worth having and is not what a player will think a deck builder is.
+
+        Whether a bag may hold ANOTHER faction's starters is the question that turns the slider
+        into a builder, and it is a rules question rather than a UI one -- it is Q27, and
+        `CLAUDE.md`'s balance order says the pool widens after the Aedyn is tuned. So: build the
+        plumbing and the preset store now, keep the pool as it is, and let Q27 fill it later
+        without the client needing to change.
+
+        **Done, and it is protocol 2.7.** `SET_BAG` is the fifth message type -- a different act
+        from JOIN, since a seat may join without packing and may repack before the first action.
+        The write-up is in `shared/protocol/README.md`; three things are worth repeating here.
+
+        **The game is rebuilt rather than edited.** A bag is shuffled during setup, so changing
+        one afterwards would mean reaching into a shuffled pile, and the seed would stop
+        describing the game. `new_game` from the same seed is exact, and free only because
+        nothing has happened yet -- which is what `error.game_begun` enforces. Both seats are
+        told, because the bags shuffle off one generator in player order and one seat repacking
+        moves the other's deal.
+
+        **The rule stayed in the engine.** `setup.check_bag` decides size, faction and shape; the
+        server relays the key. `setup.starter_pool` decides what may be packed, and it reaches the
+        client **in the generated card bundle** rather than being re-derived in GDScript from
+        `source` and `faction` -- which is the version of this that would keep answering the old
+        way when Q27 lands. `test_bag_client.py` runs the real client and compares its pool
+        against the engine's, so that cannot drift quietly.
+
+        **Two files hit the 300-line limit on the way**, and both splits were the right shape
+        rather than a shave: `WireLog` took the transcript out of `main.gd` (the thinning step 10
+        asked for), and `BagPresets`/`BagPresetRow` took storing-and-picking-a-kept-bag out of the
+        builder. One thing to remember: **a node parented in a `--script` SceneTree is never sent
+        `_ready`**, and the autoloads do not exist there either, which is why `card_db.gd` now has
+        a public `reload()`.
+
+16. - [x] **Decide what the RL agent emits, before there is one.** Q61, and **Q62** raised
+        alongside it. Three different questions wear the word "output" -- the action the policy
+        picks, the numbers a balance pass reads, and the artefact a training run leaves behind --
+        and only the first is fixed by the protocol. Settling it now is what stops Phase 6
+        producing a strong agent that answers no balance question, which is the failure mode
+        `CLAUDE.md` already warns about for reward shaping.
+
+        **All three are answered and built**, which took the step past a decision and into the
+        first half of Phase 6: `shared/protocol/action_index.json` (the space),
+        `engine/data/results.db` (the log), and a checkpoint plus a manifest pinning the card set
+        it was trained on. Q62 is the owner's correction to the plan -- the Aedyn is measured like
+        everything else, against a band rather than against 50%. See below.
+
+17. - [x] **Watch a bot game back.** A replay viewer: step forward, step back, play/pause at a
+        chosen rate. *Done when:* a finished game can be read a position at a time. **Done** --
+        `engine/tools/make_replay.py` writes the frames and `--replay=` steps through them.
+
+        **It needed no engine work and no protocol change**, which is the interesting part.
+        `replay(seed, actions)` has existed since Phase 3, `play_match(keep_log=True)` since
+        Phase 4, and nothing about a game is stored anywhere because the bots are seeded off the
+        match seed -- so `--from-run` pulls a game out of a ten-thousand-game sweep from the one
+        line that sweep wrote. The tool walks the log and writes a `{state, legal, blocked,
+        caption}` per position: the same document `--fixture=` already took, many times over.
+
+        **A replay is a list of positions, not a game being played**, and that is what keeps hard
+        rule 1 true of it. Stepping forward chooses a different index in a list the ENGINE
+        computed; the client evaluates no rule to do it, and stepping BACKWARDS costs nothing
+        even though the engine has no undo, because frame 11 was worked out once and kept. Every
+        frame carries an empty `legal`, so the board is dark and unclickable while you watch --
+        the picture a seat that may not act already gets, rather than a "watching" mode somebody
+        had to invent.
+
+        Two things fell out of building it. The captions are the ENGINE's sentences
+        (`text.actions.describe`, the renderer the terminal log uses), rendered at record time
+        because describing an action needs the state from before it -- the i18n rule is intact,
+        the `ui.action.*` keys are merely resolved early, which for a dev artefact of one run is
+        the honest thing anyway. And `main.gd` was at 283 of its 300 lines, so the wiring went
+        into `ReplayView` rather than into it; the file still wants the thinning step 10 asked
+        for.
+
+18. - [x] **One screen to start from.** Every use of the client was a different command line -- a
+        game was a server in one terminal and `godot --path client` in another, a bag was the `B`
+        key inside a running game, a replay was `--replay=`, and playing the greedy bot was not
+        one of them at all. A main menu instead: **Play**, **Pack a bag**, **Replays**. Play
+        chooses the opponent -- greedy, random, another person (shared screen, host a game, join a
+        game) and, once Phase 6 has one, the RL agent -- plus both Harvesters and a bag per seat.
+
+        **Done: `godot --path client` reaches a live game against the greedy bot with no second
+        terminal and no flag**, and the client starts and stops the engine itself. Protocol **2.8**
+        landed here; the write-up is in `shared/protocol/README.md`. What is worth repeating:
+
+        **The bot is server work, which step 11 said before it was built.** `BotSeat` holds a seat
+        the way a connection does -- it picks from the list `Session` already produced and hands it
+        back through the same `handle` -- so a bot and a person reach the engine by exactly one
+        route and the client cannot tell them apart. One broadcast per bot turn: the intermediate
+        states would arrive in the same burst and flash past unread, so **pacing the bot's moves so
+        they can be watched is deliberately not in this step**. It needs the client to hold a
+        queue, which is the first piece of client-side game state and not something to add by
+        accident.
+
+        **The client is told which opponents exist rather than listing them.** `SERVER_INFO` is the
+        only unprompted message in the protocol and carries `bots.POLICIES`, so the Phase 6 agent
+        appears on the menu by being registered and nothing in GDScript changing. The same move as
+        the starter pool riding in the card bundle -- and it needed a second one: `NEW_GAME` checks
+        Harvesters against **`setup.playable_harvesters`**, a new engine function, because "every
+        card whose type is harvester" includes the four `*_root_induced` forms and dealing one
+        would start a game from the middle of a transformation.
+
+        **The flags all still work, and that was the constraint.** Every existing recipe is what
+        the headless checks and every screenshot run on, so the menu is what happens when
+        `--server=`, `--seat=` or `--shot=` did NOT say which game this run wanted. `main.gd` is
+        finally the thin router steps 10 and 17 both asked for: `_build_table()` moved out to
+        `table_view.gd`, and each screen is its own file.
+
+        **Three things only running it could have found**, all in the launcher:
+
+        - **`OS.create_process` inherits Godot's working directory, which is the PROJECT folder.**
+          `python -m engine.server.app` only resolves from the repo root, so the server started and
+          could never be reached -- and the only evidence was a socket that never opened. The fix
+          is `engine/tools/serve.py`, which puts both paths on `sys.path` itself and takes the same
+          arguments; the client runs it by absolute path and knows nothing about namespace packages.
+        - **Two things polling one `WebSocketPeer` deadlock.** `Net.open()` throws away whatever
+          the peer was doing, so a launcher retrying a connection while the client retried the same
+          connection destroyed each other's handshake forever. One opener, awaited by everyone else.
+        - **Reopening a peer that is still CONNECTING is the same bug at a smaller scale**, because
+          a handshake takes longer than a sensible poll interval. `Net.is_connecting()` exists for
+          exactly that check.
+
+        **A shared screen needed one piece of configuration, and it is worth naming.** A client
+        holding both seats is sent both views of every position, and `broadcast()` returns them in
+        seat order -- so without `Net.showing` a shared screen would draw seat 1 all game, which is
+        nobody's decision. It chooses between two documents the engine already wrote and evaluates
+        nothing, which is the same category as `--seat`. The camera swing came free: the grid is
+        seat-independent and the board re-seats itself off `state["perspective"]`, exactly as step
+        6 predicted.
 
 ### Step 6: the board is 3D, and the camera carries the seat
 
@@ -1515,17 +1677,140 @@ intact: the face shows the card's PRINTED stats, and `damage` and `exhausted` ar
 the top, because summing modifiers in GDScript would be rules in the client.
 ---
 
-## Phase 6 — RL `[ ]`
+### Step 16: three things wear the word "output", and the bounds were set from too small a sample
 
-Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken cards far cheaper.
+The step existed to stop Phase 6 producing a strong agent that answers no balance question. The
+rulings are **Q61** and **Q62** in [`closed-questions.md`](closed-questions.md); what belongs here
+is the work and the two things it found.
 
-- [ ] PettingZoo AEC env wrapping the engine
-- [ ] **Action masking** — mandatory. Thousands of actions, ~20 legal per step.
-- [ ] Observation: 5×6 feature planes (own/enemy, attack, damage, exhausted, movement, one per
-      keyword) + vectors for hand, Observation row, Root, deck counts
-- [ ] Reward: sparse ±1 on win. **No HP-differential shaping** — it biases toward aggro and
-      corrupts the balance conclusions this whole exercise exists to produce.
-- [ ] `MaskablePPO` self-play against a pool of frozen checkpoints
+**The action space is a canonical flat index**, `shared/protocol/action_index.json`, and it is a
+separate file from `action.json` for the reason `action.json` itself gives: that one is the
+contract between the engine and the CLIENT, and nothing on the wire ever carries an index. **7,133
+indices, ~13 legal per step**, which is the shape `CLAUDE.md` predicted. Positional, because an
+`iid` is a per-game string; agent-relative, because one policy has to play both seats.
+
+**It was verified by playing, not by reading.** 545,465 offers across fifty random and greedy
+games: every envelope encodes, decodes back to itself, and no two collide. The sweep found the two
+places the design is imperfect, and both are now written down rather than hidden — `ACTIVATE`
+drops `cost_choices` (safe today, tested so it fails loudly when it stops being), and Apex Ibex's
+multi-target answer is the one non-positional index in the space, reached exactly once in 545,465
+offers.
+
+**The observation is 2,499 floats over 29 planes**, built from `view(state, player)` and nothing
+else — the same rule that made Phase 4's run double as a redaction test, and there is now a test
+that says two seats of one position must encode differently. The keyword planes are **derived from
+the card set** rather than listed: printed keywords, keywords implied by printing a keyword's row
+(the bug Phase 3 found), and keywords another card can grant. Miss any of the three and a plane is
+permanently zero.
+
+**What the training run found, and it is the most useful thing in this step.** The bounds were set
+from that 50-game probe, where a hand reached 15 cards, so `hand_slots` was 16. A four-million-step
+run then met a hand of **17** and died. The codec did the right thing — it raised rather than
+clamping, because a silently truncated action is an agent trained on a lie — but **a bound set from
+a probe is not a bound**, and the guard cost four hours to learn that. Two changes:
+
+- every bound now carries deck-scale headroom rather than probe-scale, and a test asserts the
+  headroom rather than merely asserting the maximum seen fits;
+- an unencodable action now ends the **episode**, with the seed, the log and the hand sizes written
+  to `engine/data/incidents/`, rather than ending the **process**. The information the raise was
+  protecting is preserved; a run is not.
+
+**Throughput is engine-bound, not GPU-bound**, which is worth recording because it decides where
+effort goes. Profiling puts the cost in `apply`'s deep copy and `auras.of_kind` — hard rule 4 being
+paid for — so the knob is `--envs`, not the network. ~260 env-steps/s across twelve workers on the
+4080 SUPER, where a single worker manages 99.
+
+**Evaluation runs on the CPU and across processes**, the opposite of the intuition. Inference here
+is one small MLP forward pass per action, so a GPU round trip costs more than the arithmetic it
+saves, and sixteen CPU workers beat one GPU doing batches of one.
+
+### Step 16: the balance log, and the correction that makes it readable
+
+`engine/data/results.db` is SQLite, pulled forward from Phase 7 deliberately — balancing always
+asks *what changed since the last run*, which is a join rather than a re-scan. The Phase 4 greedy
+sweep is imported so there is a baseline to measure against, and imported as
+**`legacy-unrecoverable`**: those 10,000 games predate Q33 variant 1, so they were played at
+different prices, and `balance_report.py` **refuses** to diff across card sets rather than
+averaging two different games. The import reproduces the published Phase 4 numbers exactly — Marco
+83.9%, Ricon last at 28.8% — which is what says the ingest and the metrics are right.
+
+**The N×N matrix is the output Q62 exists to name.** 12×12 ordered cells with the diagonal reading
+as first-player advantage, and an overall across both seats underneath it, because a Harvester
+measured only as player 0 has first-player advantage baked into its number.
+
+**The one thing that would have been read wrong.** The first honest look at the Aedyn table showed
+`win rate given bought` tracking **cost** almost perfectly: 8-cost cards near 63%, 1-cost near 49%,
+monotonic all the way up. That is reverse causation — a player who can afford an 8-cost card on
+turn 40 was already winning — and read naively it argues for nerfing every expensive card in the
+set. So a card is judged against its own **cost peers**, by their **median**, with a fallback to
+the pool median for buckets under three cards. Both refinements were found by a test written to
+check something else: with a mean, an outlier drags its own baseline far enough to hide itself.
+
+Under the Phase 4 baseline, **no Aedyn card breaches the band**. That is a result, and the pool is
+left alone until an agent that actually chooses says otherwise.
+
+### Step 16: the ladder says the set is short of interaction, not of synergy
+
+`shared/docs/design-ladder.md` and `engine/tools/card_complexity.py`. Five rungs — vanilla,
+activated, triggered, reactive, engine — with each card at the highest it reaches. The measurement
+is sharper than the impression that prompted it, and it points somewhere different:
+
+```
+  0    1    1.4%  vanilla
+  1   22   31.4%  activated
+  2   11   15.7%  triggered
+  3    7   10.0%  reactive
+  4   29   41.4%  engine
+```
+
+**41% of the set is on the engine rung, so the set is not short of synergy.** What it is short of
+is interaction: **7 of 70 cards can do anything at all on the opponent's turn** — three Quick
+Fruits and four Lie in Wait creatures. Everything else resolves unopposed. The trigger histogram
+agrees from the other side: 52 `ACTIVATED` and 24 `ON_EXHAUST` against 12 board-event triggers in
+the whole set, only 4 of which fire on something the opponent did.
+
+That is the real content of "normal monsters with some basic traps and spells", and it says which
+half of the Yu-Gi-Oh comparison to copy: **the trap half, not the combo half.** The chain, priority
+windows and the client's decision bar were all built in Phase 2 and Phase 5 step 10 and are tested
+— the rails exist and three Fruits are riding them. `ON_DAMAGED` and `ON_DRAIN` have handlers and
+no card at all, and `quick: true` is a one-word edit that moves a card from rung 1 to rung 3.
+
+One measurement fix worth recording: counting `type` as a synergy predicate put thirty cards on the
+engine rung and made the number useless. "Damage a creature" restricts what may be targeted; it
+does not make a card's value depend on which other cards exist.
+
+---
+
+## Phase 6 -- RL `[~]`
+
+The contracts and the harness landed in Phase 5 step 16, because deciding what the agent emits
+turned out to require building the thing that emits it. What is left is the training itself and
+what the numbers say.
+
+- [x] **The env wraps the engine.** `rl/env.py` is the two-seat game as a stepping object with no
+      learning library in sight; `rl/gym_env.py` is the single-agent Gymnasium wrapper PPO trains
+      against. The split is the Phase 4 renderer/bot split again, and it is what lets a match
+      between two policies be played without importing torch. **The PettingZoo AEC env was not
+      built**: nothing would consume it -- `MaskablePPO` needs a Gymnasium env, and `rl/env.Match`
+      already defines a two-agent match for everything else. A deliberate omission rather than an
+      oversight, and cheap to add if something ever wants it.
+- [x] **Action masking**, over a canonical flat space of 7,133 with ~13 legal per step.
+      `action_masks()` is the hook `MaskablePPO` looks for, and an index the mask did not offer
+      raises rather than being applied.
+- [x] **Observation**: 2,499 floats -- 29 planes of 5x6 (own/enemy, harvester, effective attack,
+      remaining and max HP, damage, movement, exhausted, moved, struck, summoned, moved-by-effect,
+      carries-fruit, plus one per keyword a card can hold or be granted) and vectors for the hand
+      per slot, both Observation rows with the price THIS seat pays, Root, deck counts, the open
+      Step and the pending chain. **From the view only**, with a test that says so.
+- [x] **Reward: sparse win/loss**, no HP-differential shaping -- `CLAUDE.md` is explicit that it
+      biases toward aggro and corrupts the balance conclusions this whole exercise exists to
+      produce -- and a test asserting every non-terminal step is exactly zero. An unfinished game
+      is zero for both, never half a win.
+- [x] `MaskablePPO` self-play against a **pool of frozen checkpoints**, seeded with random and
+      greedy: an agent that cannot beat the published Phase 4 baseline has not learned anything.
+- [ ] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs, until
+      `eval_agent.py` shows the checkpoint beating the greedy bot. Nothing downstream is
+      trustworthy until that number clears.
 - [ ] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
       not balance results.**
 
@@ -1533,15 +1818,25 @@ Not before Phase 4 is stable. A heuristic bot over 100k games finds most broken 
 
 ## Phase 7 — Balance and enhance loop `[ ]`
 
-- [ ] SQLite match telemetry (`engine/data/results.db`) — this is where a database earns its
-      place; card definitions stay as JSON in git for diffable history
-- [ ] Metrics: win rate by Harvester, card pick rate, win rate when card is in deck, game
-      length, first-player advantage. Based on that, create a tier column in the card export.
-- [ ] Card cost sweeps: vary one card's cost, measure win-rate delta
-- [ ] Feed results back into `shared/cards/` — each balance change is a commit with a reason
+- [x] SQLite match telemetry (`engine/data/results.db`) -- **pulled forward into step 16**,
+      because Q61's second question is exactly this one. This is where a database earns its
+      place; card definitions stay as JSON in git for diffable history, and every row in the
+      database is regenerable from `(seed, action_log)`, so nothing in it is a source of truth.
+- [x] Metrics: win rate by Harvester (the N x N matrix), card pick rate, win rate given bought,
+      game length, first-player advantage -- `engine/tools/balance_report.py`. **The tier column is
+      not built and should not be**: the honest version is `vs peers`, a card against the median of
+      its own cost bucket, and a letter grade would throw away the confidence interval that decides
+      whether a flag is real.
+- [ ] Card cost sweeps: vary one card's cost, measure win-rate delta. Note that a cost change
+      moves the card's PEER GROUP as well as its win rate, which is the comparison to make.
+- [ ] Feed results back into `shared/cards/` -- each balance change is a commit with a reason.
+      **A card change invalidates every agent trained before it**; `manifest.card_set_hash` refuses
+      the comparison rather than letting it be made quietly, so expect to retrain
 - [ ] The cards are allowed to change massively to enhance the experience. I want to make it
       a high skilled game, where positioning is very relevant and you get to do combos like in
-      Yu-Gi-Oh.
+      Yu-Gi-Oh. **[`design-ladder.md`](../shared/docs/design-ladder.md) is the guidance for this**,
+      and its measurement says the set is short of *interaction* rather than of synergy: 41% of
+      cards are on the engine rung and only 10% can act on the opponent's turn.
 
 ### Handed up from Phase 4, because they need a player rather than a bot
 

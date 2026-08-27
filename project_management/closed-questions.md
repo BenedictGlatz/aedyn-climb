@@ -1977,3 +1977,127 @@ were wrong with it were rules rather than rendering.
       **What it cost elsewhere:** every random game moved, so the shared `random_match` fixture
       needed a seed that still reaches a winner -- and the seed now lives in `conftest.py` alone
       rather than in two files that were quietly required to agree.
+
+---
+
+## Closed in Phase 5 — step 16, what the RL agent emits
+
+- [x] **Q61 — Three different things wear the word "output", and only one is fixed by the
+      protocol.**
+
+      The roadmap wrote this step down before there was an agent, for a stated reason: settling it
+      late produces a strong agent that answers no balance question, which is the failure mode
+      `CLAUDE.md` already warns about for reward shaping. Three answers, and each is a different
+      artefact.
+
+      **1. The action a policy picks is a CANONICAL FLAT INDEX**, defined in
+      `shared/protocol/action_index.json` and coded in `engine/src/aedyn_climb/rl/action_index.py`.
+
+      The alternative — an index into the list `legal_actions` happens to return — was rejected
+      outright. That list is variable-length and its order is an implementation detail, so index 7
+      would mean something different at every step; a policy cannot generalise over it, and a
+      logged action stops replaying the moment enumeration order changes, which breaks hard rule 3.
+
+      The design problem is that an action names instances by `iid`, a per-game string. So the
+      space is **positional** — a card is named by where it stands — and **agent-relative**, with
+      `own` always the player to act, so one policy plays both seats. That second property is the
+      same decision the 3D board made in step 6 when it gave the seat to the camera and left the
+      grid alone, and for the same reason: a mirror is invisible on a near-symmetric opening and is
+      the bug class Phase 4 found by eye.
+
+      **`MOVE`'s key is the engine's own dedup key**, which is the argument for the whole scheme.
+      `offered_paths` already collapses routes to the shortest per `(destination, was_a_jump)`
+      because, in its own words, "Phase 6 masks and indexes this list: duplicate actions split the
+      probability mass of one move across several". The offer key *is* the index key. Nothing new
+      was invented, and the redundancy that biases a uniform policy cannot come back.
+
+      **The claim was tested rather than asserted**, and that test is what the rest of Phase 6
+      rests on: over **545,465 offers** across fifty random and greedy games, every envelope
+      encodes, decodes back to itself, and **no two offers collide**. Two of the three things that
+      could have gone wrong were found by the sweep rather than by reasoning:
+
+      - **`ACTIVATE` drops `cost_choices` from its key**, which is safe only because no card in
+        the set offers two ways to pay for one effect. That is now a test, so a future card making
+        the cost a real choice fails loudly instead of having one option discarded.
+      - **`CHOOSE_TARGETS_MULTI` is the one non-positional index in the space**, and it is written
+        down rather than hidden. Apex Ibex names X and must then pick exactly X cards, so the
+        answer set is combinatorial and no fixed positional key can hold it. Exactly **one** such
+        answer occurred in 545,465 offers. It is an ordinal into `legal_answers`' own deterministic
+        enumeration: it costs generalisation on one card and keeps every other index meaning the
+        same thing everywhere. A test asserts Apex Ibex is still the only card reaching it — a
+        second one is a signal to design a real encoding, not to widen the bound.
+
+      **2. What a balance pass reads is `engine/data/results.db`.** SQLite, pulled forward from
+      Phase 7 deliberately. JSONL was right for Phase 4, where a run answered one question and was
+      then finished with. Balancing is the opposite shape of work: the question is almost always
+      *what changed since the last run*, and that is a join rather than a re-scan. A summary
+      printed at the end of a script answers the question somebody thought of while writing it.
+
+      Card definitions **stay as JSON in git**, exactly as the roadmap says. Nothing in the
+      database is a source of truth; every row is regenerable by replaying `(seed, action_log)`.
+
+      **3. What a run leaves behind is a checkpoint plus a manifest**, and the field that matters
+      is `card_set_hash`. A balance change invalidates an agent — that is the entire point of
+      Phase 7 — so an artefact that cannot say which card data produced it is a number nobody can
+      trace. `balance_report.py` **refuses** to diff two runs whose hashes differ rather than
+      averaging them, and the Phase 4 greedy sweep is imported as `legacy-unrecoverable` precisely
+      because it predates Q33 variant 1 and its games were played at different prices.
+
+      **One thing found the hard way, and it is the most useful part of this entry.** The bounds
+      were set from that 50-game probe, where a hand reached 15 cards, so the bound was 16. A
+      four-million-step training run then met a hand of **17** and died on the raise. The guard
+      worked — it refused to clamp, because a silently truncated action is an agent trained on a
+      lie — but a bound set from a probe is not a bound. Two changes came out of it: every bound
+      now carries deck-scale headroom rather than probe-scale, and an unencodable action ends the
+      **episode** with a full incident written to disk rather than ending the **process**. The
+      information the raise was protecting is preserved; four hours of training is not thrown away
+      to protect it.
+
+- [x] **Q62 — What must be balanced, and what must only be capped.**
+
+      Raised by the owner while reading Q61's plan, and it corrects a real overstatement: the first
+      draft said the Aedyn needed no balancing at all. It does. **Variance is not the same thing as
+      the absence of a ceiling**, and a card that wins ninety per cent of the games it is bought in
+      is not variance doing its job — it is a card that decides who reaches it first.
+
+      **Every card is measured. What differs is the acceptance rule.**
+
+      | Pool | Chosen by | Rule |
+      |---|---|---|
+      | Harvesters | the player, before the game | **converge** toward 50% |
+      | Starter Bag | the player, before the game | **converge**; no card an auto-include |
+      | Aedyn | nobody — shared and random | **band**; spread is fine, a breach is not |
+
+      The reasoning is `CLAUDE.md`'s own design frame carried one step further. It already says the
+      Aedyn carries variance and the Starter Bag carries skill, and it is **silent about the
+      Harvester** — which is a pre-game choice like the bag, and therefore carries skill too. That
+      silence is why the N×N matrix had never been named as a first-class output. Both halves are
+      now one line in the frame.
+
+      **The band needs a number, and the number needs a correction that was not obvious.** The
+      first honest look at the data showed `win rate given bought` tracking **cost** almost
+      perfectly — 8-cost cards near 63%, 1-cost cards near 49%, monotonic all the way up. That is
+      not a statement about those cards. It is reverse causation: a player who can afford an 8-cost
+      card on turn 40 was already winning, and the purchase is a symptom of the lead rather than
+      its cause. Read naively it would have argued for nerfing every expensive card in the set.
+
+      So a card is judged against **its own cost peers**, and by the **median** of them rather than
+      the mean — a cost bucket holds only a handful of cards, and with a mean a genuine outlier
+      drags the baseline far enough to hide itself. A bucket below three cards falls back to the
+      pool-wide median, since a two-card median *is* the midpoint and hides an outlier just as
+      effectively. Both were found by a test written to check something else.
+
+      Flags are raised on the **confidence interval**, not the point estimate: a card whose
+      interval still straddles the band has not been shown to breach it. **Both tails count** — a
+      card nobody ever wins with is dead weight in an eighty-card pool, which is a different
+      failure from a card that wins on sight but a failure all the same.
+
+      Under the Phase 4 greedy baseline, **no Aedyn card breaches the band.** That is a result, and
+      the pool is left alone until an agent that actually chooses says otherwise.
+
+      **A consequence worth writing down: starter-card balance is not a measurable question
+      today.** A starter is never in the Observation, and with the pool at eight cards both players
+      hold the same starters in every game — so win-rate-given-held is undefined for a starter by
+      construction, not by omission. What is measurable is the **ratio** (Q26). Per-card starter
+      balance waits for Q27 to widen the pool, which is the point at which a bag becomes a choice
+      between cards rather than a choice of how many.
