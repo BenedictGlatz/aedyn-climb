@@ -25,6 +25,7 @@ var _piles: PileView = null
 var _chain: ChainView = null
 var _decision: DecisionBar = null
 var _outcome: Outcome = null
+var _valve: RefreshValve = null
 
 
 func _ready() -> void:
@@ -144,6 +145,15 @@ func _build_table() -> void:
 	$HUD.add_child(activations)
 	activations.action_chosen.connect(Net.act)
 	activations.action_chosen.connect(_log_action)
+	# The refresh valve's chips, beside the market they act on. Driven by the socket rather than by
+	# the targeting layer, because a REFRESH depends on nothing the player has selected.
+	# `--refresh=1` alongside `--shot`, for the same reason `--activate=` exists.
+	_valve = RefreshValve.new(_board)
+	_valve.press_on_arrival = Cli.option("--refresh=", "")
+	$HUD.add_child(_valve)
+	Net.state_received.connect(_valve.show_valve)
+	_valve.action_chosen.connect(Net.act)
+	_valve.action_chosen.connect(_log_action)
 	# The browser keeps this much clear on either side, so it stays centred AND stays off the card
 	# being read. Asked for rather than assumed: the inspector owns its own size.
 	_piles.reserved_right = _inspector.reserved_width()

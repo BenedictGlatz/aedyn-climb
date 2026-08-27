@@ -745,12 +745,18 @@ judgement; nothing else can do them.
 10. - [x] **Chain / priority window UI** — the part players will find confusing, and the part the
         protocol reserved shape for since Phase 2. Both done-conditions met, and the second one
         needed a tool: see below.
-11. - [~] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
+11. - [x] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
         socket. *Done when:* a game reaches a winner without touching the terminal. **Two client
-        windows against one server already play a whole game**. Protocol **2.5** landed here, and
-        so did the two things the first full game found: **activation chips** and the **outcome
-        banner** -- see below. What is left is the refresh valve, and the question in step 6's
-        write-up about whether this should be the greedy bot rather than a second seat.
+        windows against one server play a whole game to a winner**, which is the done-condition
+        met. Protocol **2.5** landed here, and so did the three things playing found: **activation
+        chips**, the **outcome banner** and the **refresh valve** -- see below.
+
+        Step 6's question -- whether this should have been the greedy bot rather than a second
+        seat -- is answered by not needing an answer. Hotseat proved the client end to end, and
+        the bot-as-opponent is still worth having for the reason step 6 gave (it serves *does this
+        feel right* better than passing a device does). It is not a client change: `Session`
+        already applies actions and `GreedyBot` already exists, so it is the server acting for
+        seat 1 on its turn, and it belongs where the opponent question actually lives.
 12. - [ ] **Web export, verified in a browser.** Compatibility renderer only.
         *Done when:* the exported build plays a full hotseat game in a browser.
 13. - [ ] **Network**: one seat per connection, two machines. The server already cannot tell the
@@ -1215,6 +1221,40 @@ size, same `text_width`, same computed font size, same two lines -- two runs pro
 pictures, one with the name's second line inside the bar and one with it dropped below. It happens
 on unmodified `card_face.gd` too; adding a `print` to the layout is enough to flip it. Worth
 knowing before anybody trusts a one-card screenshot as a regression check.
+
+### Step 11: the refresh valve, and the one number the client refuses to print
+
+The last action in the vocabulary the client could not send. The valve is what stops a row of
+three unaffordable cards freezing a player out of the market for the rest of the game, and until
+now the only way out of a stuck row was to stop buying.
+
+**It named a place that was already spoken for.** Unlike an ACTIVATE, a REFRESH does name
+somewhere -- a slot in your own Observation -- but a press on a market card already BUYS it, and
+one square cannot mean two actions. So it is a chip again, `refresh_valve.gd`, beside the card it
+would decay rather than on it: the Observation is a column of three, so *below* a slot is on top of
+the next one, and the first render put every chip half over the card beneath it. The direction is
+**measured, not typed** -- the board's middle tile is projected and the chip pushed that way --
+because the flanks mirror for the viewer and a hard-coded "to the right" would be agreeing with
+that by luck.
+
+**The chip does not print the price, and that is the interesting decision.** A market slot prints
+one because `state.prices` puts it on the wire; the valve's 1 Root is a flat constant in
+`market.py` and is not on the wire at all, so a `1` typed into GDScript would be a second copy of
+an engine constant with nothing keeping the two in step -- and it is a constant the balance work is
+explicitly watching (the flat tax against the flat valve). What the chip says instead is the thing
+a client is entitled to say: it exists exactly when the engine offered the action. If the price
+ever stops being flat it goes beside `prices` in the view, which is a protocol change and was not
+worth one for an integer that has never moved.
+
+**The second chip is what split `chip.gd` out.** `activations.gd` had grown a `_chip` and a
+`_style` that were about how a chip LOOKS rather than what it offers, and the amber only keeps
+meaning *you may do this now* while everything wearing it agrees -- so copying thirty lines into
+the second file was the way to lose that quietly.
+
+`market_check.gd` reads the valve out beside the buyable slots, and `test_market.py` runs the
+**spent** position next to the fresh one. A client that drew a chip on every market card looks
+right for the first refresh of a turn and offers an illegal action for the rest of it, so the case
+that proves the rule is the one where the answer is nothing.
 
 ### Three ways the same gesture failed, none of them the gesture
 

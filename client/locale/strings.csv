@@ -378,6 +378,7 @@ ui.frame.cost,Cost in Root
 ui.frame.face_down,Face down
 ui.activate.cost,{cost}: {text}
 ui.activate.other,Use this card's effect
+ui.refresh.chip,Refresh
 ui.outcome.won,You win
 ui.outcome.lost,You lose
 ui.outcome.over,Game over

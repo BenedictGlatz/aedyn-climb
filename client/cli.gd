@@ -22,6 +22,7 @@
 ##     godot --path client -- --point-market=0,1 --shot=board.png
 ##     godot --path client -- --pile=drained,0 --shot=board.png
 ##     godot --path client -- --select=p0_beetle --activate=0 --shot=board.png
+##     godot --path client -- --refresh=1 --shot=board.png
 ##     godot --path client -- --fixture=fixtures/strike.json --answer=Pass --shot=board.png
 ##     godot --path client -- --fixture=fixtures/triggers.json --order=1,0 --shot=board.png
 ##     godot --path client -- --gallery --page=1 --shot=cards.png

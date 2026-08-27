@@ -16,6 +16,11 @@
 ## seat pays for each of the six slots, so the client neither adds the cross-buy surcharge nor
 ## decides whether Q33's faction exemption applies. That leaves nothing here to test that is not
 ## a dictionary lookup, which is why only the lighting is checked.
+##
+## The refresh valve is read out beside it, one sentence again: **a slot offers a refresh chip when
+## the engine put a REFRESH for it in `legal`.** Once per turn and at a price, both of them the
+## engine's -- so a spent valve has to come back as no chips at all, which is the case a client
+## that drew a chip per market card would fail.
 extends SceneTree
 
 
@@ -34,7 +39,14 @@ func _initialize() -> void:
 		var offered: Dictionary = Targets.buys(case["legal"])
 		var keys: Array = offered.keys()
 		keys.sort()
-		answers.append({"buyable": keys})
+		# The refresh valve, read the same way and for the same reason. It is once per turn and it
+		# costs Root, so "may I spend it" is two rules -- a client that worked either one out would
+		# offer a chip on a turn the engine would refuse. A slot is refreshable when there is a
+		# REFRESH for it in `legal`, and a spent valve is simply an empty list.
+		var valve: Dictionary = Targets.refreshes(case["legal"])
+		var slots: Array = valve.keys()
+		slots.sort()
+		answers.append({"buyable": keys, "refreshable": slots})
 
 	print(JSON.stringify({"answers": answers}))
 	quit(0)

@@ -27,8 +27,8 @@ extends RefCounted
 ##   aimed at a card, not at a square, but the square under that card is where the player looks.
 ##
 ## Types with no actor -- BUY, REFRESH, BEGIN_STEP, END_TURN, PASS -- are absent on purpose:
-## nothing on the board is selected to make them, so they can offer no tile. BUY has a reader of
-## its own below, because a market slot is a place even though it is not a tile. CHOOSE is absent
+## nothing on the board is selected to make them, so they can offer no tile. BUY and REFRESH have
+## readers of their own below, because a market slot is a place even though it is not a tile. CHOOSE is absent
 ## for a different reason: it answers an open decision rather than being taken with a card, and
 ## the decision UI is step 10.
 const SHAPES := {
@@ -69,6 +69,25 @@ static func buys(legal: Array) -> Dictionary:
 		var action: Dictionary = entry.get("action", {})
 		if str(action.get("type", "")) == "BUY":
 			found["%d:%d" % [int(action.get("row", -1)), int(action.get("slot", -1))]] = entry
+	return found
+
+
+## Every Observation slot the engine offered a REFRESH for, as `slot -> entry`.
+##
+## Keyed by the slot alone, and that is the rule speaking rather than a shortcut: the valve decays
+## a card in **your own** row and never anyone else's, which is why `action.json` gives REFRESH no
+## `row` at all. Which row it lands in is therefore the entry's own `player`, and a caller that
+## wants to draw the chip somewhere reads it off there rather than assuming a seat.
+##
+## Once per turn and at a price, both of which are the engine's business: a slot is refreshable
+## when there is a REFRESH for it in `legal`, so a spent valve and an empty purse are the same
+## answer here -- no chip -- and neither is worked out in GDScript.
+static func refreshes(legal: Array) -> Dictionary:
+	var found: Dictionary = {}
+	for entry in legal:
+		var action: Dictionary = entry.get("action", {})
+		if str(action.get("type", "")) == "REFRESH":
+			found[int(action.get("slot", -1))] = entry
 	return found
 
 

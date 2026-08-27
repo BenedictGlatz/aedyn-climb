@@ -24,7 +24,7 @@ to *run* the thing.
 | Answer a chain: respond to a Strike, pick a target or a tile | server + client | **works** |
 | Buy from the Observation, in Godot | server + client | **works** |
 | Exhaust a card for Root, or use a once-per-turn effect | server + client | **works** |
-| Spend the refresh valve, in Godot | server + client | not yet (Phase 5, step 11) |
+| Spend the refresh valve, in Godot | server + client | **works** |
 | Play in a browser | web export | not yet (Phase 5, step 12) |
 
 The Godot client draws the board and your hand, lights the tiles the engine offered for whatever
@@ -32,9 +32,9 @@ you are pointing at, and **acts**: pick a card up and drop it where you want it,
 click there. The phase bar across the top says which of the three Steps is open, which are spent,
 and lets you end either a Step or your turn.
 
-**What is still missing is the refresh valve**, which has no place on screen yet -- that is the
-rest of step 11. Everything else a turn needs is in. See
-[`project_management/ROADMAP.md`](project_management/ROADMAP.md) for what is being built next.
+Everything a turn needs is in, including the refresh valve: a market slot you may spend it on
+wears a **Refresh** chip beside it, for as long as the engine offers one. Next is the browser --
+see [`project_management/ROADMAP.md`](project_management/ROADMAP.md).
 
 ---
 
@@ -166,6 +166,7 @@ godot --path client -- --select=p0_harvester --shot=t.png   # with a card select
 godot --path client -- --select=p0_beetle --activate=0 --shot=t.png  # press its first effect chip
 godot --path client -- --press=movement --shot=t.png        # enter a Step, then render
 godot --path client -- --tap-market=0,0 --shot=t.png        # click the first card in your row
+godot --path client -- --refresh=0 --shot=t.png             # spend the valve on that slot
 godot --path client -- --point=2,0 --shot=t.png             # hover a card, for the inspector
 godot --path client -- --point-market=0,1 --shot=t.png      # hover a card in the market
 godot --path client -- --pile=drained,0 --shot=t.png        # open a pile beside the board
@@ -230,7 +231,13 @@ every Preparation. Each of the six Observation cards shows **what you would pay 
 is the printed price out of your own row, a Root more across the table, and the printed price
 again for a card of your own faction wherever it is. A card is **lit when you can buy it and grey
 when you cannot**. Both numbers are the engine's answers rather than the client's. **Click a lit
-card to buy it.** The refresh valve is not on screen yet.
+card to buy it.**
+
+**The refresh valve.** Once a turn, for 1 Root, you may decay one card in your own Observation and
+turn over its replacement -- which is what stops a row of three cards you cannot afford freezing
+you out of the market. A slot you may spend it on wears a **Refresh** chip beside it; press the
+chip, not the card, since pressing the card buys it. The chip goes when the valve is spent, and it
+never appears over the opponent's row, because the valve is never anyone else's.
 
 **Looking into a pile.** Click a **Drained** or **Decay** pile beside the board and it opens: the
 cards in it, at a readable size, with the count in the title. Both players' are face up at a

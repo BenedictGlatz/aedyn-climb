@@ -531,6 +531,9 @@
   "ui.activate.cost": "{cost}: {text}",
   "ui.activate.other": "Use this card's effect",
 
+  "$comment.refresh": "The chip on a market slot the refresh valve may be spent on (Phase 5 step 11). It carries no price: the valve's 1 Root is a flat constant in the engine rather than something on the wire the way `prices` is, so a number here would be a second copy of it. The chip appears only when the engine offered the action, which already says it is affordable.",
+  "ui.refresh.chip": "Refresh",
+
   "$comment.outcome": "The end of a game. Read off `winner` against `perspective` -- the engine decided it, and the state says so precisely so a client never has to.",
   "ui.outcome.won": "You win",
   "ui.outcome.lost": "You lose",

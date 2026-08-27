@@ -40,9 +40,10 @@ from aedyn_climb import game  # noqa: E402
 ROOT = 5
 
 
-def _case() -> dict[str, Any]:
+def _case(*, refresh_used: bool = False) -> dict[str, Any]:
     state = game.new_game(31, ("ember", "tharo"))
     state["players"][0]["root"] = ROOT
+    state["players"][0]["refresh_used"] = refresh_used
     legal = [entry for entry in game.legal_actions(state) if entry["player"] == 0]
     return {"state": game.view(state, 0), "legal": legal, "full": state}
 
@@ -77,5 +78,31 @@ def test_the_market_lights_exactly_what_the_engine_offered(tmp_path: Path) -> No
 
     (answer,) = _run(tmp_path, [{"state": case["state"], "legal": case["legal"]}])
     assert answer["buyable"] == wanted
+
+
+def test_the_refresh_valve_offers_a_chip_per_slot_until_it_is_spent(tmp_path: Path) -> None:
+    """The valve is once per turn and costs Root, and both are the engine's to decide.
+
+    A client that drew a chip on every market card would look right for the first refresh of a
+    turn and offer an illegal action for the rest of it -- which is why the spent case is run
+    beside the fresh one rather than trusted to follow from it.
+    """
+    fresh = _case()
+    spent = _case(refresh_used=True)
+
+    wanted = sorted(entry["action"]["slot"]
+                    for entry in fresh["legal"] if entry["action"]["type"] == "REFRESH")
+    assert wanted, "the position has to offer the valve, or the check proves nothing"
+    assert not [entry for entry in spent["legal"] if entry["action"]["type"] == "REFRESH"], (
+        "a spent valve has to offer nothing, or the second half of the check proves nothing")
+
+    offered, withheld = _run(tmp_path, [
+        {"state": fresh["state"], "legal": fresh["legal"]},
+        {"state": spent["state"], "legal": spent["legal"]},
+    ])
+    assert offered["refreshable"] == wanted
+    assert withheld["refreshable"] == []
+    # And the valve is not the market: spending it must not take the buyable slots with it.
+    assert withheld["buyable"] == offered["buyable"]
 
 
