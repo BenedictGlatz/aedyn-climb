@@ -54,6 +54,30 @@ def test_the_seat_that_may_not_act_is_told_so_with_an_empty_list(session) -> Non
     assert body["legal"] == []
 
 
+def test_joining_a_seat_you_already_hold_resyncs_it(session) -> None:
+    """**A second JOIN is how a client asks where things stand**, and the client depends on it.
+
+    A client learns only by being told, so one STATE lost in transit stops a game: the frame that
+    says *it is your turn now* is exactly the one a hidden browser tab drops, and after it both
+    seats wait for each other. The client's answer is to re-JOIN when its window is given focus
+    back (`main.gd`), which needs joining twice to be a question rather than a claim -- it must
+    return the CURRENT state, and it must not disturb the game to do it.
+
+    Pinned here because it was an accident of `_join` before anything relied on it.
+    """
+    session.handle(None, frame({"type": "JOIN", "seat": 0}))
+    chosen = session.legal_for(0)[0]
+    session.handle(0, frame({"type": "ACT", "action": chosen}))
+    moved = session.state
+
+    body = only(session.handle(0, frame({"type": "JOIN", "seat": 0})))
+    assert body["type"] == "STATE"
+    assert body["state"]["perspective"] == 0
+    assert body["state"]["turn"] == moved["turn"]
+    assert session.state is moved, "asking where things stand must not move them"
+    assert session.log == [chosen], "and it is not an action"
+
+
 def test_a_seat_that_does_not_exist_is_refused(session) -> None:
     for seat in (2, -1, "0", None):
         body = only(session.handle(None, frame({"type": "JOIN", "seat": seat})))

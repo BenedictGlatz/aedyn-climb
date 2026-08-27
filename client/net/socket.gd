@@ -29,6 +29,22 @@ signal protocol_mismatch(theirs: String)
 
 const DEFAULT_URL := "ws://127.0.0.1:8765"
 
+## How much unread traffic the peer will hold, in bytes.
+##
+## **The default is 64 KB and it is a ring shared by every queued packet, not a per-packet cap.**
+## What matters is therefore not how big a STATE is (13 KB at its worst, measured over a full
+## greedy game) but how many can pile up before anything drains them -- and a browser gives a
+## HIDDEN tab no frames at all, so `_process` stops, `poll()` stops with it, and an entire
+## opponent's turn queues up. Past the ring's end a packet is dropped, and the dropped one is
+## usually the last: the STATE that says it is your turn now. Both tabs then sit on "opponent's
+## turn" waiting for each other, which is a deadlock rather than a delay, and only a reload fixes
+## it.
+##
+## 2 MB is far more than a whole game's traffic, so this is not a tuning knob to revisit. It
+## narrows the window; `main.gd`'s resync on focus is what actually closes it, because a client
+## that never misses a frame is a promise the transport cannot make.
+const INBOUND_BUFFER_BYTES := 2 * 1024 * 1024
+
 var _peer: WebSocketPeer = null
 var _last_state: int = WebSocketPeer.STATE_CLOSED
 
@@ -36,6 +52,8 @@ var _last_state: int = WebSocketPeer.STATE_CLOSED
 func open(url: String = DEFAULT_URL) -> Error:
 	close()
 	_peer = WebSocketPeer.new()
+	# Before `connect_to_url`, which is when the buffers are allocated.
+	_peer.inbound_buffer_size = INBOUND_BUFFER_BYTES
 	var started: Error = _peer.connect_to_url(url)
 	if started != OK:
 		push_error("could not start a connection to %s: %d" % [url, started])

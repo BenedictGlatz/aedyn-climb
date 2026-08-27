@@ -66,6 +66,33 @@ func _ready() -> void:
 		Cli.capture(self, shot)
 
 
+## Ask for the current state again whenever this window is given focus back.
+##
+## **A client learns only by being told, so one missed STATE is a game that stops.** The frame that
+## says *it is your turn now* is exactly the one a hidden tab is likeliest to drop (see
+## `INBOUND_BUFFER_BYTES`), and when it goes both seats sit waiting for each other. Nothing in the
+## client can notice that: a stale board and an ordinary opponent's turn are the same picture.
+##
+## So it does not try to notice. Coming back to the window is the cue, because that is when a
+## player is about to act on what they can see, and it costs one frame of traffic.
+##
+## **The resync is a second JOIN, and no protocol change**: `Session._join` records the seat and
+## replies with the current state, so joining a seat you already hold is a request to be told where
+## things stand. `test_server_session.py` pins that, since it is now something the client depends
+## on rather than an accident of the implementation.
+##
+## Not a poll and not a heartbeat: both would hide the next bug of this kind instead of ending
+## this one, and a client that re-asks on a timer stops being a client that is told.
+## Both notifications, because the web platform is not the one that decides which of them a
+## returning TAB counts as -- and asking twice costs one extra frame, while missing it costs the
+## game. `Net.is_open()` is what makes it safe to be called at startup and while disconnected.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_FOCUS_IN and what != NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		return
+	if Net.is_open():
+		Net.join(seat)
+
+
 ## F2 flips the card frame's decoration on and off. A dev convenience, so a balance pass can read
 ## twenty faces without the chrome and then put it back without restarting.
 func _unhandled_key_input(event: InputEvent) -> void:
