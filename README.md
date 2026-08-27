@@ -23,7 +23,8 @@ to *run* the thing.
 | Move, summon, strike and feed Fruit in Godot, by dragging | server + client | **works** |
 | Answer a chain: respond to a Strike, pick a target or a tile | server + client | **works** |
 | Buy from the Observation, in Godot | server + client | **works** |
-| Spend the refresh valve, or exhaust a card for Root, in Godot | server + client | not yet (Phase 5, step 11) |
+| Exhaust a card for Root, or use a once-per-turn effect | server + client | **works** |
+| Spend the refresh valve, in Godot | server + client | not yet (Phase 5, step 11) |
 | Play in a browser | web export | not yet (Phase 5, step 12) |
 
 The Godot client draws the board and your hand, lights the tiles the engine offered for whatever
@@ -31,9 +32,8 @@ you are pointing at, and **acts**: pick a card up and drop it where you want it,
 click there. The phase bar across the top says which of the three Steps is open, which are spent,
 and lets you end either a Step or your turn.
 
-**What is still missing is the two things with no tile to be dropped on.** Spending the refresh
-valve and exhausting a card for Root have no place on screen yet, so a game cannot be finished in
-the client -- that is step 11. To play a whole game right now, use the terminal. See
+**What is still missing is the refresh valve**, which has no place on screen yet -- that is the
+rest of step 11. Everything else a turn needs is in. See
 [`project_management/ROADMAP.md`](project_management/ROADMAP.md) for what is being built next.
 
 ---
@@ -79,7 +79,7 @@ rather than a list copied into this file that then falls behind it. Today that i
 `pytest jsonschema openpyxl pillow`; if your pip is older than 25.1 it has no `--group`, so
 install those four by name and check back here when a test starts erroring on an import.
 
-491 tests, and a green run should report **no skips**. Two things cause a skip and neither is
+494 tests, and a green run should report **no skips**. Two things cause a skip and neither is
 optional: **Godot not on PATH** (step 5) skips the GDScript-side checks, and **Pillow missing**
 skips `test_frame_art.py`, which is the guard that re-derives the card frame's geometry from the
 PNG. A missing test dependency does not fail — it disappears, which is why the "no skips" line is
@@ -163,6 +163,7 @@ godot --path client -- --seat=1            # the other seat
 godot --path client -- --shot=board.png    # render once to a PNG and quit
 godot --path client -- --plain-cards       # card frames without the decoration (F2 toggles)
 godot --path client -- --select=p0_harvester --shot=t.png   # with a card selected
+godot --path client -- --select=p0_beetle --activate=0 --shot=t.png  # press its first effect chip
 godot --path client -- --press=movement --shot=t.png        # enter a Step, then render
 godot --path client -- --tap-market=0,0 --shot=t.png        # click the first card in your row
 godot --path client -- --point=2,0 --shot=t.png             # hover a card, for the inspector
@@ -237,6 +238,14 @@ table, so both open -- and hovering a card in there feeds the panel on the right
 else. Click anywhere outside, press the pile again, or hit Escape to close it. The **Sproutbag**
 and the **Aedyn** do not open, and not because the client refuses: their contents are never sent,
 so there is nothing to open.
+
+**Using a card's own effect.** Click one of your cards and any effect the engine will let you use
+appears as a chip above it -- `Exhaust: Gain 2 Root.` Press it and it happens. An effect names no
+square, so there is nothing on the board to drag it onto; the chip is its place. A card with no
+chip has nothing it may do right now, and that is the engine's answer rather than the client's.
+
+**When a game ends** it says so across the middle -- *You win* or *You lose*, and which turn it
+was. The board stays where it was underneath, since that is the thing worth looking at.
 
 **The chain.** Down the left, whenever anything is waiting to resolve: one card per link, newest
 at the top, because the last thing added is the first to happen. A blue rim is yours and a red one

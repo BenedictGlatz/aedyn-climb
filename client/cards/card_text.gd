@@ -91,6 +91,23 @@ static func split_tokens(text: String) -> Array:
 	return parts
 
 
+## The same sentence for somewhere that cannot draw a symbol -- a plain Button, a tooltip, a log
+## line. `Gain [root]2[/root].` becomes `Gain 2 Root.`
+##
+## The word comes back because the symbol is gone. The token exists so the frame does not print
+## both (`Gain 2 Root` beside a green 2 says it twice), so anywhere the green 2 cannot be drawn is
+## exactly where the word is needed again. `ui.label.root` rather than a literal, for the same
+## reason nothing else here is a literal.
+static func plain(text: String) -> String:
+	var out := ""
+	for part in split_tokens(text):
+		if part.has("root"):
+			out += "%s %s" % [str(part["root"]), TranslationServer.translate("ui.label.root")]
+		else:
+			out += str(part["text"])
+	return out
+
+
 ## Set the keywords a player is meant to look up in bold CAPS, and leave every other word alone.
 ##
 ## **Not every keyword qualifies.** The printed card sets a NAMED ABILITY in caps -- `LIE IN WAIT`,

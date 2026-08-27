@@ -148,6 +148,11 @@ func buy_entry(seat: int, index: int) -> Dictionary:
 ## card on the board losing to the table under it. Only face-UP cards answer: a deck is a stack of
 ## backs and the client must not say what is on top of one.
 func card_id_under(screen: Vector2) -> String:
+	if _last_state.is_empty():
+		# The pointer can move before the first state arrives -- it is wherever the window opened --
+		# and the market lookup below indexes `players` outright. Nothing is on the table yet, so
+		# nothing is under the pointer.
+		return ""
 	var tile := tile_under(screen)
 	if tile != OFF_BOARD and _piece_at.has(tile):
 		var iid: String = str(occupant_ids(_last_state).get(tile, ""))

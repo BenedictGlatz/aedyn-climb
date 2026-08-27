@@ -35,6 +35,7 @@ var _routes: RouteView
 var _inspector: Inspector
 var _piles: PileView
 var _decision: DecisionBar
+var _activations: Activations
 
 var _state: Dictionary = {}
 var _legal: Array = []
@@ -45,7 +46,7 @@ var _aiming := false
 
 
 func _init(board: Board, hand: HandBar, routes: RouteView, inspector: Inspector,
-		piles: PileView, decision: DecisionBar) -> void:
+		piles: PileView, decision: DecisionBar, activations: Activations) -> void:
 	name = "Targeting"
 	_board = board
 	_hand = hand
@@ -53,6 +54,7 @@ func _init(board: Board, hand: HandBar, routes: RouteView, inspector: Inspector,
 	_inspector = inspector
 	_piles = piles
 	_decision = decision
+	_activations = activations
 
 
 func _ready() -> void:
@@ -243,6 +245,10 @@ func _select(iid: String) -> void:
 
 
 func _refresh() -> void:
+	# An ACTIVATE names no tile, so it cannot light one: the chips are where it is clicked, and
+	# they belong to whatever is selected. A question outranks a selection here too -- while one is
+	# open the engine offers no activations anyway, so clearing them is agreeing with it.
+	_activations.show_for("" if _decision.owns_board() else _selected, _legal, _state)
 	if _decision.owns_board():
 		# No selection while a question is open: the lit squares belong to the question rather
 		# than to a card the player picked up, so there is nothing for the ring to mark.

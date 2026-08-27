@@ -24,6 +24,7 @@ var _inspector: Inspector = null
 var _piles: PileView = null
 var _chain: ChainView = null
 var _decision: DecisionBar = null
+var _outcome: Outcome = null
 
 
 func _ready() -> void:
@@ -125,14 +126,29 @@ func _build_table() -> void:
 	$HUD.add_child(_decision)
 	_decision.action_chosen.connect(Net.act)
 	_decision.action_chosen.connect(_log_action)
+	# Over everything, and last of the pictures: a game that has ended says so above the board it
+	# ended on, which stays visible underneath because that is what a player wants to look at.
+	_outcome = Outcome.new()
+	$HUD.add_child(_outcome)
+	Net.state_received.connect(_outcome.show_outcome)
 	# The route overlay is added last so its lines draw over the hand rather than under it, and it
 	# is handed to the targeting layer rather than found: nothing in this file reaches into it.
 	var routes := RouteView.new(_board)
 	$HUD.add_child(routes)
+	# The chips a card is activated from. Over the board like the routes, and driven by the
+	# targeting layer, because what they offer depends on what is selected.
+	var activations := Activations.new(_board)
+	# `--select=<iid> --activate=0` alongside `--shot`: an ACTIVATE is the one action with no tile
+	# to aim a gesture at, so pressing its chip is the only way to drive it from a terminal.
+	activations.press_on_arrival = Cli.option("--activate=", "")
+	$HUD.add_child(activations)
+	activations.action_chosen.connect(Net.act)
+	activations.action_chosen.connect(_log_action)
 	# The browser keeps this much clear on either side, so it stays centred AND stays off the card
 	# being read. Asked for rather than assumed: the inspector owns its own size.
 	_piles.reserved_right = _inspector.reserved_width()
-	var targeting := Targeting.new(_board, _hand, routes, _inspector, _piles, _decision)
+	var targeting := Targeting.new(_board, _hand, routes, _inspector, _piles, _decision,
+		activations)
 	# `--select=p0_harvester` alongside `--shot`, so what a selection lights can be looked at from
 	# a terminal. Without it the only way to photograph a highlight is to click one by hand.
 	targeting.preselect = Cli.option("--select=", "")

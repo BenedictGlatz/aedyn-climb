@@ -376,6 +376,12 @@ ui.frame.hp,HP
 ui.frame.movement,Movement
 ui.frame.cost,Cost in Root
 ui.frame.face_down,Face down
+ui.activate.cost,{cost}: {text}
+ui.activate.other,Use this card's effect
+ui.outcome.won,You win
+ui.outcome.lost,You lose
+ui.outcome.over,Game over
+ui.outcome.turn,on turn {turn}
 ui.live.hp,HP {remaining}/{max}
 ui.live.changed,{name} {value} (prints {printed})
 ui.row.own,your Observation

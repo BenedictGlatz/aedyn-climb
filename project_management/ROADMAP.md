@@ -747,10 +747,10 @@ judgement; nothing else can do them.
         needed a tool: see below.
 11. - [~] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
         socket. *Done when:* a game reaches a winner without touching the terminal. **Two client
-        windows against one server already play a whole game**, so what is left is the two
-        actions with no tile to be dropped on -- the refresh valve and exhausting a card for Root
-        -- and the question in step 6's write-up about whether this should be the greedy bot
-        rather than a second seat. Protocol **2.5** landed here: see below.
+        windows against one server already play a whole game**. Protocol **2.5** landed here, and
+        so did the two things the first full game found: **activation chips** and the **outcome
+        banner** -- see below. What is left is the refresh valve, and the question in step 6's
+        write-up about whether this should be the greedy bot rather than a second seat.
 12. - [ ] **Web export, verified in a browser.** Compatibility renderer only.
         *Done when:* the exported build plays a full hotseat game in a browser.
 13. - [ ] **Network**: one seat per connection, two machines. The server already cannot tell the
@@ -1170,6 +1170,44 @@ exhausted`. Not a preference -- a face is baked once per card and worn by every 
 showing one copy's damage would be lying about the other three. It is also the right split: the
 printed card is what you check a rule against, and what THIS copy is at belongs beside it. That
 line is where there is room to say both numbers, which is what answers *why did that hit for five*.
+
+### Step 11: the two things a played game found
+
+Both reported from an actual game, and both were things the client had never been asked to draw.
+
+- **A card's own effects could not be reached.** Every other action names a place -- a MOVE its
+  path, a STRIKE its target's square, a BUY its market slot -- so a tile could be lit and a
+  release on it could send. **An ACTIVATE names no square at all**, so there was nothing to aim
+  at and nothing to press, and the whole Root economy runs through it: exhausting a starter
+  creature for 2 Root is how a turn is paid for. The chips ARE the place, drawn over the card
+  through `Board.project`, one per ACTIVATE the engine offered.
+- **A game ended by stopping.** The losing Harvester left the field, `legal` came back empty, and
+  a board with nothing lit is what an ordinary opponent's turn looks like. `winner` has been in
+  the state since Phase 3 and `state.json` says in as many words that the field exists *so a
+  client never has to work it out* -- nothing drew it. `outcome.gd` is deliberately thin: a real
+  end screen is worth having and is not this.
+
+**The chip's label is the card's printed row, and that is an assumption worth pinning.**
+`effect_index` numbers the card's effects and the bundle's rows are written in that order, so a
+chip quoting the wrong row is a player exhausting a creature for something it does not do.
+`test_activations.py` checks the labels against `shared/cards/` rather than against the bundle,
+which is the same second-opinion arrangement `test_targeting.py` uses.
+
+**A script that names an autoload cannot be loaded by a headless `--script` run**, and that is
+what split `offered_effects.gd` out of `activations.gd`. It is the `steps.gd` / `steps_bar.gd`
+split again -- what a chip SAYS is data, where it GOES needs a board -- and here the pattern was
+forced rather than chosen: the half worth checking had to be the half with no autoload in it.
+Worth knowing before the next check is written, because the failure is a compile error in a file
+the check never mentions, and Godot leaves the process running rather than exiting.
+
+**`CardText.plain` came out of the same chip.** Step 8's `[root]N[/root]` is the one markup a
+locale string may carry, and a Button cannot draw the green symbol it stands for -- so the raw
+token went out to the player on the first render. The token exists so the frame does not print the
+word AND the symbol; anywhere the symbol cannot be drawn is exactly where the word is needed back.
+
+**One pre-existing bug fixed on the way**: `Board.card_id_under` indexed `players` on a state that
+had not arrived yet. The pointer can move before the first STATE does -- it is wherever the window
+opened -- and the win-banner fixture is what happened to make that ordinary.
 
 **One thing found on the way and not fixed**, because it is neither new nor mine: the single-card
 gallery render (`--gallery --card=`) is **timing-sensitive**. With identical layout inputs -- same

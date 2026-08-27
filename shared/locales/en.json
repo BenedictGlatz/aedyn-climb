@@ -527,6 +527,16 @@
   "ui.frame.cost": "Cost in Root",
   "ui.frame.face_down": "Face down",
 
+  "$comment.activate": "The chips above a selected card (Phase 5 step 11). An ACTIVATE names no square, so the chip IS its place; the label is the card's own printed row with its cost spelled out, since the frame draws that as a glyph and a chip has no room for one.",
+  "ui.activate.cost": "{cost}: {text}",
+  "ui.activate.other": "Use this card's effect",
+
+  "$comment.outcome": "The end of a game. Read off `winner` against `perspective` -- the engine decided it, and the state says so precisely so a client never has to.",
+  "ui.outcome.won": "You win",
+  "ui.outcome.lost": "You lose",
+  "ui.outcome.over": "Game over",
+  "ui.outcome.turn": "on turn {turn}",
+
   "$comment.live": "What a card in play is AT, under the inspector's printed copy (protocol 2.5). The board draws these as numbers on the card itself; this is where there is room to say what the card PRINTS as well, which is what answers \"why did that hit for five\".",
   "ui.live.hp": "HP {remaining}/{max}",
   "ui.live.changed": "{name} {value} (prints {printed})",
