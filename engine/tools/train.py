@@ -1,0 +1,166 @@
+"""Train a policy by masked self-play.
+
+    python engine/tools/train.py --steps 2000000 --run baseline
+
+**The bag is held fixed** (7 Provisions / 3 creatures by default). That is `CLAUDE.md`'s one
+variable at a time applied to the agent itself, and it is the same constant Phase 4 held, so the
+result is comparable to the published greedy baseline rather than being a fresh start. Q26's
+sweep is `--from` fine-tunes at equal `--steps`, one per ratio -- an agent trained only on 7/3 and
+then *evaluated* on 5/5 is out of distribution and would lose for reasons that have nothing to do
+with the bag.
+
+**The opponent pool grows during the run.** Every `--snapshot-every` steps the current policy is
+frozen and added, which is the roadmap's answer to strategy collapse: an agent that only ever
+plays its current self learns to beat exactly one opponent. Random and greedy start in the pool
+because they are free and because greedy is the published baseline the policy has to beat to have
+learned anything.
+
+Throughput is bounded by the ENGINE, not the network -- `apply` deep-copies the state, which is
+hard rule 4 being paid for -- so the useful knob is `--envs`, not the GPU.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
+
+from aedyn_climb import cards, setup as game_setup  # noqa: E402
+from aedyn_climb.rl import manifest  # noqa: E402
+from aedyn_climb.rl.gym_env import make_env  # noqa: E402
+from aedyn_climb.rl.policies import baseline_pool  # noqa: E402
+
+RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
+
+
+def ordered_pairs() -> list[tuple[str, str]]:
+    """Every ordered pair of the twelve playable Harvesters, mirrors included -- the same
+    round-robin `selfplay.py` runs, so a trained agent's matrix lines up cell for cell with the
+    Phase 4 baseline."""
+    harvesters = game_setup.playable_harvesters()
+    return [(a, b) for a in harvesters for b in harvesters]
+
+
+def bag_counts(ratio: str) -> dict[str, int] | None:
+    """A bag written as `fruits/creatures`, e.g. `7/3`. None means the engine's default.
+
+    Counts rather than card ids, because `check_bag` requires a bag to hold the HARVESTER'S OWN
+    faction -- so the ratio is the choice and the cards follow from who is playing. The
+    composition being an input at all is Q26: a bag a player chooses cannot be expressed by
+    editing each card's `copies`.
+    """
+    if ratio in ("default", ""):
+        return None
+    fruits, creatures = (int(part) for part in ratio.split("/"))
+    if fruits + creatures != game_setup.BAG_SIZE:
+        raise SystemExit(f"a bag holds {game_setup.BAG_SIZE} cards; {ratio} is "
+                         f"{fruits + creatures}")
+    return {"fruit": fruits, "creature": creatures}
+
+
+def build(args: argparse.Namespace):
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+
+    counts = bag_counts(args.bag)
+    pool = baseline_pool(args.seed)
+    factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed)
+    maker = SubprocVecEnv if args.envs > 1 else DummyVecEnv
+    envs = maker([factory for _ in range(max(args.envs, 1))])
+
+    if args.start_from:
+        model = MaskablePPO.load(args.start_from, env=envs, device=args.device)
+        model.set_env(envs)
+    else:
+        model = MaskablePPO(
+            "MlpPolicy", envs, verbose=1, device=args.device, seed=args.seed,
+            n_steps=args.rollout, batch_size=args.batch, learning_rate=args.lr,
+            gamma=args.gamma, ent_coef=args.entropy,
+            policy_kwargs={"net_arch": [512, 512]},
+            tensorboard_log=str(RUNS_DIR / args.run / "tb"),
+        )
+    return model, envs, pool, counts
+
+
+def run(args: argparse.Namespace) -> int:
+    out = RUNS_DIR / args.run
+    out.mkdir(parents=True, exist_ok=True)
+    model, envs, pool, counts = build(args)
+
+    config = {
+        "steps": args.steps, "envs": args.envs, "bag": args.bag, "seed": args.seed,
+        "rollout": args.rollout, "batch": args.batch, "lr": args.lr, "gamma": args.gamma,
+        "entropy": args.entropy, "device": args.device,
+        "snapshot_every": args.snapshot_every,
+        "pool_at_start": pool.names,
+        "bag_counts": counts,
+    }
+    record = manifest.build(run_id=args.run, kind="finetune" if args.start_from else "baseline",
+                            config=config, parent=args.start_from)
+    manifest.write(out / "manifest.json", record)
+    print(f"card set {record['card_set_hash']}  git {record['git_sha']}"
+          f"{' (dirty)' if record['git_dirty'] else ''}")
+    print(f"action space {record['action_space']}, observation {record['observation_size']}")
+
+    started = time.time()
+    done = 0
+    chunk = args.snapshot_every if args.snapshot_every > 0 else args.steps
+    while done < args.steps:
+        this = min(chunk, args.steps - done)
+        model.learn(total_timesteps=this, reset_num_timesteps=False,
+                    progress_bar=args.progress)
+        done += this
+        checkpoint = out / f"step_{done}.zip"
+        model.save(checkpoint)
+        if args.snapshot_every > 0 and done < args.steps:
+            # Freeze this policy into the pool it will keep training against.
+            from sb3_contrib import MaskablePPO as _M
+            pool.add_checkpoint(checkpoint, lambda p: _M.load(p, device=args.device))
+            print(f"  pool is now {len(pool)}: {pool.names}")
+        elapsed = time.time() - started
+        print(f"  {done}/{args.steps} steps, {done / max(elapsed, 1e-9):.0f}/s")
+
+    final = out / "final.zip"
+    model.save(final)
+    record["config"]["pool_at_end"] = pool.names
+    record["config"]["wall_seconds"] = round(time.time() - started, 1)
+    manifest.write(out / "manifest.json", record)
+    envs.close()
+    print(f"\nwrote {final}")
+    print(f"manifest {out / 'manifest.json'}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--run", default="baseline", help="name of the run directory")
+    parser.add_argument("--steps", type=int, default=2_000_000)
+    parser.add_argument("--envs", type=int, default=12,
+                        help="parallel games; throughput is engine-bound, so this is the knob")
+    parser.add_argument("--bag", default="7/3",
+                        help="fruits/creatures, held FIXED for the run; 'default' for the "
+                             "engine's own")
+    parser.add_argument("--start-from", dest="start_from", default=None,
+                        help="a checkpoint to fine-tune, which is how Q26's equal-budget sweep "
+                             "stays a comparison rather than three unrelated runs")
+    parser.add_argument("--snapshot-every", type=int, default=250_000,
+                        help="freeze the policy into the opponent pool this often; 0 disables")
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--rollout", type=int, default=512)
+    parser.add_argument("--batch", type=int, default=1024)
+    parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--gamma", type=float, default=0.999,
+                        help="high: the reward is sparse and terminal, so credit has to travel "
+                             "the length of a game")
+    parser.add_argument("--entropy", type=float, default=0.01)
+    parser.add_argument("--device", default="cuda")
+    parser.add_argument("--progress", action="store_true")
+    return run(parser.parse_args(argv))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

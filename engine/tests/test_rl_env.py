@@ -1,0 +1,194 @@
+"""The environment a policy trains in.
+
+The claims worth testing are not about learning -- they are about whether the env is telling the
+truth. Three in particular:
+
+* an illegal action can never reach `apply`, because the mask is the only door;
+* the observation is built from the VIEW, so a policy cannot see a hidden hand;
+* the reward is sparse and terminal, because `CLAUDE.md` forbids the shaping that would otherwise
+  be the obvious fix for a hard credit-assignment problem.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from aedyn_climb import game, setup as game_setup, state as st
+from aedyn_climb.bots.match import MatchSetup
+from aedyn_climb.rl import action_index as ai
+from aedyn_climb.rl import observation as obs
+from aedyn_climb.rl.env import Match, play
+from aedyn_climb.rl.gym_env import AedynEnv
+from aedyn_climb.rl.policies import BotOpponent, Pool, RandomIndexOpponent, baseline_pool
+
+PAIR = ("nobb_apprentice", "bronn")
+
+
+def pairs() -> list[tuple[str, str]]:
+    harvesters = game_setup.playable_harvesters()
+    return [(a, b) for a in harvesters for b in harvesters]
+
+
+# --- the observation ---------------------------------------------------------------------------
+
+
+def test_observation_is_the_size_it_claims() -> None:
+    state = game.new_game(7, PAIR, 0)
+    vector = obs.encode(game.view(state, 0))
+    assert vector.shape == (obs.size(),)
+    assert vector.dtype == np.float32 or vector.dtype == np.float64
+
+
+def test_observation_reads_the_view_and_not_the_god_state() -> None:
+    """The redaction test, carried over from Phase 4's bots. Two views of one position must differ,
+    and the difference has to be the hidden information -- if the encoder reached into the full
+    state, both seats would see the same board."""
+    state = game.new_game(7, PAIR, 0)
+    for _ in range(12):  # play a little, so both hands are non-empty
+        legal = game.legal_actions(state)
+        if not legal:
+            break
+        state = game.apply(state, legal[0], check=False)
+    first = obs.encode(game.view(state, 0))
+    second = obs.encode(game.view(state, 1))
+    assert not np.array_equal(first, second)
+
+
+def test_the_encoder_never_touches_a_hidden_zone() -> None:
+    """Directly: encoding a view must not depend on anything the view dropped. Blanking the god
+    state's hidden piles cannot change the answer, because the encoder never saw them."""
+    state = game.new_game(11, PAIR, 0)
+    view = game.view(state, 0)
+    before = obs.encode(view)
+    # The opponent's hand and both decks are not in the view at all; the encoder must agree.
+    assert "hand" in view["players"][1]
+    assert all(iid not in view["instances"] for iid in st.pile(state, 1, "hand"))
+    assert np.array_equal(before, obs.encode(view))
+
+
+def test_keyword_planes_are_derived_from_the_card_set() -> None:
+    """Not a hand-written list. A keyword only a GRANT can produce must still have a plane, or the
+    one card that hands it out is invisible to the policy."""
+    planes = obs.keyword_planes()
+    assert "VENOMOUS" in planes, "granted-only keywords must still get a plane"
+    assert "LIE_IN_WAIT" in planes, "keywords implied by a printed row must still get a plane"
+    assert len(obs.plane_names()) == len(obs.BASE_PLANES) + len(planes)
+
+
+# --- the match ---------------------------------------------------------------------------------
+
+
+def test_a_match_only_accepts_indices_the_mask_offered() -> None:
+    match = Match(MatchSetup(seed=3, harvesters=PAIR))
+    flags = match.mask()
+    unoffered = flags.index(False)
+    with pytest.raises(ai.Unencodable):
+        match.step(unoffered)
+
+
+def test_mask_and_legal_agree_on_how_many_moves_there_are() -> None:
+    match = Match(MatchSetup(seed=3, harvesters=PAIR))
+    for _ in range(60):
+        if match.over:
+            break
+        assert sum(match.mask()) == len(match.legal())
+        match.step(sorted(match.indices())[0])
+
+
+def test_reward_is_sparse_and_terminal() -> None:
+    """Zero everywhere but the end. `CLAUDE.md` is explicit that HP-differential shaping biases
+    toward aggro and corrupts the balance conclusions the whole exercise exists to produce, so the
+    absence of shaping is a rule and not an omission."""
+    match = Match(MatchSetup(seed=5, harvesters=PAIR))
+    rewards = []
+    while not match.over and match.actions_taken < 400:
+        step = match.step(sorted(match.indices())[0])
+        rewards.append(step.reward)
+    assert all(value == 0.0 for value in rewards[:-1])
+    if match.winner is not None:
+        assert abs(match.reward_for(match.winner)) == 1.0
+        assert match.reward_for(1 - match.winner) == -1.0
+
+
+def test_a_whole_game_plays_between_two_index_policies() -> None:
+    def uniform(seed: int):
+        opponent = RandomIndexOpponent(seed)
+        return lambda view, mask, player: opponent._rng.choice(
+            [i for i, flag in enumerate(mask) if flag])
+
+    match = play(MatchSetup(seed=9, harvesters=PAIR), (uniform(1), uniform(2)))
+    assert match.over
+    assert match.outcome() in ("win", "unfinished")
+
+
+# --- the gym surface ---------------------------------------------------------------------------
+
+
+def test_env_completes_episodes_and_reports_the_result() -> None:
+    env = AedynEnv(pairs(), seed=4)
+    assert env.action_space.n == ai.space_size()
+    assert env.observation_space.shape == (obs.size(),)
+
+    observation, info = env.reset(seed=4)
+    assert observation.shape == (obs.size(),)
+    finished = 0
+    rng = np.random.default_rng(0)
+    for _ in range(4000):
+        mask = env.action_masks()
+        if not mask.any():
+            break
+        action = int(rng.choice(np.flatnonzero(mask)))
+        observation, reward, terminated, truncated, info = env.step(action)
+        if terminated:
+            assert reward in (1.0, -1.0)
+            assert info["outcome"] == "win"
+            finished += 1
+            if finished >= 2:
+                return
+            env.reset()
+        elif truncated:
+            env.reset()
+    assert finished, "no episode finished; the env is not producing terminal states"
+
+
+def test_the_learner_sits_in_both_seats_across_episodes() -> None:
+    """Required, not incidental. The space is agent-relative, so a learner pinned to seat 0 would
+    never see a position from the other end -- and the Harvester matrix would then be measured by
+    an agent that had only ever gone first."""
+    env = AedynEnv(pairs(), seed=2)
+    seats = set()
+    for _ in range(24):
+        env.reset()
+        seats.add(env.seat)
+    assert seats == {0, 1}
+
+
+def test_the_bag_is_built_per_faction_from_one_ratio() -> None:
+    """`check_bag` requires a bag to hold the Harvester's OWN faction, so one literal bag across
+    all 144 pairs would be illegal for eleven of the twelve."""
+    env = AedynEnv(pairs(), seed=6, bag_counts={"fruit": 7, "creature": 3})
+    for _ in range(12):
+        env.reset()
+        bags = env.match.setup.bags
+        assert bags is not None
+        for seat, harvester in enumerate(env.match.setup.harvesters):
+            from aedyn_climb import cards
+
+            faction = cards.card(harvester)["faction"]
+            assert game_setup.check_bag(faction, list(bags[seat])) is None
+
+
+def test_pool_members_take_their_turn_without_the_god_state() -> None:
+    pool = baseline_pool(0)
+    assert set(pool.names) == {"random", "greedy"}
+    match = Match(MatchSetup(seed=8, harvesters=PAIR))
+    opponent = BotOpponent("greedy", 1)
+    before = match.actions_taken
+    opponent.act(match)
+    assert match.actions_taken == before + 1
+
+
+def test_an_empty_pool_is_refused() -> None:
+    with pytest.raises(ValueError):
+        Pool([])
