@@ -51,6 +51,38 @@ static func act_message(action: Dictionary) -> Dictionary:
 	}
 
 
+## Pack a Starter Bag, before the game begins. A list of card ids, in the order they are packed --
+## the order is what the seed shuffles, so it is part of the game rather than a presentation
+## detail. The engine decides whether the bag is allowed and the server relays its answer; nothing
+## here knows what a bag may hold.
+static func set_bag_message(bag: PackedStringArray) -> Dictionary:
+	return {
+		"type": Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.SET_BAG],
+		"bag": Array(bag),
+	}
+
+
+## Deal a new game with a setup the player chose. Added with protocol 2.8, because the client grew
+## a menu and the setup stopped being a server command line.
+##
+## `seed` of 0 means "you pick one" and is sent as null, which is the schema's own way of saying
+## it -- a client that invented a random number here would be inventing part of the game.
+## `opponent` is `{kind, policy, seat}`; nothing here knows what a policy is beyond a name the
+## server advertised, which is the whole reason the names travel rather than being listed in
+## GDScript.
+static func new_game_message(harvesters: PackedStringArray, starting_player: int, seed: int,
+		opponent: Dictionary) -> Dictionary:
+	var message := {
+		"type": Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.NEW_GAME],
+		"harvesters": Array(harvesters),
+		"starting_player": starting_player,
+		"opponent": opponent,
+	}
+	if seed > 0:
+		message["seed"] = seed
+	return message
+
+
 ## Put the integers back. **Every number Godot parses out of JSON is a float**, and JSON has no
 ## way to say otherwise -- so an action that arrived from the engine as `"player": 0` is sent back
 ## as `"player": 0.0` unless something converts it, and the far side then indexes a list with a

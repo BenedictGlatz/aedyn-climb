@@ -16,6 +16,14 @@
 ##
 ## Only the cards actually seen are ever baked -- a game shows a couple of dozen of the
 ## seventy-three -- which is what keeps this from being a texture budget.
+##
+## **A face can be baked at more than one size, and the size is part of the key.** The inspector
+## draws a card at about twice the board's size and was upscaling a 512 px bake to do it; it now
+## asks for `CardLayout.DETAIL_TEXTURE_HEIGHT` instead. That is a second resolution and not a second
+## renderer -- the same `CardFace` draws both, so a change to the layout still cannot make the panel
+## and the board disagree, which was Q54's whole point. The board keeps the smaller bake because a
+## card at 49 degrees across a table cannot show the difference and a face costs four times the
+## VRAM at twice the height.
 class_name CardTextures
 extends RefCounted
 
@@ -27,17 +35,22 @@ static var _host: Node = null
 ##
 ## Returns null when the card is unknown, which is a stale bundle rather than a reason to stop:
 ## the caller falls back to a blank face.
-static func face(card_id: String, live: Dictionary = {}) -> Texture2D:
-	# The whole key, so a damaged copy and a healthy one are two entries and never each other's.
+static func face(card_id: String, live: Dictionary = {},
+		height: int = CardLayout.TEXTURE_HEIGHT) -> Texture2D:
+	# The whole key, so a damaged copy and a healthy one are two entries and never each other's --
+	# and so are the same card at two sizes, since a cache that ignored the height would hand the
+	# inspector whichever bake the board happened to ask for first.
 	# JSON rather than a hand-built string: the dictionary comes off the wire and its shape is the
 	# protocol's business, so anything that gets added to it keys itself.
-	var key := card_id if live.is_empty() else card_id + "|" + JSON.stringify(live)
+	var key := "%d|%s" % [height, card_id]
+	if not live.is_empty():
+		key += "|" + JSON.stringify(live)
 	if _cache.has(key):
 		return _cache[key]
 	if not Cards.has(card_id):
 		return null
 
-	var texture := await _render(card_id, live)
+	var texture := await _render(card_id, live, height)
 	_cache[key] = texture
 	return texture
 
@@ -48,7 +61,8 @@ static func clear() -> void:
 	_cache.clear()
 
 
-static func _render(card_id: String, live: Dictionary = {}) -> Texture2D:
+static func _render(card_id: String, live: Dictionary = {},
+		height: int = CardLayout.TEXTURE_HEIGHT) -> Texture2D:
 	var tree := Engine.get_main_loop() as SceneTree
 	var stage := _stage(tree)
 	# The stage is parented with `call_deferred`, so on the very first bake it is not in the tree
@@ -59,7 +73,6 @@ static func _render(card_id: String, live: Dictionary = {}) -> Texture2D:
 	# once they have been baked, so only the first face on the board pays for it.
 	await CardChip.warm()
 
-	var height := CardLayout.TEXTURE_HEIGHT
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(int(round(height * CardLayout.ASPECT)), height)
 	# Transparent, so the chevron cuts at the corners show the tile underneath rather than black.

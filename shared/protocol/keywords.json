@@ -242,6 +242,9 @@
     "JOIN",
     "STATE",
     "ACT",
+    "SET_BAG",
+    "NEW_GAME",
+    "SERVER_INFO",
     "ERROR"
   ],
 

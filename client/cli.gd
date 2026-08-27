@@ -8,8 +8,12 @@
 ## Every option is passed after a bare `--`, which is what puts it in `OS.get_cmdline_user_args()`
 ## rather than in Godot's own:
 ##
+##     godot --path client                  # the menu: play, pack a bag, watch a game back
 ##     godot --path client -- --seat=1
 ##     godot --path client -- --server=ws://127.0.0.1:8766
+##     godot --path client -- --bag            # the Starter Bag screen (B in a running game)
+##     godot --path client -- --replay=replays/seed_7_seat_0.json
+##     godot --path client -- --replay=replays/seed_7_seat_0.json --frame=40 --shot=shots/t.png
 ##     godot --path client -- --fixture=position.json --shot=shots/board.png
 ##     godot --path client -- --shot=shots/board.png
 ##     godot --path client -- --select=p0_harvester --shot=shots/board.png
@@ -28,6 +32,22 @@
 ##     godot --path client -- --gallery --page=1 --shot=shots/cards.png
 ##     godot --path client -- --gallery --card=coral_koi_dragon --shot=shots/one.png
 ##     godot --path client -- --plain-cards
+##     godot --path client -- --menu --shot=shots/menu.png
+##     godot --path client -- --menu=play --shot=shots/play.png
+##     godot --path client -- --menu=bag --shot=shots/bag.png
+##     godot --path client -- --menu=replays --shot=shots/replays.png
+##     godot --path client -- --play=greedy --shot=shots/game.png
+##     godot --path client -- --menu=off              # straight to a server, as before the menu
+##
+## **The menu is what happens when no flag said otherwise.** `--server=`, `--seat=` and `--shot=`
+## each mean the run already knows which game it wants, so any of them goes straight to the board
+## exactly as it did before there was a menu -- which is what keeps every recipe above and every
+## headless check working. `--menu` forces it up anyway (a screenshot cannot press Play), `--menu=`
+## opens one screen directly, and `--menu=off` is the explicit opposite.
+##
+## `--play=greedy` deals a game with the Play screen's own defaults and no menu, which is the only
+## way a whole game against the bot can be started from a terminal -- pressing Deal needs a mouse.
+## It is the same handle as `--bag` and `--select`, for the same reason.
 ##
 ## **In a browser there is no command line, so the query string is one** -- `?seat=1` is `--seat=1`
 ## and `?seat=1&server=ws://10.0.0.4:8766` is both. See `arguments()`.

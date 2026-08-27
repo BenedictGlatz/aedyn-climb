@@ -14,7 +14,7 @@
     },
     "protocol_version": {
       "$comment": "Kept in step with state.json by a test. 2.3 replaced END_STEP with BEGIN_STEP: a Step is now ENTERED rather than merely finished, which is the one thing a player could not previously say. The count of action types is unchanged, and so is the rule -- three Steps, any order, each once.",
-      "const": "2.6"
+      "const": "2.8"
     },
     "player": {
       "$comment": "Who is acting. Stated on the envelope rather than inferred from `active_player`, because the chain gives the INACTIVE player decisions too -- a Quick effect, and every PASS.",

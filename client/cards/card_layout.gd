@@ -20,6 +20,25 @@ const ASPECT := 744.0 / 1038.0
 ## budget -- and only the cards actually seen are ever rendered (see `card_textures.gd`).
 const TEXTURE_HEIGHT := 512
 
+## What the face is rendered at for the INSPECTOR, which is the one place a card is read rather
+## than glanced at.
+##
+## **A second resolution, not a second renderer.** The panel draws the same bake the board wears,
+## and on a 4K display it draws it at roughly a thousand physical pixels: `HEIGHT_FRACTION` is 0.46
+## of the viewport, the project stretches `canvas_items` from a 1080-tall design, so 0.46 x 2160 is
+## ~994 px out of a 512 px texture. Just under a 2x upscale, and it looks it.
+##
+## The board is left at 512 deliberately. A creature is read at 49 degrees across a table and a
+## market card sideways at three quarter scale, so nothing out there resolves the extra detail --
+## and a face costs four times the VRAM at twice the height, which the single-threaded WebGL2 web
+## build is the wrong place to spend on cards nobody is looking at. Only the card under the pointer
+## is ever baked at this size.
+##
+## A constant rather than a measurement of the actual window: `CardTextures` keys its cache by
+## height, so a computed one would re-bake every face on every window resize to chase a sharpness
+## nobody asked for. 1024 covers a 4K panel, which is the display this was reported on.
+const DETAIL_TEXTURE_HEIGHT := 1024
+
 ## --- the frame's design space --------------------------------------------------------------------
 ##
 ## `assets/art/frame/frame.png` IS the border -- the owner's own artwork, pasted rather than redrawn

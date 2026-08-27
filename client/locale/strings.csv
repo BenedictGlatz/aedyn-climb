@@ -408,6 +408,68 @@ ui.decision.choose_consumer,Choose a Consumer
 ui.decision.waiting,Opponent is deciding…
 ui.decision.pass,Pass
 ui.decision.confirm,That is all
+ui.menu.title,Aedyn Climb
+ui.menu.play,Play
+ui.menu.bag,Pack a bag
+ui.menu.replays,Watch a game back
+ui.menu.quit,Quit
+ui.play.title,A new game
+ui.play.against_bot,Against a bot
+ui.play.against_player,Against a player
+ui.play.harvester_0,Your Harvester
+ui.play.harvester_1,Their Harvester
+ui.play.bag_0,Your bag
+ui.play.bag_1,Their bag
+ui.play.bag_default,the usual
+ui.play.bag_entry,{count}x {card}
+ui.play.address,Server
+ui.play.shared,Someone beside you
+ui.play.host,Someone on the network
+ui.play.join,Join a game
+ui.play.connecting,asking the engine which bots it has…
+ui.play.chosen,Playing against {opponent}.
+ui.play.start,Deal
+ui.play.back,Back
+ui.policy.greedy,the greedy bot
+ui.policy.random,the random bot
+ui.handover.pass,Pass the device to player {seat}
+ui.handover.hint,Their hand is hidden until they are ready.
+ui.handover.ready,I am player {seat}
+ui.replays.title,Recorded games
+ui.replays.matchup,{first} vs {second}
+ui.replays.row,{matchup} — {policy} · seed {seed}{where} · {outcome} · seen by player {seat}
+ui.replays.where, · game {index} of {total} in {run}
+ui.replays.won,player {seat} won
+ui.replays.unfinished,no winner
+ui.replays.search,"search a Harvester, a policy or a seed"
+ui.replays.showing,{shown} of {total}
+ui.replays.no_match,Nothing matches that.
+ui.replays.none,No recordings here yet. Make one with: python engine/tools/make_replay.py --seed 7 --harvesters ember tharo
+ui.replays.back,Back
+ui.bag.title,Pack your Starter Bag
+ui.bag.harvester,Starting as
+ui.bag.total,{packed} of {size} cards
+ui.bag.more,+
+ui.bag.less,-
+ui.bag.confirm,Deal with this bag
+ui.bag.cancel,Leave it as it is
+ui.bag.save,Save
+ui.bag.load,Load
+ui.bag.delete,Delete
+ui.bag.kept_pick,a bag you kept
+ui.bag.kept_none,no bags kept yet
+ui.bag.leave,Back to the menu
+ui.bag.preset_name,name this bag
+ui.replay.first,|<
+ui.replay.back,<
+ui.replay.play,Play
+ui.replay.pause,Pause
+ui.replay.forward,>
+ui.replay.last,>|
+ui.replay.rate,{rate}/s
+ui.replay.position,{index} / {total}
+ui.replay.start,the opening position
+ui.replay.leave,Menu
 ui.chain.kind_move,moves
 ui.chain.kind_summon,is summoned
 ui.chain.kind_strike,strikes
@@ -437,3 +499,9 @@ error.bad_message,That message made no sense.
 error.unknown_seat,There is no such seat in this game.
 error.not_your_turn,It is not your turn.
 error.illegal_action,That move is not legal right now.
+error.game_begun,The game has already begun; a bag is packed before it starts.
+error.bag_size,A Starter Bag holds exactly ten cards.
+error.bag_card,That card cannot go in this bag.
+error.seat_taken,Somebody is already sitting in that seat.
+error.unknown_policy,This server cannot play that opponent.
+error.unknown_harvester,There is no such Harvester.

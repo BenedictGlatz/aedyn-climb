@@ -1,6 +1,6 @@
 {
   "$comment": "Turn 1, player 0 part-way through their Action Phase. The whole Aedyn is here, expanded from `copies` and shuffled -- 80 cards, six of them face up in the two Observations. Player 1 has not had a turn yet, so their hand is empty and their bag is untouched, which is what an opening actually looks like rather than a symmetric board.",
-  "protocol_version": "2.6",
+  "protocol_version": "2.8",
   "perspective": 0,
   "prices": [
     [

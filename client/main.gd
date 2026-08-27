@@ -1,32 +1,30 @@
-## The root scene: connect, join, and hand every state to the board.
+## The root scene: decide which screen this run is, and put it up.
 ##
-## Thin on purpose. It owns no rule and no state of its own -- it wires the socket to the board and
-## logs what arrives, and that is all. Step 9's selection lives in `targeting.gd`, the hand in
-## `hand_bar.gd`, step 9a's phase bar in `steps_bar.gd` and step 10's chain in `chain_view.gd` and
-## `decision_bar.gd` -- all built here and none reached into afterwards.
+## **Thin on purpose, and finally thin.** Everything this file used to do besides deciding has been
+## moved out -- the command line to `cli.gd` at step 10, the transcript to `wire_log.gd` at step 15,
+## and the whole game to `table_view.gd` with the menu. What is left is routing and nothing else.
+##
+## **The flags decide, and the menu is what happens when none of them did.** Every existing recipe
+## -- `--gallery`, `--replay=`, `--fixture=`, `--server=`, `--seat=`, `--shot=` -- is what the
+## headless checks and every screenshot run on, so a run that named one of them behaves exactly as
+## it did before. A bare `godot --path client` used to open a socket and hope one was listening; it
+## now shows the menu, which is the whole point of the step.
 ##
 ## **The command line lives in `cli.gd`**, which is where the arguments are documented and where a
-## reader looking for "how do I run this" should go. This file says only WHEN each handle fires.
+## reader looking for "how do I run this" should go. This file says only WHEN each one applies.
 extends Node3D
 
-## Which seat this client sits in. Step 11 turns this into two JOINs down one socket for hotseat;
-## until then it is one seat, with a command-line override for looking at the other.
+## Which seat this client sits in when a flag put it straight into a game. The menu decides for
+## itself, so this is only the `--seat=` path.
 @export var seat: int = 0
 
 @onready var _board: Board = $Board
 
 var _gallery: CardGallery = null
 var _page := 0
-var _hand: HandBar = null
-var _steps: StepsBar = null
-var _root_meter: RootMeter = null
-var _inspector: Inspector = null
-var _piles: PileView = null
-var _chain: ChainView = null
-var _decision: DecisionBar = null
-var _outcome: Outcome = null
-var _valve: RefreshValve = null
-var _notice: Notice = null
+var _router: Router = null
+var _table: TableView = null
+var _server: ServerProcess = null
 
 
 func _ready() -> void:
@@ -42,171 +40,234 @@ func _ready() -> void:
 			Cli.capture(self, shot)
 		return
 
-	_build_table()
+	_router = Router.new($HUD)
+	add_child(_router)
 
-	var fixture := Cli.option("--fixture=", "")
-	if fixture != "":
-		# A position from a file, with no server at all. `{state, legal, blocked}` -- the three
-		# parts of a STATE message, which is what makes it the same thing the socket would have
-		# delivered.
-		_show_fixture(fixture)
+	# A recorded bot game, stepped through by hand. Before `--fixture=` because both put a state on
+	# the board without a server and a replay is the more specific of the two.
+	var replay := Cli.option("--replay=", "")
+	if replay != "":
+		_watch(replay)
 		if shot != "":
 			Cli.capture(self, shot)
 		return
 
-	Net.opened.connect(_on_opened)
-	Net.closed.connect(_on_closed)
-	Net.server_error.connect(_on_server_error)
-	Net.protocol_mismatch.connect(_on_protocol_mismatch)
-	Net.state_received.connect(_on_state_received)
-	Net.state_received.connect(_on_first_state, CONNECT_ONE_SHOT)
-	# `--server=` so a second server can be run beside a first one. Step 13 is two machines, and
-	# in the meantime it is how a test game runs without taking the port off a game in progress.
-	Net.open(Cli.option("--server=", Net.DEFAULT_URL))
+	var fixture := Cli.option("--fixture=", "")
+	if fixture != "":
+		_open_table(PackedInt32Array([seat])).show_fixture(fixture)
+		if shot != "":
+			Cli.capture(self, shot)
+		return
 
+	# `--play=greedy` alongside `--shot`, the same dev handle as `--bag` and `--select`: a game the
+	# menu starts is one no screenshot can reach, because pressing Deal needs a mouse. It takes the
+	# screen's own defaults, so what it starts is what pressing Deal would have started.
+	var straight := Cli.option("--play=", "")
+	if straight != "":
+		# Awaited before the picture, unlike every other branch: starting a server takes a second
+		# or two, which is longer than `SHOT_SETTLE_SECONDS`, and a screenshot of the empty board
+		# that arrives first would be a passing check of nothing.
+		await _start_game(_default_setup(straight))
+		if shot != "":
+			Cli.capture(self, shot)
+		return
+
+	# The menu, unless a flag said which game to join. `--server=`, `--seat=` and `--shot=` each
+	# mean the run already knows what it wants, so any of them goes straight to a board. `--menu`
+	# alone forces the menu up anyway, which is how a screenshot reaches a screen that the very
+	# flag taking the picture would otherwise skip.
+	var menu := Cli.option("--menu=", "on" if Cli.flag("--menu") else "")
+	var went_straight_in := (Cli.option("--server=", "") != "" or Cli.option("--seat=", "") != ""
+		or shot != "")
+	if menu == "off" or (went_straight_in and menu == ""):
+		_open_table(PackedInt32Array([seat])).connect_to(Cli.option("--server=", Net.DEFAULT_URL))
+		if shot != "":
+			Cli.capture(self, shot)
+		return
+
+	match menu:
+		"play":
+			_open_play()
+		"bag":
+			_open_bag()
+		"replays":
+			_open_replays()
+		_:
+			_open_menu()
 	if shot != "":
 		Cli.capture(self, shot)
 
 
-## Ask for the current state again whenever this window is given focus back.
+# --- the screens ----------------------------------------------------------------------------
+
+func _open_menu() -> void:
+	var screen := MainMenu.new()
+	screen.chosen.connect(_on_menu_chosen)
+	_router.show_screen(screen)
+
+
+func _on_menu_chosen(entry: String) -> void:
+	match entry:
+		MainMenu.PLAY:
+			_open_play()
+		MainMenu.BAG:
+			_open_bag()
+		MainMenu.REPLAYS:
+			_open_replays()
+		MainMenu.QUIT:
+			get_tree().quit()
+
+
+func _open_play() -> void:
+	var screen := PlayMenu.new()
+	screen.start_chosen.connect(_start_game)
+	screen.cancelled.connect(_open_menu)
+	_router.show_screen(screen)
+	# Started as the screen opens rather than when Play is pressed, so the policies this server can
+	# offer have arrived by the time anybody has finished choosing a Harvester. A player who is
+	# joining somebody else's game does not want one, and says so by choosing Join.
+	if ServerProcess.available() and not Net.is_open():
+		# The screen is already up and stays usable while this runs, and fills its opponents in
+		# when SERVER_INFO arrives -- which is the one thing that has to happen before anybody can
+		# choose a bot.
+		await _ensure_server(PackedStringArray(), {})
+
+
+func _open_replays() -> void:
+	var screen := ReplayMenu.new()
+	screen.replay_chosen.connect(_watch)
+	screen.cancelled.connect(_open_menu)
+	_router.show_screen(screen)
+
+
+## The bag screen, reached from the menu rather than from inside a game.
 ##
-## **A client learns only by being told, so one missed STATE is a game that stops.** The frame that
-## says *it is your turn now* is exactly the one a hidden tab is likeliest to drop (see
-## `INBOUND_BUFFER_BYTES`), and when it goes both seats sit waiting for each other. Nothing in the
-## client can notice that: a stale board and an ordinary opponent's turn are the same picture.
+## **The board is hidden while it is up.** Reached from a game the board is what the panel sits over
+## and should stay; reached from the menu it holds either nothing or the game that was played last,
+## and closing the panel left a player stranded on it with no way off. That was the bug.
 ##
-## So it does not try to notice. Coming back to the window is the cue, because that is when a
-## player is about to act on what they can see, and it costs one frame of traffic.
-##
-## **The resync is a second JOIN, and no protocol change**: `Session._join` records the seat and
-## replies with the current state, so joining a seat you already hold is a request to be told where
-## things stand. `test_server_session.py` pins that, since it is now something the client depends
-## on rather than an accident of the implementation.
-##
-## Not a poll and not a heartbeat: both would hide the next bug of this kind instead of ending
-## this one, and a client that re-asks on a timer stops being a client that is told.
-## Both notifications, because the web platform is not the one that decides which of them a
-## returning TAB counts as -- and asking twice costs one extra frame, while missing it costs the
-## game. `Net.is_open()` is what makes it safe to be called at startup and while disconnected.
-func _notification(what: int) -> void:
-	if what != NOTIFICATION_APPLICATION_FOCUS_IN and what != NOTIFICATION_WM_WINDOW_FOCUS_IN:
+## It opens on the first playable Harvester's faction, because there is no state to read one off.
+func _open_bag() -> void:
+	var builder := BagBuilder.new()
+	_board.visible = false
+	# Dealing is not offered here -- there is no game to deal into -- so every way out leads back.
+	builder.closed.connect(_leave_bag)
+	builder.bag_chosen.connect(func(_bag: PackedStringArray) -> void: _leave_bag())
+	_router.show_screen(builder)
+	var pool := Cards.harvesters()
+	builder.open_for(str(Cards.card(pool[0] if not pool.is_empty() else "").get("faction", "")))
+
+
+func _leave_bag() -> void:
+	_board.visible = true
+	_open_menu()
+
+
+# --- starting a game ------------------------------------------------------------------------
+
+## The game `--play=` starts: the Play screen's own defaults, with the opponent named. Written here
+## rather than by building the screen and pressing its button, because a screen driven by a
+## simulated click is a second way in that no player uses.
+func _default_setup(opponent: String) -> Dictionary:
+	var pool := Cards.harvesters()
+	var human := opponent in [PlayMenu.SHARED, PlayMenu.HOST, PlayMenu.JOIN]
+	return {
+		"mode": opponent,
+		"harvesters": PackedStringArray([pool[0], pool[mini(1, pool.size() - 1)]]),
+		"seats": PackedInt32Array([0, 1]) if opponent == PlayMenu.SHARED else PackedInt32Array([0]),
+		"opponent": ({"kind": "human"} if human
+			else {"kind": "bot", "policy": opponent, "seat": 1}),
+		"bags": [PackedStringArray(), PackedStringArray()],
+		"server": Cli.option("--server=", ""),
+		"host": opponent == PlayMenu.HOST,
+	}
+
+## What the Play screen chose. The order matters and is the only sequencing in this file: the
+## server has to exist, then the game has to be dealt, then the bags packed, then the board built.
+func _start_game(setup: Dictionary) -> void:
+	_router.clear()
+	var seats: PackedInt32Array = setup["seats"]
+	var table := _open_table(seats)
+	# A shared screen holds both seats, so it is sent both views of every position and has to say
+	# which one is on the screen. See `Net.showing`.
+	Net.showing = seats[0] if seats.size() > 1 else -1
+
+	if setup["mode"] == PlayMenu.JOIN:
+		table.connect_to(str(setup["server"]))
 		return
-	if Net.is_open():
-		Net.join(seat)
+	# The server first, and awaited: a NEW_GAME sent before the socket opened is one `socket.gd`
+	# refuses rather than queues, which would leave a board that never arrives.
+	if ServerProcess.available():
+		await _ensure_server(setup["harvesters"], setup["opponent"])
+	# `connect_to` finds the socket already open and simply takes its seats. Nothing here waits on
+	# it a second time: two things polling one peer is the deadlock `ServerProcess._opens_within`
+	# is written up against.
+	table.connect_to(_address_in(setup))
+	_deal(setup)
 
 
-## F2 flips the card frame's decoration on and off. A dev convenience, so a balance pass can read
-## twenty faces without the chrome and then put it back without restarting.
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F2:
-		CardFace.chrome = not CardFace.chrome
-		CardTextures.clear()
-		if _gallery:
-			_gallery.show_page(_page)
-		else:
-			_board.redraw()
-		get_viewport().set_input_as_handled()
+func _address_in(setup: Dictionary) -> String:
+	var named := str(setup["server"])
+	return named if named != "" else ServerProcess.url()
 
 
-## The hand, the steps bar, and the thing that decides what is selected. Built together because
-## neither is any use without the other: a hand with nothing to light is a picture, and a
-## targeting layer with nothing but the board can only ever select a card already in play.
-##
-## **The only places the client speaks to the server are the `action_chosen` lines below.** Each
-## carries a `legal` entry the engine itself wrote, so `Net.act` forwards a document rather than
-## composing one -- which is what keeps hard rule 1 true of a client that sends actions.
-func _build_table() -> void:
-	_hand = HandBar.new()
-	$HUD.add_child(_hand)
-	# **The order these are added is the order they draw in, and the pile browser dims everything
-	# added before it.** So the hand goes under -- it is behind the modal and should read that way
-	# -- and the things that stay TRUE while a pile is open go over it: your Root, the card you are
-	# pointing at, which Step is open, and what is on the chain. A browser that greyed out the card
-	# it was opened in order to read would be hiding its own reason for existing.
-	_piles = PileView.new()
-	$HUD.add_child(_piles)
-	_root_meter = RootMeter.new()
-	$HUD.add_child(_root_meter)
-	Net.state_received.connect(_root_meter.show_root)
-	_inspector = Inspector.new()
-	$HUD.add_child(_inspector)
-	_steps = StepsBar.new()
-	# `--press=movement` alongside `--shot`, so what a spent Step looks like -- and that pressing
-	# a chip really does send -- can be checked from a terminal. `--press=end_turn` ends the turn.
-	_steps.press_on_arrival = Cli.option("--press=", "")
-	$HUD.add_child(_steps)
-	Net.state_received.connect(_steps.show_turn)
-	_steps.action_chosen.connect(Net.act)
-	_steps.action_chosen.connect(_log_action)
-	# Step 10's two halves. The chain is a picture and listens to the socket itself; the decision
-	# bar is driven by `targeting.gd` instead, because what lights on the board depends on what is
-	# being asked and the two must not disagree for a frame.
-	_chain = ChainView.new()
-	# `--order=0,1` alongside `--shot`, so that ordering two simultaneous triggers -- the one
-	# question answered by clicking a list rather than a chip -- can be driven from a terminal.
-	_chain.pick_on_arrival = Cli.option("--order=", "")
-	$HUD.add_child(_chain)
-	Net.state_received.connect(_chain.show_chain)
-	_chain.action_chosen.connect(Net.act)
-	_chain.action_chosen.connect(_log_action)
-	_decision = DecisionBar.new()
-	# `--answer=Pass`, or `--answer=0` for the first chip in the row. The decision bar's half of
-	# `--press`, and the only way to photograph what a chain looks like after a response.
-	_decision.press_on_arrival = Cli.option("--answer=", "")
-	$HUD.add_child(_decision)
-	_decision.action_chosen.connect(Net.act)
-	_decision.action_chosen.connect(_log_action)
-	# Over everything, and last of the pictures: a game that has ended says so above the board it
-	# ended on, which stays visible underneath because that is what a player wants to look at.
-	_outcome = Outcome.new()
-	$HUD.add_child(_outcome)
-	Net.state_received.connect(_outcome.show_outcome)
-	# The route overlay is added last so its lines draw over the hand rather than under it, and it
-	# is handed to the targeting layer rather than found: nothing in this file reaches into it.
-	var routes := RouteView.new(_board)
-	$HUD.add_child(routes)
-	# The chips a card is activated from. Over the board like the routes, and driven by the
-	# targeting layer, because what they offer depends on what is selected.
-	var activations := Activations.new(_board)
-	# `--select=<iid> --activate=0` alongside `--shot`: an ACTIVATE is the one action with no tile
-	# to aim a gesture at, so pressing its chip is the only way to drive it from a terminal.
-	activations.press_on_arrival = Cli.option("--activate=", "")
-	$HUD.add_child(activations)
-	activations.action_chosen.connect(Net.act)
-	activations.action_chosen.connect(_log_action)
-	# The refresh valve's chips, beside the market they act on. Driven by the socket rather than by
-	# the targeting layer, because a REFRESH depends on nothing the player has selected.
-	# `--refresh=1` alongside `--shot`, for the same reason `--activate=` exists.
-	_valve = RefreshValve.new(_board)
-	_valve.press_on_arrival = Cli.option("--refresh=", "")
-	$HUD.add_child(_valve)
-	Net.state_received.connect(_valve.show_valve)
-	_valve.action_chosen.connect(Net.act)
-	_valve.action_chosen.connect(_log_action)
-	# The browser keeps this much clear on either side, so it stays centred AND stays off the card
-	# being read. Asked for rather than assumed: the inspector owns its own size.
-	_piles.reserved_right = _inspector.reserved_width()
-	# One transient line, for when the player tries something a rule is withholding. Added after
-	# the browser so a refusal is readable while a pile is open, and before the routes so an aimed
-	# move draws over it rather than under.
-	_notice = Notice.new()
-	$HUD.add_child(_notice)
-	var targeting := Targeting.new(_board, _hand, routes, _inspector, _piles, _decision,
-		activations, _notice)
-	# `--select=p0_harvester` alongside `--shot`, so what a selection lights can be looked at from
-	# a terminal. Without it the only way to photograph a highlight is to click one by hand.
-	targeting.preselect = Cli.option("--select=", "")
-	targeting.action_chosen.connect(Net.act)
-	targeting.action_chosen.connect(_log_action)
-	add_child(targeting)
+## Ask the server for this game, then for the bags. Both are refused once anybody has acted, which
+## is exactly the window this runs in.
+func _deal(setup: Dictionary) -> void:
+	Net.new_game(setup["harvesters"], 0, 0, setup["opponent"])
+	var bags: Array = setup["bags"]
+	for index in bags.size():
+		var bag: PackedStringArray = bags[index]
+		# An empty bag means "whatever the faction's default is", which is what the engine does
+		# when no SET_BAG arrives -- so the empty case sends nothing rather than sending a default
+		# this client would have had to know.
+		if not bag.is_empty():
+			Net.set_bag(bag)
 
 
-## Every action the client sends, printed. The counterpart of the STATE line below: with both, a
-## terminal run reads as the conversation it is, and a gesture that sends the wrong thing is
-## visible without a debugger. It is also the only way `--fixture` can show what a click did,
-## there being no socket to watch.
-func _log_action(entry: Dictionary) -> void:
-	print("ACT: ", JSON.stringify(entry.get("action", {})))
+## Start a server if one is not answering already, and wait for it. One per client: pressing Play
+## twice reuses the process rather than leaving the first behind on the port.
+func _ensure_server(harvesters: PackedStringArray, opponent: Dictionary) -> void:
+	if _server == null:
+		_server = ServerProcess.new()
+		add_child(_server)
+		_server.failed.connect(_on_server_failed)
+	await _server.start(harvesters, opponent)
+
+
+## The server did not start. Says what to type, because that is the one thing that helps.
+func _on_server_failed(command: String) -> void:
+	push_error("could not start the engine. Run it yourself, from the repo root:\n    %s" % command)
+
+
+func _open_table(seats: PackedInt32Array) -> TableView:
+	_router.clear()
+	_table = TableView.new(_board, $HUD, seats)
+	add_child(_table)
+	return _table
+
+
+## Watch a recorded game. `ReplayView` owns the document and the index, which is state this file
+## deliberately does not hold.
+func _watch(path: String) -> void:
+	var table := _open_table(PackedInt32Array([seat]))
+	var view := ReplayView.new(path, $HUD, int(Cli.option("--frame=", "0")))
+	view.left.connect(_leave_replay)
+	table.add_child(view)
+
+
+## Back to the list of recordings, which is where a replay was opened from. **The whole HUD is
+## rebuilt rather than hidden**: `TableView` fills the HUD with a game's worth of controls, all of
+## them wired to the socket, and leaving one of those behind under a menu is how a screen ends up
+## drawing over the next one.
+func _leave_replay() -> void:
+	for child in $HUD.get_children():
+		child.queue_free()
+	if _table != null and is_instance_valid(_table):
+		_table.queue_free()
+		_table = null
+	_board.visible = true
+	_open_replays()
 
 
 func _open_gallery(page: int) -> void:
@@ -227,57 +288,13 @@ func _open_gallery(page: int) -> void:
 		_gallery.show_page(_page)
 
 
-## Drive the command-line gestures once the board has something on it. Which arguments do what is
-## `Gestures.drive`, with the events themselves beside it -- this file only says WHEN.
-##
-## One shot, on the FIRST state: a gesture that fired on every state would act, be told the new
-## board, and act again.
-func _on_first_state(_state: Dictionary, _legal: Array, _blocked: Array) -> void:
-	Gestures.drive(_board, _hand)
-
-
-func _show_fixture(path: String) -> void:
-	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not (raw is Dictionary):
-		push_error("could not read a position from %s" % path)
+## F2 flips the card frame's decoration on and off while the gallery is up. In a game the same key
+## is `TableView`'s, which owns the board it has to redraw.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _gallery == null:
 		return
-	var fixture: Dictionary = raw
-	Net.state_received.connect(_on_state_received)
-	Net.state_received.connect(_on_first_state, CONNECT_ONE_SHOT)
-	# One frame, so the board and the HUD have been sized before anything is drawn into them.
-	await get_tree().process_frame
-	Net.feed(fixture.get("state", {}), fixture.get("legal", []),
-		fixture.get("blocked", []))
-
-
-func _on_opened() -> void:
-	print("net: connected, joining as seat %d" % seat)
-	Net.join(seat)
-
-
-func _on_closed(code: int, reason: String) -> void:
-	print("net: closed (%d) %s" % [code, reason])
-
-
-## The reason is a locale key. Step 7 brought the translation build, so it resolves now -- and it
-## still goes through `tr()` rather than through a sentence written here, which is the i18n rule.
-func _on_server_error(reason: String) -> void:
-	push_warning("server refused: %s" % tr(reason))
-
-
-func _on_protocol_mismatch(theirs: String) -> void:
-	push_error("protocol mismatch: server speaks %s, client speaks %s"
-		% [theirs, Protocol.PROTOCOL_VERSION])
-
-
-func _on_state_received(state: Dictionary, legal: Array, blocked: Array) -> void:
-	print("STATE: perspective=%s turn=%s instances=%d legal=%d blocked=%d" % [
-		str(state.get("perspective")),
-		str(state.get("turn")),
-		state.get("instances", {}).size(),
-		legal.size(),
-		blocked.size(),
-	])
-	# The board's occupancy, in the form the ASCII renderer can be compared against by eye.
-	for line in _board.debug_grid_lines(state):
-		print("  ", line)
+	if event is InputEventKey and event.pressed and event.keycode == KEY_F2:
+		CardFace.chrome = not CardFace.chrome
+		CardTextures.clear()
+		_gallery.show_page(_page)
+		get_viewport().set_input_as_handled()

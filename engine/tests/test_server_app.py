@@ -62,11 +62,21 @@ def table() -> app.Table:
     return app.Table(Session(31, ("ember", "tharo")))
 
 
+def test_a_client_is_told_what_the_server_offers_before_it_asks(table: app.Table) -> None:
+    """SERVER_INFO is the first frame down every connection and the only unprompted one. The
+    client's menu is built from it, so a client that had to ask would have to draw the menu
+    twice."""
+    client = FakeConnection([])
+    run(app.handle_connection(client, table))
+    assert client.sent[0]["message"] == {"type": "SERVER_INFO", "policies": ["greedy", "random"]}
+
+
 def test_a_join_claims_the_seat_for_that_connection(table: app.Table) -> None:
     client = FakeConnection([join(0)])
     run(app.handle_connection(client, table))
-    # Released on the way out, but it held seat 0 while it was there.
-    assert client.sent and client.sent[0]["message"]["type"] == "STATE"
+    # Released on the way out, but it held seat 0 while it was there. The first frame is
+    # SERVER_INFO, which every connection is sent before it says anything.
+    assert client.sent[1]["message"]["type"] == "STATE"
 
 
 def test_a_seat_is_freed_when_its_client_leaves(table: app.Table) -> None:

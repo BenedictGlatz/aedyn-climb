@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aedyn-climb/protocol/message.json",
   "title": "Aedyn Climb wire message",
-  "$comment": "Phase 5. What travels over the socket between the engine and a client. It is the third contract, and it is deliberately the THINNEST of the three: state.json says what a game is, action.json says what a player may do, and this file says only who is talking and about which of those two. Four message types and no free text. A message carries no rule -- a client that receives a STATE renders it, and a client that sends an ACT is asking, not telling (CLAUDE.md hard rule 1). Error reasons are locale KEYS rather than sentences, for the same reason no card stores its own name.",
+  "$comment": "Phase 5. What travels over the socket between the engine and a client. It is the third contract, and it is deliberately the THINNEST of the three: state.json says what a game is, action.json says what a player may do, and this file says only who is talking and about which of those two. Seven message types and no free text. A message carries no rule -- a client that receives a STATE renders it, and a client that sends an ACT is asking, not telling (CLAUDE.md hard rule 1). Error reasons are locale KEYS rather than sentences, for the same reason no card stores its own name.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,7 +15,7 @@
     },
     "protocol_version": {
       "$comment": "The same number state.json and action.json carry, checked by a test. One version names all three contracts, because a client that can read a state and not an action is broken in a way a second version number would only hide.",
-      "const": "2.6"
+      "const": "2.8"
     },
     "message": {
       "$ref": "#/$defs/message"
@@ -23,7 +23,7 @@
   },
   "$defs": {
     "message": {
-      "$comment": "A closed union discriminated by `type`, written as four records rather than one with optional fields -- so a JOIN carrying an action fails here instead of being ignored three layers down.",
+      "$comment": "A closed union discriminated by `type`, written as seven records rather than one with optional fields -- so a JOIN carrying an action fails here instead of being ignored three layers down.",
       "oneOf": [
         {
           "$ref": "#/$defs/join"
@@ -33,6 +33,15 @@
         },
         {
           "$ref": "#/$defs/act"
+        },
+        {
+          "$ref": "#/$defs/set_bag"
+        },
+        {
+          "$ref": "#/$defs/new_game"
+        },
+        {
+          "$ref": "#/$defs/server_info"
         },
         {
           "$ref": "#/$defs/error"
@@ -110,8 +119,120 @@
         }
       }
     },
+    "set_bag": {
+      "$comment": "Client to server: pack my Starter Bag with these ten cards, before the game begins. The bag has been an input to new_game since Q26; this is the wire saying so. It is refused once anybody has acted -- a bag is what you bring to the table, not something you change mid-game -- and refused for a bag that is not ten cards of the seat's own faction, both of which the ENGINE decides (setup.check_bag). Ten is not a convention: new_game shuffles both bags off one seeded generator in player order, so a bag of another size would change the opponent's shuffle and one seed would stop meaning one game.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "bag"
+      ],
+      "properties": {
+        "type": {
+          "const": "SET_BAG"
+        },
+        "bag": {
+          "$comment": "Card ids, in the order they are to be packed. The order matters and is not cosmetic: it is what the seed shuffles, so two bags holding the same cards in a different order are different games.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "new_game": {
+      "$comment": "Client to server: deal a new game with this setup. Added with 2.8, because the client grew a menu and the setup stopped being a server command line. It carries what a game IS before anybody acts -- both Harvesters, who starts, the seed, and whether the other seat is a person or a policy -- and nothing about a rule: the engine still builds the game (`game.new_game`) and still decides every move afterwards. Refused with `error.game_begun` once anybody has acted, exactly as SET_BAG is, so a menu can never pull a game out from under an opponent mid-play. `opponent` is a property of the TABLE rather than of the rules -- the engine cannot tell a bot seat from a person, and that is the point.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "harvesters"
+      ],
+      "properties": {
+        "type": {
+          "const": "NEW_GAME"
+        },
+        "harvesters": {
+          "$comment": "Two card ids, seat 0 first. Ids rather than names, for the reason every other contract here uses ids: a name is a translation away from being a different word.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "string"
+          }
+        },
+        "starting_player": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "seed": {
+          "$comment": "Omitted or null means the server picks one. A client that names a seed gets that exact game back, which is what makes a reported bug reproducible from the menu (hard rule 3); a client that does not is not made to invent randomness.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "opponent": {
+          "$ref": "#/$defs/opponent"
+        }
+      }
+    },
+    "opponent": {
+      "$comment": "Who is in the other seat. `human` leaves it empty for a connection to claim -- which is hotseat, a second window and another machine alike, since the server has never been able to tell those apart. `bot` names a policy from SERVER_INFO and the server plays that seat itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "human",
+            "bot"
+          ]
+        },
+        "policy": {
+          "$comment": "One of the names SERVER_INFO advertised. Null or absent for a human opponent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seat": {
+          "$comment": "Which seat the bot takes. Defaults to the one the asking client is not in.",
+          "enum": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "server_info": {
+      "$comment": "Server to client, unprompted on connect: what this server can be asked for. Today that is the policy names, so the menu lists the opponents that EXIST rather than the ones somebody typed into GDScript -- which is what makes the Phase 6 agent appear as an opponent by being registered in `bots.POLICIES` and nothing else changing. It carries no Harvester list: the client already has every card in its generated bundle, and sending them twice is the drift this project keeps paying for.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "policies"
+      ],
+      "properties": {
+        "type": {
+          "const": "SERVER_INFO"
+        },
+        "policies": {
+          "$comment": "Policy names, sorted. Empty is legal and means this server offers no bot.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "error": {
-      "$comment": "Server to client: no. `reason` is a locale key, so the client shows a sentence in the player's language and the server never composes prose. The four reasons are the four ways a message can be refused, and a fifth would need a key before it could be sent.",
+      "$comment": "Server to client: no. `reason` is a locale key, so the client shows a sentence in the player's language and the server never composes prose. The reasons here are the ways a message can be refused, and another would need a key before it could be sent.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -127,7 +248,13 @@
             "error.bad_message",
             "error.unknown_seat",
             "error.not_your_turn",
-            "error.illegal_action"
+            "error.illegal_action",
+            "error.game_begun",
+            "error.bag_size",
+            "error.bag_card",
+            "error.seat_taken",
+            "error.unknown_policy",
+            "error.unknown_harvester"
           ]
         }
       }

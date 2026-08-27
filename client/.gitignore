@@ -26,3 +26,8 @@ export_presets.cfg
 # `{state, legal}` positions built by engine/tools/make_fixture.py for `--fixture=`. A build
 # product of a protocol example and the engine, so regenerating beats keeping a copy in step.
 /fixtures/
+
+# Recorded bot games for `--replay=`, built by engine/tools/make_replay.py. A build product of a
+# seed and the engine (hard rule 3 means nothing about a game needs storing), and megabytes of
+# states -- so it is regenerated rather than tracked, exactly like /fixtures/.
+/replays/

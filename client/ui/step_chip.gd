@@ -19,6 +19,24 @@ extends Control
 ## Pressed, and only ever emitted when `clickable` is true.
 signal chosen()
 
+## A plain button: a label, a handler, and no pip.
+##
+## **A chip outside the phase bar is not a place in a turn**, so `pips` is off -- the pip means "the
+## turn is HERE" and a Save button has no business claiming that. Four files were each writing
+## these five lines; the duplication is what asked for this, and having one of them is what stops a
+## menu button and a transport button drifting apart in look.
+##
+## `live` is false for a chip whose caller arms it later out of what the engine offered.
+static func button(text: String, handler: Callable, live: bool = true) -> StepChip:
+	var chip := StepChip.new()
+	chip.label = text
+	chip.pips = false
+	chip.clickable = live
+	chip.state = Steps.OFFERED if live else Steps.LOCKED
+	chip.chosen.connect(handler)
+	return chip
+
+
 const HEIGHT := 34.0
 const PADDING := 16.0
 const FONT_SIZE := 19

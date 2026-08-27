@@ -194,8 +194,14 @@ static func _ink(value: int, printed: int) -> Color:
 ## The face, from the same renderer the board and the hand use (Q54: one implementation). Baking
 ## is asynchronous, so the id is re-checked afterwards -- the pointer may have moved on to another
 ## card while this one was rendering, and the last request is the one that should win.
+##
+## **At the larger bake, because this is the one place a card is read rather than glanced at.** The
+## panel is ~1000 physical pixels tall on a 4K display and the board's 512 px face was being
+## upscaled to fill it. Same renderer, more pixels -- see `CardLayout.DETAIL_TEXTURE_HEIGHT` for why
+## the board is left alone.
 func _fill(card_id: String) -> void:
-	var texture: Texture2D = await CardTextures.face(card_id)
+	var texture: Texture2D = await CardTextures.face(card_id, {},
+		CardLayout.DETAIL_TEXTURE_HEIGHT)
 	if is_instance_valid(_card) and texture != null and _showing == card_id:
 		_card.texture = texture
 

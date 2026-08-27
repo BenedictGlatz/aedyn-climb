@@ -42,9 +42,14 @@ def registry() -> dict[str, Any]:
 
 
 def declared_types(schema: dict[str, Any]) -> list[str]:
-    """The `type` const of each record in the union -- the schema's own list of message words."""
-    return [schema["$defs"][name]["properties"]["type"]["const"]
-            for name in ("join", "state", "act", "error")]
+    """The `type` const of each record in the union -- the schema's own list of message words.
+
+    Read out of the union rather than from a list of record names written here: a fifth message
+    type added to the schema and not to that list would leave this test passing while checking
+    four of five, which is the one thing it exists to prevent.
+    """
+    names = [ref["$ref"].rsplit("/", 1)[-1] for ref in schema["$defs"]["message"]["oneOf"]]
+    return [schema["$defs"][name]["properties"]["type"]["const"] for name in names]
 
 
 # --- the three things a schema cannot check about itself ----------------------------------
@@ -72,7 +77,8 @@ def test_the_client_is_generated_with_the_message_words() -> None:
     """Hard rule 5: the schema change and the GDScript change land together. `protocol.gd` is a
     build product, so this reads it rather than trusting that somebody regenerated it."""
     generated = (REPO_ROOT / "client" / "protocol" / "protocol.gd").read_text(encoding="utf-8")
-    assert "enum MessageType { JOIN, STATE, ACT, ERROR }" in generated
+    assert ("enum MessageType { JOIN, STATE, ACT, SET_BAG, NEW_GAME, SERVER_INFO, ERROR }"
+            in generated)
 
 
 def test_every_error_reason_has_a_string(message_schema) -> None:
@@ -91,10 +97,26 @@ def test_every_example_message_validates(message_validator) -> None:
     examples = json.loads((PROTOCOL_DIR / "examples" / "messages.json").read_text(
         encoding="utf-8"))
     shown = [value for key, value in examples.items() if not key.startswith("$")]
-    assert len(shown) == 4, "one example per message type"
     for document in shown:
         assert_valid(message_validator, {k: v for k, v in document.items()
                                          if not k.startswith("$")})
+
+
+def test_every_message_type_has_an_example(registry) -> None:
+    """A type nobody wrote an example for is a type nobody has read.
+
+    Counted by TYPE rather than by example, which is what the count of five used to do badly: a
+    message type may honestly want two examples -- NEW_GAME against a bot and against a person
+    are different enough to be worth both -- and one asserted number turned that into a failure.
+    STATE is here only as its shape, because a real one embeds a whole state.json document;
+    `test_every_frame_a_session_emits_validates` is what checks a real one.
+    """
+    examples = json.loads((PROTOCOL_DIR / "examples" / "messages.json").read_text(
+        encoding="utf-8"))
+    shown = {value["message"]["type"] for key, value in examples.items()
+             if not key.startswith("$") and "message" in value}
+    expected = set(registry["vocabularies"]["message_type"])
+    assert shown == expected
 
 
 # --- what the server actually sends -------------------------------------------------------

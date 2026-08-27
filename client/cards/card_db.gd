@@ -23,14 +23,26 @@ const DATA_PATH := "res://cards/card_data.json"
 
 ## The bundle shape this script understands. `gen_card_data.py` bumps its own BUNDLE_VERSION when
 ## the shape changes, so an old client says which half is stale instead of quietly missing a field.
-const EXPECTED_VERSION := 2
+const EXPECTED_VERSION := 5
 
 var _cards: Dictionary = {}
 var _keywords: Dictionary = {}
 var _row_order: PackedStringArray = PackedStringArray()
+var _starter_pools: Dictionary = {}
+var _bag_size: int = 0
+var _harvesters: PackedStringArray = PackedStringArray()
+var _default_bags: Dictionary = {}
 
 
 func _ready() -> void:
+	reload()
+
+
+## Read the bundle now. `_ready` calls it, so a running client never needs to -- but a headless
+## `--script` check does: a SceneTree script replaces the main loop before the autoloads are added,
+## and a node parented by hand in `_initialize()` is never sent `_ready`. Public for that reason
+## alone, and it is the same load either way, so what a check sees is what the game sees.
+func reload() -> void:
 	_load()
 
 
@@ -56,6 +68,10 @@ func _load() -> void:
 	_cards = bundle.get("cards", {})
 	_keywords = bundle.get("keywords", {})
 	_row_order = PackedStringArray(bundle.get("row_order", []))
+	_starter_pools = bundle.get("starter_pools", {})
+	_bag_size = int(bundle.get("bag_size", 0))
+	_harvesters = PackedStringArray(bundle.get("harvesters", []))
+	_default_bags = bundle.get("default_bags", {})
 
 
 ## One card's printed record, or an empty dictionary if the id is unknown. Callers check with
@@ -115,3 +131,37 @@ func row_rank(row: String) -> int:
 
 func loaded() -> bool:
 	return not _cards.is_empty()
+
+
+## The starter cards a bag of this faction may hold, by id -- **the engine's answer, looked up**.
+##
+## "The starter cards of my faction" is `setup.starter_pool`, which is a rule, so the client is not
+## allowed to work it out from `source` and `faction` (hard rule 1). It is generated into the
+## bundle instead, which means Q27 widening the pool moves this without a line of GDScript
+## changing. Empty for an unknown faction, like every other lookup here.
+func starter_pool(faction: String) -> PackedStringArray:
+	return PackedStringArray(_starter_pools.get(faction, []))
+
+
+## How many cards a Starter Bag holds. Also the engine's, and also a rule: both bags are shuffled
+## off one seeded generator, so a bag of another size would change the opponent's deal.
+func bag_size() -> int:
+	return _bag_size
+
+
+## The Harvesters a game may be dealt with, by id -- **the engine's answer again, looked up**.
+##
+## Not "every card whose type is harvester": the four `*_root_induced` forms are Harvesters too,
+## and they are states a Harvester transforms into rather than ones anybody sits down as. Filtering
+## by type in GDScript would offer those on the menu, which is the second-copy-of-a-rule mistake
+## `starter_pool` above exists to avoid. `setup.playable_harvesters` decides; this looks it up.
+func harvesters() -> PackedStringArray:
+	return _harvesters
+
+
+## The bag a seat of this faction is dealt when it packs none -- **the engine's own default**,
+## looked up. `setup.starter_bag` decides the ratio (7/3 today, Q26), and a copy of that number in
+## GDScript would keep answering 7/3 the day it is tuned. Used to show what "the usual" actually
+## holds, and to open the bag screen on a bag that is really the default rather than merely legal.
+func default_bag(faction: String) -> PackedStringArray:
+	return PackedStringArray(_default_bags.get(faction, []))

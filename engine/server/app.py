@@ -16,7 +16,9 @@ tests -- which never open a socket -- do not need it installed, and so that `ses
 importable anywhere. This is also why `--help` works without it.
 
 **Hotseat is not a mode.** Two JOINs down one connection and one JOIN down each of two are the
-same thing to a `Session`, so the hotseat client and the network client are the same client.
+same thing to a `Session`, so the hotseat client and the network client are the same client. A
+bot seat (`bot_seat.py`) is that again from the other side: it reaches the session through the
+same `handle`, so nothing downstream can tell a policy from a person.
 """
 
 from __future__ import annotations
@@ -27,7 +29,8 @@ import json
 import logging
 from typing import Any
 
-from .session import SEATS, Session, error
+from .bot_seat import BotSeat, policy_names, seats_for
+from .session import SEATS, Session, envelope, error
 
 try:
     from websockets.exceptions import ConnectionClosed
@@ -52,12 +55,28 @@ class Table:
     claimed again -- so a disconnect frees seats and nothing more.
     """
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, bots: dict[int, BotSeat] | None = None) -> None:
         self.session = session
         self.watchers: dict[int, Any] = {}
+        #: Seats this server plays itself. A bot seat has no connection, so `deliver` skips it
+        #: without being told to -- the only things this dict is consulted for are refusing a
+        #: JOIN and asking whether anybody owes a move.
+        self.bots: dict[int, BotSeat] = dict(bots or {})
 
     def seats_of(self, connection: Any) -> list[int]:
         return [seat for seat, held in self.watchers.items() if held is connection]
+
+    async def run_bots(self, sender: Any) -> None:
+        """Let every bot seat that has the move take it, and tell the humans where that leaves
+        things.
+
+        Called after every frame, because any frame can hand a bot the move -- an ACT that ends a
+        turn, a NEW_GAME that starts one with the bot going first, or a SET_BAG that re-deals
+        into either.
+        """
+        for bot in list(self.bots.values()):
+            if bot.owes_moves(self.session):
+                await self.deliver(sender, bot.take_turns(self.session))
 
     def claim(self, seat: int, connection: Any) -> None:
         self.watchers[seat] = connection
@@ -90,6 +109,11 @@ async def handle_connection(connection: Any, table: Table) -> None:
     the opposite of what `Table.release` exists for: a seat with nobody behind it is a normal state
     and the game outlives it.
     """
+    # Unprompted, before anything is asked for: what this server can be asked FOR. The client's
+    # menu is built from this rather than from a list in GDScript, which is what makes a policy
+    # registered in Phase 6 an opponent without a line of the client changing.
+    await connection.send(json.dumps(envelope({"type": "SERVER_INFO",
+                                               "policies": policy_names()})))
     try:
         async for raw in connection:
             try:
@@ -99,13 +123,60 @@ async def handle_connection(connection: Any, table: Table) -> None:
                 continue
 
             seat = _speaking_seat(connection, table, frame)
+            refusal = _refuse(table, seat, frame)
+            if refusal is not None:
+                await connection.send(json.dumps(refusal))
+                continue
             outgoing = table.session.handle(seat, frame)
             _claim_joins(connection, table, frame, outgoing)
+            _reseat_bots(table, seat, frame, outgoing)
             await table.deliver(connection, outgoing)
+            await table.run_bots(connection)
     except ConnectionClosed:
         log.info("client left without a close frame; freeing its seats")
     finally:
         table.release(connection)
+
+
+def _refuse(table: Table, seat: int | None, frame: Message) -> Message | None:
+    """The refusals the TABLE owns, before a frame reaches the session.
+
+    Two things are decided here and both are about who is sitting where rather than about a rule,
+    which is the line this file has always drawn. A JOIN for a seat the server is playing is
+    refused because the alternative is handing a person the bot's own view of the game; a
+    NEW_GAME naming a policy this server does not have is refused here because the session has no
+    way to tell that from a typo -- it has never heard of a bot.
+    """
+    message = frame.get("message") if isinstance(frame, dict) else None
+    if not isinstance(message, dict):
+        return None
+    if message.get("type") == "JOIN" and message.get("seat") in table.bots:
+        return error("error.seat_taken")
+    if message.get("type") == "NEW_GAME":
+        try:
+            seats_for(message.get("opponent"), seat, 1)
+        except KeyError:
+            return error("error.unknown_policy")
+    return None
+
+
+def _reseat_bots(table: Table, seat: int | None, frame: Message,
+                 outgoing: list[tuple[int | None, Message]]) -> None:
+    """A NEW_GAME the session accepted decides who is in the other seat.
+
+    Driven by what the session *replied*, exactly as `_claim_joins` is: a NEW_GAME refused with
+    `error.game_begun` must not quietly reseat anybody. It runs after the session has taken the
+    message rather than before, because the policy is seeded off the new game's seed.
+    """
+    if frame.get("message", {}).get("type") != "NEW_GAME":
+        return
+    if not any(message["message"]["type"] == "STATE" for _, message in outgoing):
+        return
+    table.bots = seats_for(frame["message"].get("opponent"), seat, table.session.seed)
+    # A seat the server has taken over cannot still be watched by a person: whoever was there is
+    # now looking at a game somebody else is playing for them.
+    for taken in table.bots:
+        table.watchers.pop(taken, None)
 
 
 def _speaking_seat(connection: Any, table: Table, frame: Message) -> int | None:
@@ -163,11 +234,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--harvesters", nargs=2, default=["nobb_apprentice", "bronn"])
     parser.add_argument("--starting-player", type=int, default=0, choices=(0, 1))
+    # The bot as an opponent, so meeting one needs neither a second person nor the client's menu.
+    # Roadmap step 11 put this here rather than in the client: the server acts for the empty
+    # seat, and nothing on the wire says which kind of thing is sitting in it.
+    parser.add_argument("--opponent", default="human",
+                        help="human, or a policy name (greedy, random)")
+    parser.add_argument("--opponent-seat", type=int, default=1, choices=(0, 1))
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    table = Table(Session(args.seed, (args.harvesters[0], args.harvesters[1]),
-                          args.starting_player))
+    session = Session(args.seed, (args.harvesters[0], args.harvesters[1]), args.starting_player)
+    request = (None if args.opponent == "human"
+               else {"kind": "bot", "policy": args.opponent, "seat": args.opponent_seat})
+    try:
+        bots = seats_for(request, None, args.seed)
+    except KeyError as unknown:
+        parser.error(str(unknown))
+    table = Table(session, bots)
     try:
         asyncio.run(serve(args.host, args.port, table))
     except KeyboardInterrupt:

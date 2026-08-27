@@ -33,6 +33,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
+from aedyn_climb import setup  # noqa: E402
 from aedyn_climb.frame import ROWS, frame_glyph  # noqa: E402
 
 CARDS_DIR = REPO_ROOT / "shared" / "cards"
@@ -41,7 +42,7 @@ OUTPUT_PATH = REPO_ROOT / "client" / "cards" / "card_data.json"
 
 #: Bumped when the SHAPE below changes, so a client built against an older bundle says so instead
 #: of silently missing a field. Not the protocol version: nothing here travels on the wire.
-BUNDLE_VERSION = 2
+BUNDLE_VERSION = 5
 
 HEADER = (
     "GENERATED FILE -- DO NOT EDIT. Produced by engine/tools/gen_card_data.py from "
@@ -134,6 +135,26 @@ def build() -> dict[str, Any]:
         # activated and exhaust, and the frame happens to agree; Nobb lists only his activated
         # effect and his Jump prints above it.
         "row_order": list(ROWS),
+        # What a Starter Bag of each faction may hold, and how many cards it holds. **A RULE, and
+        # the reason it is carried rather than derived in GDScript**: "the starter cards of my
+        # faction" is `setup.starter_pool`, and a client working it out from `source` and
+        # `faction` would be a second copy of that rule -- one that keeps its own answer when Q27
+        # widens the pool. The engine computes it; the client looks it up (hard rule 1).
+        "starter_pools": {faction: setup.starter_pool(faction)
+                          for faction in sorted(registry["vocabularies"]["faction"])},
+        "bag_size": setup.BAG_SIZE,
+        # The bag a seat is dealt when it packs none -- 7/3 today (Q26). Carried for the same
+        # reason the pool and the size are: it is `setup.starter_bag`, a rule, and the client shows
+        # it as "what you get if you choose nothing". A copy of `DEFAULT_BAG` in GDScript would be
+        # a second answer that keeps the old ratio the day this one is tuned.
+        "default_bags": {faction: setup.starter_bag(faction)
+                         for faction in sorted(registry["vocabularies"]["faction"])},
+        # Which Harvesters a game may be dealt with. Carried for the same reason the starter pool
+        # is: "a Harvester you can start as" is `setup.playable_harvesters`, and a client filtering
+        # the card list by `type` would offer the four `*_root_induced` forms as opponents -- a
+        # second, wrong copy of a rule the engine already answers. Added with the client's menu,
+        # which is the first thing that ever had to ask the question.
+        "harvesters": setup.playable_harvesters(),
         "keywords": keyword_records(registry),
         "cards": {card["id"]: entry(card) for card in sorted(cards, key=lambda c: c["id"])},
     }

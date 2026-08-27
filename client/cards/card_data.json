@@ -1,10 +1,93 @@
 {
   "$comment": "GENERATED FILE -- DO NOT EDIT. Produced by engine/tools/gen_card_data.py from shared/cards/ and shared/protocol/keywords.json; engine/tests/test_card_data.py fails if it is out of date. Holds the PRINTED card only -- what never changes during a game. Live state arrives on the wire and is drawn over the top. The `row` and `glyph` on each effect are DERIVED by aedyn_climb.frame.frame_row, the single implementation of Q30's row rule; the client is handed the answer rather than deriving it a second time (Q54).",
-  "version": 2,
+  "version": 5,
   "row_order": [
     "permanent",
     "once_per_turn",
     "spend"
+  ],
+  "starter_pools": {
+    "forest": [
+      "provisions_forest",
+      "supersonic_beetle"
+    ],
+    "mountain": [
+      "chomper",
+      "provisions_mountain"
+    ],
+    "valley": [
+      "emberfox",
+      "provisions_valley"
+    ],
+    "water": [
+      "craxolobster",
+      "provisions_water"
+    ]
+  },
+  "bag_size": 10,
+  "default_bags": {
+    "forest": [
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "supersonic_beetle",
+      "supersonic_beetle",
+      "supersonic_beetle"
+    ],
+    "mountain": [
+      "chomper",
+      "chomper",
+      "chomper",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain"
+    ],
+    "valley": [
+      "emberfox",
+      "emberfox",
+      "emberfox",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley"
+    ],
+    "water": [
+      "craxolobster",
+      "craxolobster",
+      "craxolobster",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water"
+    ]
+  },
+  "harvesters": [
+    "bronn",
+    "butch",
+    "dalora",
+    "dan",
+    "doralu",
+    "eery",
+    "ember",
+    "frost",
+    "marco",
+    "nobb_apprentice",
+    "ricon",
+    "tharo"
   ],
   "keywords": {
     "DRAW": {
