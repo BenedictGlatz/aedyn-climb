@@ -10,13 +10,16 @@
 ##   the piece's ROTATION (see `BoardSpace.facing_basis`) -- and now that the face carries the
 ##   card's own attack chevrons, rotating the card points them the way the card really hits.
 ##
-## In particular there is still no attack and no remaining HP. The state carries `damage` and
-## `modifiers`; turning those into effective stats is `effective.stats()` and
-## `effective.remaining_hp()` in the engine -- base stats from the card JSON, plus every modifier,
-## minus damage. Summing modifiers here would be game logic in the client, which CLAUDE.md hard
-## rule 1 forbids, and it would be wrong the first time an aura changed underneath us. So the piece
-## prints the card's PRINTED stats and the raw `damage` beside them, and leaves the arithmetic
-## where the rules live.
+## **The stats a piece prints are the LIVE ones**, and that is protocol 2.5 rather than a change of
+## mind about hard rule 1. The client still does no arithmetic: `instance.effective` arrives on the
+## wire already summed -- base stats, every modifier, every aura, damage taken off -- because it is
+## exactly the sum the client may not do. Before it existed the piece printed the card's printed
+## stats and the raw `damage` beside them, which said nothing at all about a creature standing
+## under a +2/+0 aura.
+##
+## The face is baked with those numbers on it rather than having them drawn over the top, so there
+## is still ONE card renderer (Q54) and a live badge sits exactly where the printed one did. What
+## stays an overlay is what is not a number on the card: exhaustion dims the whole face.
 class_name CardPiece
 extends Node3D
 
@@ -145,14 +148,17 @@ func show_instance(inst: Dictionary) -> void:
 	_flags.text = "" if card_id == null else _flag_text(inst)
 
 	if card_id != null:
-		_apply_face(str(card_id), bool(inst.get("exhausted", false)))
+		# `effective` is absent for a card with no stats -- a Fruit set on a Consumer -- and an
+		# empty dictionary is what asks for the card exactly as printed.
+		_apply_face(str(card_id), bool(inst.get("exhausted", false)),
+			inst.get("effective", {}))
 
 
 ## Baking a face is asynchronous -- it renders through a SubViewport -- and a state rebuild frees
 ## every piece, so the node may be gone by the time the texture is ready. Hence the validity check
 ## rather than an assumption that `self` survived the await.
-func _apply_face(card_id: String, exhausted: bool) -> void:
-	var texture: Texture2D = await CardTextures.face(card_id)
+func _apply_face(card_id: String, exhausted: bool, live: Dictionary = {}) -> void:
+	var texture: Texture2D = await CardTextures.face(card_id, live)
 	if not is_instance_valid(self) or texture == null:
 		return
 	var material := _flat(Color.WHITE)
@@ -176,12 +182,10 @@ func _flat(colour: Color) -> StandardMaterial3D:
 	return material
 
 
-## What the wire says about this card right now, and nothing derived from it.
+## What the wire says about this card that the face cannot show.
+##
+## `damage` used to be printed here and no longer is: the heart now says how much HP is LEFT,
+## which is the same fact told the way a player reads it. Two of them would be one number said
+## twice, and a player would have to do the subtraction to check they agreed.
 func _flag_text(inst: Dictionary) -> String:
-	var parts: PackedStringArray = []
-	if bool(inst.get("exhausted", false)):
-		parts.append(tr("ui.label.exhausted"))
-	var damage: int = int(inst.get("damage", 0))
-	if damage > 0:
-		parts.append(tr("ui.label.damage").format({"damage": damage}))
-	return " ".join(parts)
+	return tr("ui.label.exhausted") if bool(inst.get("exhausted", false)) else ""

@@ -21,9 +21,18 @@
 ## * **frozen mid-drag.** Aiming a move is not reading a card, and the panel must never change
 ##   under a gesture.
 ##
-## No state and no rules: it is handed a card id, and card ids come from instances the state
-## already put somewhere. `point_at("")` is the "nothing under the pointer" case, and it empties
-## the panel like any other change.
+## **The panel is the card AS PRINTED, and what it is at right now goes UNDER it.** Two reasons,
+## and the first is not a preference: a face is baked once per card and worn by every copy of it
+## (`card_textures.gd`), so a panel showing one copy's damage would either need a bake of its own
+## or would be lying about the other three. The second is that the printed card is the reference --
+## it is what you check a rule against -- and a strip beneath it is where "and this one has been
+## hit" belongs. The board is where a card's live numbers are drawn ON it, since that is the copy
+## the player is pointing at.
+##
+## No state and no rules: it is handed a card id and, when the pointer is over a card in play, that
+## card's instance off the wire. Nothing here adds anything up -- `instance.effective` arrives
+## summed, because that sum is the engine's (hard rule 1). `point_at("")` is the "nothing under the
+## pointer" case, and it empties the panel like any other change.
 class_name Inspector
 extends Control
 
@@ -35,10 +44,20 @@ const DELAY := 0.2
 const HEIGHT_FRACTION := 0.46
 
 const MARGIN := 24.0
+const LIVE_FONT_SIZE := 20
+const LIVE_GAP := 8.0
+
+## The live line's ink, matching the badges on the board so the two read as one statement.
+const BELOW := CardBadges.BELOW
+const ABOVE := CardBadges.ABOVE
 
 var _card: TextureRect
+var _live: Label
 var _timer: Timer
 var _wanted: String = ""
+## The instance under the pointer, when it is a card in play. Empty for a card in hand, in a pile
+## or in the market: those are printed matter and have nothing live to say.
+var _wanted_instance: Dictionary = {}
 var _showing: String = ""
 var _frozen := false
 
@@ -59,6 +78,17 @@ func _ready() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_card)
 
+	# Under the card, and outlined for the same reason the phase bar is: this panel sits over a
+	# bright sky at the top of the frame and over the dark table lower down.
+	_live = Label.new()
+	_live.add_theme_font_size_override("font_size", LIVE_FONT_SIZE)
+	_live.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.07, 0.9))
+	_live.add_theme_constant_override("outline_size", 6)
+	_live.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_live.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_live)
+
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.wait_time = DELAY
@@ -70,10 +100,11 @@ func _ready() -> void:
 
 ## Point at a card. An empty id means the pointer is over nothing, and it empties the panel on the
 ## same delay -- see the note above about why that delay is on both directions.
-func point_at(card_id: String) -> void:
+func point_at(card_id: String, instance: Dictionary = {}) -> void:
 	if _frozen or card_id == _wanted:
 		return
 	_wanted = card_id
+	_wanted_instance = instance
 	if card_id == _showing:
 		# Back on the card already up -- from a gap crossed faster than the delay. Nothing to wait
 		# for and nothing to change, and stopping the timer is what cancels the pending blank.
@@ -99,10 +130,49 @@ func freeze(on: bool) -> void:
 
 func _on_settled() -> void:
 	_showing = _wanted
+	_live.text = "" if _showing == "" else _live_text(_wanted_instance)
 	if _showing == "":
 		_card.texture = null
 		return
 	_fill(_showing)
+
+
+## What this copy of the card is at, in words: how much HP is left of how much, and any stat that
+## is not what the card prints.
+##
+## The board shows the same thing in numbers and has no room to say more than one of them at a
+## time; here there is room for `Attack 2 (prints 0)`, which is what answers "why did that hit for
+## five". Read straight off `instance.effective` and the card's printed stats -- the comparison is
+## not arithmetic anybody could get wrong, and the sum that could be is already done.
+func _live_text(instance: Dictionary) -> String:
+	var live: Dictionary = instance.get("effective", {})
+	if live.is_empty():
+		return ""
+	var printed: Variant = Cards.card(_showing).get("stats")
+	if not (printed is Dictionary):
+		return ""
+
+	var parts: PackedStringArray = [tr("ui.live.hp").format({
+		"remaining": int(live["remaining_hp"]), "max": int(live["max_hp"])})]
+	for stat in [["attack", "ui.frame.attack"], ["movement", "ui.frame.movement"]]:
+		var value := int(live[stat[0]])
+		if value != int(printed[stat[0]]):
+			parts.append(tr("ui.live.changed").format({
+				"name": tr(stat[1]), "value": value, "printed": int(printed[stat[0]])}))
+	if bool(instance.get("exhausted", false)):
+		parts.append(tr("ui.label.exhausted"))
+
+	# The whole line takes the colour of the HP it starts with, because that is the number a player
+	# is looking for. The board's badges carry the per-stat detail.
+	_live.add_theme_color_override("font_color", _ink(
+		int(live["remaining_hp"]), int(printed["hp"])))
+	return " · ".join(parts)
+
+
+static func _ink(value: int, printed: int) -> Color:
+	if value < printed:
+		return BELOW
+	return ABOVE if value > printed else Color(0.86, 0.92, 1.0)
 
 
 ## The face, from the same renderer the board and the hand use (Q54: one implementation). Baking
@@ -126,3 +196,6 @@ func _resize() -> void:
 	offset_bottom = MARGIN + box.y
 	if _card != null:
 		_card.size = box
+	if _live != null:
+		_live.position = Vector2(0.0, box.y + LIVE_GAP)
+		_live.size = Vector2(box.x, float(LIVE_FONT_SIZE) * 3.0)

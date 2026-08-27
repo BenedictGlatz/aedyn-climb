@@ -163,6 +163,19 @@ func card_id_under(screen: Vector2) -> String:
 	return str(_last_state["instances"].get(row[index], {}).get("card_id", ""))
 
 
+## The instance under the pointer, as it arrived on the wire, or an empty dictionary.
+##
+## The board only, and deliberately: a card in hand, in a pile or in the market is printed matter
+## with nothing live about it, and this is what the inspector uses to decide whether it has a
+## second line to print at all.
+func instance_under(screen: Vector2) -> Dictionary:
+	var tile := tile_under(screen)
+	if tile == OFF_BOARD or _last_state.is_empty():
+		return {}
+	var iid: String = occupant_ids(_last_state).get(tile, "")
+	return _last_state.get("instances", {}).get(iid, {})
+
+
 ## Where a screen ray crosses a horizontal plane, or null when it never does.
 func _table_point(screen: Vector2, height: float) -> Variant:
 	var from := _camera.project_ray_origin(screen)

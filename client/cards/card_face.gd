@@ -24,6 +24,10 @@ extends Control
 static var chrome := true
 
 var _card_id := ""
+## `instance.effective` off the wire, or empty for the card as printed. Passed to the badges and
+## read nowhere else: what a card is AT is one line of the face, and everything else on it is
+## printed matter.
+var _live: Dictionary = {}
 var _card: Dictionary = {}
 
 var _frame: CardFrame
@@ -92,8 +96,9 @@ func _make_label(size_fraction: float, colour: Color) -> Label:
 
 ## Show a card by id. Unknown ids draw nothing rather than crashing a scene: a missing card means a
 ## stale bundle, which is a data problem to see and not a reason to take the board down.
-func show_card(card_id: String) -> void:
+func show_card(card_id: String, live: Dictionary = {}) -> void:
 	_card_id = card_id
+	_live = live
 	_card = Cards.card(card_id)
 	if is_node_ready():
 		_apply()
@@ -205,7 +210,7 @@ func _place_name_bar() -> void:
 	# sits in the top-right corner, and each finds its own place inside the card's rect.
 	_stats.position = Vector2.ZERO
 	_stats.size = size
-	_stats.show_card(_card)
+	_stats.show_card(_card, _live)
 
 	_cost.position = Vector2.ZERO
 	_cost.size = size

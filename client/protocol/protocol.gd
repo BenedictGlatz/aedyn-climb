@@ -16,7 +16,7 @@ extends RefCounted
 
 ## The contract version. The engine sends it on every state and expects it on every action; a
 ## mismatch must fail loudly rather than half-decode.
-const PROTOCOL_VERSION := "2.4"
+const PROTOCOL_VERSION := "2.5"
 
 ## The playing field, from rules_overview.md. Written here so the client never invents its own.
 const BOARD_WIDTH := 5

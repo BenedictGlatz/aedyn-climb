@@ -15,12 +15,12 @@
       "type": "string"
     },
     "protocol_version": {
-      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without. 2.3 adds `player.open_step`, because a Step is now entered with BEGIN_STEP and which one is open stopped being derivable from the board. 2.4 adds `prices`, because Q33 made what a card costs YOU a question the client could no longer answer by reading the number on the card.",
-      "const": "2.4"
+      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without. 2.3 adds `player.open_step`, because a Step is now entered with BEGIN_STEP and which one is open stopped being derivable from the board. 2.4 adds `prices`, because Q33 made what a card costs YOU a question the client could no longer answer by reading the number on the card. 2.5 adds `instance.effective`, which reverses Phase 5 step 6 for the same shape of reason: a card's remaining HP and its buffed attack are sums of base stats, modifiers and auras, and a client that computed one would be holding a rule.",
+      "const": "2.5"
     },
 
     "prices": {
-      "$comment": "What the player whose view this is would pay for each Observation slot, indexed [row][slot] -- so `prices[1][0]` is the cross-buy price of the first card in the OTHER row. Null for a slot with no card, and null for a card with no printed cost. THE WHOLE FIELD IS ABSENT from the god document, which has no viewer and therefore no answer: a price is a fact about a buyer and a slot, not about a card. Derived, and on the wire anyway, which is the opposite of what was decided for effective stats in Phase 5 step 6 -- so the difference is worth stating. A card's stats are drawn ON the card and the client shows what is printed there, with damage over the top; a price is a TERM of a purchase and is printed nowhere, because it depends on who is buying. Since Q33 it is not even arithmetic the client could do: the cross-buy surcharge is waived for a card of the buyer's own faction, and a client adding 1 to the opponent's row would be restating a rule it is not allowed to hold (CLAUDE.md hard rule 1). The alternative was showing the printed cost and letting the greyed-out state carry affordability, which is what the client did before this field and which told a player the wrong number.",
+      "$comment": "What the player whose view this is would pay for each Observation slot, indexed [row][slot] -- so `prices[1][0]` is the cross-buy price of the first card in the OTHER row. Null for a slot with no card, and null for a card with no printed cost. THE WHOLE FIELD IS ABSENT from the god document, which has no viewer and therefore no answer: a price is a fact about a buyer and a slot, not about a card. Derived, and on the wire anyway. That was the exception when this field was added and it is the rule since 2.5, which put `instance.effective` beside it on reasoning of the same shape. What still makes a price its own case is that it is a TERM of a purchase rather than a fact about a card: it is printed nowhere, and it depends on WHO IS BUYING, which is why it hangs off the document rather than off the card it prices. Since Q33 it is not even arithmetic the client could do: the cross-buy surcharge is waived for a card of the buyer's own faction, and a client adding 1 to the opponent's row would be restating a rule it is not allowed to hold (CLAUDE.md hard rule 1). The alternative was showing the printed cost and letting the greyed-out state carry affordability, which is what the client did before this field and which told a player the wrong number.",
       "type": "array",
       "minItems": 2,
       "maxItems": 2,
@@ -238,6 +238,24 @@
           "type": "integer",
           "minimum": 0
         },
+        "effective": {
+          "$comment": "What this card is actually at right now: base stats plus every modifier and every aura, with damage taken off the HP. **View-only, and present exactly on the field cards that HAVE stats** -- a Fruit set on a Consumer has none, and zeroes would be a claim rather than an absence. Absent from the god document, like `prices`, and for a reason of the same kind: it is DERIVED, a view is rebuilt from that document every time one is sent and so cannot drift, where a copy living in the state itself is one more thing every `apply` would have to remember to update. It does not replace `damage` above it -- Q10's rule that damage is MARKED rather than subtracted is what makes a changing maximum harmless, and this is the reading, not the record. Phase 5 step 6 decided against putting it on the wire and step 11 reversed that: `remaining_hp` is precisely the sum a client may not do (hard rule 1), and until it was here a creature under a +2/+0 aura printed 3, hit for 5, and said so nowhere on the table.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["attack", "movement", "max_hp", "remaining_hp"],
+          "properties": {
+            "attack": { "type": "integer", "minimum": 0 },
+            "movement": { "type": "integer", "minimum": 0 },
+            "max_hp": {
+              "$comment": "The CURRENT maximum, which a buff, an aura or a transformation moves.",
+              "type": "integer"
+            },
+            "remaining_hp": {
+              "$comment": "That maximum less marked damage. Not clamped: it is negative between a hit landing and the state-based checks running, and Q9's cap is a rule about dying rather than about this number.",
+              "type": "integer"
+            }
+          }
+        },
         "summoned_this_turn": { "type": "boolean" },
         "moved_this_turn": {
           "$comment": "Q56. Movement is calculated all at once rather than tile by tile (rules_overview.md), so a card's Movement Step is one MOVE and this says whether it has been taken. Without it nothing stopped a creature walking its full movement, then walking it again -- the `steps_used.movement` flag is per PLAYER and cannot answer a question about one card.",
@@ -286,6 +304,7 @@
                 { "required": ["facing"] },
                 { "required": ["exhausted"] },
                 { "required": ["damage"] },
+                { "required": ["effective"] },
                 { "required": ["moved_this_turn"] },
                 { "required": ["attacks_used"] }
               ]

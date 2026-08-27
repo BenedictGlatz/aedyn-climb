@@ -69,8 +69,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_aim_at(_board.tile_under(event.position))
 		else:
 			# Pointing at nothing leaves the last card up, so this is called on every motion
-			# rather than only over a card -- the inspector is what decides to keep it.
-			_inspector.point_at(_board.card_id_under(event.position))
+			# rather than only over a card -- the inspector is what decides to keep it. The
+			# instance goes with the id, so a card in play can be shown what it is AT as well as
+			# what it prints; a market card answers with an empty dictionary and gets neither.
+			_inspector.point_at(_board.card_id_under(event.position),
+				_board.instance_under(event.position))
 		return
 	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return

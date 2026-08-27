@@ -79,7 +79,7 @@ rather than a list copied into this file that then falls behind it. Today that i
 `pytest jsonschema openpyxl pillow`; if your pip is older than 25.1 it has no `--group`, so
 install those four by name and check back here when a test starts erroring on an import.
 
-488 tests, and a green run should report **no skips**. Two things cause a skip and neither is
+491 tests, and a green run should report **no skips**. Two things cause a skip and neither is
 optional: **Godot not on PATH** (step 5) skips the GDScript-side checks, and **Pillow missing**
 skips `test_frame_art.py`, which is the guard that re-derives the card frame's geometry from the
 PNG. A missing test dependency does not fail — it disappears, which is why the "no skips" line is
@@ -254,9 +254,18 @@ is the opponent's.
   together afterwards; where two of yours fire at once you click them in the order you want them
   to happen.
 
+**What a card is at, versus what it prints.** A card on the board shows its LIVE numbers: the
+heart is how much HP is left, and a stat that is not what the card printed is ringed -- red below,
+green above. So a damaged creature counts down on its own heart, and one standing under a buff
+says so where you are already looking. The engine sends those numbers; the client never adds
+anything up.
+
 **Reading a card.** Hover anything face up -- a creature, a card in hand, a card in the market --
 and it appears full size on the right after a moment. Point somewhere else and it goes, so what is
 on the right is always what is under your pointer. It holds still while you are dragging.
+
+The panel is always the card **as printed** -- it is what you check a rule against. For a card in
+play, the line under it says what that copy is at: `HP 3/4 · Attack 2 (prints 0) · exhausted`.
 
 **Nothing lights when the engine offered nothing.** A dark board and a hand of dimmed cards is the
 correct picture for the seat that may not act -- see `client/board/targets.gd`, which reads tiles

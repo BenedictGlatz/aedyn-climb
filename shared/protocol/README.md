@@ -75,11 +75,27 @@ card of the buyer's own faction.**
   `[row][slot]`. Absent from the god document, which has no viewer -- a price is a fact about a
   buyer and a slot, not about a card.
 
-Derived data on the wire, which is the opposite of what Phase 5 step 6 decided for effective
-stats, so the difference is worth keeping in mind. A card's stats are printed **on the card**, and
-the client draws what is printed there with damage over the top. A price is printed nowhere: it
-depends on who is buying, and since Q33 it is not arithmetic a client could do at all without
-holding the rule (hard rule 1).
+Derived data on the wire. That was the exception when it was added and 2.5 made it the rule.
+
+## What 2.5 changed (Phase 5 step 11)
+
+One field, and it **reverses a decision** rather than following one: **`instance.effective`**, what
+a card on the field is actually at -- `attack`, `movement`, `max_hp` and `remaining_hp`, with every
+modifier and every aura in and damage taken off.
+
+Phase 5 step 6 decided the other way: a card prints its printed stats and the client draws `damage`
+over the top, because summing base stats, modifiers and auras in GDScript would be rules in the
+client. That reasoning still holds -- which is exactly why the sum has to arrive already done. It
+took a board to see the cost: remaining HP, the number a player most wants, was the one number
+nobody could show, and a creature under a +2/+0 aura printed 3, hit for 5, and said so nowhere.
+
+Two things about the shape, both deliberate:
+
+- **View-only, like `prices`.** It is derived, and a view is rebuilt from the god document every
+  time one is sent, so it cannot drift from what it is derived from. In the state the engine
+  mutates it would be a second copy of the truth for every `apply` to remember.
+- **`damage` stays.** Q10's rule is that damage is MARKED rather than subtracted, which is what
+  makes a changing maximum harmless. `effective` is the reading; `damage` is the record.
 
 ## Changing something here
 

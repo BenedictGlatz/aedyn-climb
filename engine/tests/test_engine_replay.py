@@ -20,7 +20,7 @@ import pytest
 
 import boards
 import aedyn_climb as ac
-from aedyn_climb import board, setup, state as st
+from aedyn_climb import board, cards, effective, setup, state as st
 from conftest import assert_valid
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
@@ -29,6 +29,11 @@ GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 #: `reshuffle`'s seed was re-picked when the board turned out to be 5x6 rather than 6x5:
 #: on the corrected geometry the old one ended before the Aedyn ever cycled, and a fixture
 #: that no longer covers the thing it exists for is worse than no fixture.
+
+#: A creature with printed stats worth buffing, for the view test below. The same card
+#: `test_engine_turn.py` uses for Q9, and for the same reason: it is a plain 2-line creature.
+LINE_2 = "supersonic_beetle"
+
 GOLDEN_GAMES = [
     ("opening", 20260820, ("nobb_apprentice", "bronn"), 0, 11, 60),
     ("reshuffle", 161803, ("ember", "tharo"), 1, 7, 900),
@@ -172,6 +177,57 @@ def test_a_hidden_zone_names_no_instances(viewer: int) -> None:
     hidden = set(state["aedyn"]) | set(state["players"][0]["deck"]) \
         | set(state["players"][1]["deck"]) | set(state["players"][1 - viewer]["hand"])
     assert not (hidden & set(seen["instances"]))
+
+
+@pytest.mark.parametrize("viewer", [0, 1])
+def test_a_view_answers_the_sums_a_client_may_not_do(state_validator, viewer: int) -> None:
+    """Protocol 2.5. `remaining_hp` is base HP plus every modifier and every aura, less damage --
+    the arithmetic hard rule 1 keeps out of the client, and the number a player most wants to see.
+
+    The board is contrived rather than an opening, because an opening has no modifiers on it and
+    would pass with the additions left out entirely. Checked against `effective` itself, which is
+    the point: the field is that function's answer, carried to a client that cannot call it.
+    """
+    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(LINE_2, (2, 3))])
+    buffed = boards.find(state, LINE_2)
+    st.instance(state, buffed)["modifiers"] = [
+        {"source": buffed, "duration": "END_OF_TURN",
+         "stats": {"attack": 2, "hp": 3, "movement": 0}}
+    ]
+    st.instance(state, buffed)["damage"] = 1
+
+    seen = ac.view(state, viewer)
+    assert_valid(state_validator, seen)
+
+    for iid, inst in seen["instances"].items():
+        if inst["zone"] != "field":
+            assert "effective" not in inst, "a card off the field is at nothing in particular"
+            continue
+        if cards.card(st.card_id(state, iid))["stats"] is None:
+            assert "effective" not in inst, "a Fruit has no stats, which is not a stat of zero"
+            continue
+        assert inst["effective"] == {
+            "attack": effective.stats(state, iid)["attack"],
+            "movement": effective.stats(state, iid)["movement"],
+            "max_hp": effective.max_hp(state, iid),
+            "remaining_hp": effective.remaining_hp(state, iid),
+        }
+
+    # The one card the fixture exists for: printed stats would say none of this.
+    shown = seen["instances"][buffed]["effective"]
+    printed = cards.card(st.card_id(state, buffed))["stats"]
+    assert shown["attack"] == printed["attack"] + 2
+    assert shown["max_hp"] == printed["hp"] + 3
+    assert shown["remaining_hp"] == shown["max_hp"] - 1
+
+
+def test_the_god_document_carries_no_effective_stats(state_validator) -> None:
+    """It is derived, so it lives only where it is rebuilt from scratch. In the state the engine
+    mutates it would be a second copy of the truth that every `apply` has to remember, which is
+    the mistake the board itself avoids by being derived from instances rather than stored."""
+    state = ac.new_game(20260820)
+    assert_valid(state_validator, state)
+    assert not any("effective" in inst for inst in state["instances"].values())
 
 
 # --- the golden files ---------------------------------------------------------------------------

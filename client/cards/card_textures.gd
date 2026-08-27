@@ -5,10 +5,14 @@
 ## kept -- so the board, the market piles and any later hand UI all show the SAME renderer's
 ## output, which was the point of Q54 choosing one implementation over two.
 ##
-## **Caching is safe because a printed face never changes.** Nothing on it comes from game state:
-## name, cost, printed stats, patterns and rows are all card data. Damage and exhaustion are drawn
-## over the top by `card_piece.gd` and never reach this. So one bake per card id lasts the session,
-## and the cache is only cleared when the dev frame toggle changes what a face looks like.
+## **Caching is safe because a face is decided entirely by what it is asked for.** Almost all of a
+## card is printed matter -- name, cost, patterns, rows -- and never changes during a game, so one
+## bake per card id lasts the session. The exception is a card on the BOARD, which since protocol
+## 2.5 prints what it is actually at rather than what it printed at the printers, so the key is the
+## card id AND those numbers. A creature that is buffed, hit, and healed back costs three bakes and
+## then never another, which is the shape of thing this cache is for. Exhaustion is still drawn
+## over the top by `card_piece.gd` and never reaches here: it dims the whole card rather than
+## changing anything on it.
 ##
 ## Only the cards actually seen are ever baked -- a game shows a couple of dozen of the
 ## seventy-three -- which is what keeps this from being a texture budget.
@@ -23,14 +27,18 @@ static var _host: Node = null
 ##
 ## Returns null when the card is unknown, which is a stale bundle rather than a reason to stop:
 ## the caller falls back to a blank face.
-static func face(card_id: String) -> Texture2D:
-	if _cache.has(card_id):
-		return _cache[card_id]
+static func face(card_id: String, live: Dictionary = {}) -> Texture2D:
+	# The whole key, so a damaged copy and a healthy one are two entries and never each other's.
+	# JSON rather than a hand-built string: the dictionary comes off the wire and its shape is the
+	# protocol's business, so anything that gets added to it keys itself.
+	var key := card_id if live.is_empty() else card_id + "|" + JSON.stringify(live)
+	if _cache.has(key):
+		return _cache[key]
 	if not Cards.has(card_id):
 		return null
 
-	var texture := await _render(card_id)
-	_cache[card_id] = texture
+	var texture := await _render(card_id, live)
+	_cache[key] = texture
 	return texture
 
 
@@ -40,7 +48,7 @@ static func clear() -> void:
 	_cache.clear()
 
 
-static func _render(card_id: String) -> Texture2D:
+static func _render(card_id: String, live: Dictionary = {}) -> Texture2D:
 	var tree := Engine.get_main_loop() as SceneTree
 	var stage := _stage(tree)
 	# The stage is parented with `call_deferred`, so on the very first bake it is not in the tree
@@ -65,7 +73,7 @@ static func _render(card_id: String) -> Texture2D:
 	face.size = Vector2(viewport.size)
 	viewport.add_child(face)
 	stage.add_child(viewport)
-	face.show_card(card_id)
+	face.show_card(card_id, live)
 
 	# Two frames: one for the layout to settle -- the row text only measures itself once the
 	# container has given it a width -- and one for the settled face to actually be drawn.

@@ -376,6 +376,8 @@ ui.frame.hp,HP
 ui.frame.movement,Movement
 ui.frame.cost,Cost in Root
 ui.frame.face_down,Face down
+ui.live.hp,HP {remaining}/{max}
+ui.live.changed,{name} {value} (prints {printed})
 ui.row.own,your Observation
 ui.row.cross,the opponent's Observation
 ui.action.move,move {card} via {path}

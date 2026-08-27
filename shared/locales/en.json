@@ -527,6 +527,10 @@
   "ui.frame.cost": "Cost in Root",
   "ui.frame.face_down": "Face down",
 
+  "$comment.live": "What a card in play is AT, under the inspector's printed copy (protocol 2.5). The board draws these as numbers on the card itself; this is where there is room to say what the card PRINTS as well, which is what answers \"why did that hit for five\".",
+  "ui.live.hp": "HP {remaining}/{max}",
+  "ui.live.changed": "{name} {value} (prints {printed})",
+
   "ui.row.own": "your Observation",
   "ui.row.cross": "the opponent's Observation",
 

@@ -12,7 +12,7 @@
     "$comment": { "type": "string" },
     "protocol_version": {
       "$comment": "The same number state.json and action.json carry, checked by a test. One version names all three contracts, because a client that can read a state and not an action is broken in a way a second version number would only hide.",
-      "const": "2.4"
+      "const": "2.5"
     },
     "message": { "$ref": "#/$defs/message" }
   },

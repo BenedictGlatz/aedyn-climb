@@ -1,6 +1,6 @@
 {
-  "$comment": "Player 1's view of state_opening.json. Both deck orders and the Aedyn are counts, the other player's hand is a count, and the instances behind those counts are not in the map at all -- listing the ids would let a card be followed through a reshuffle. Everything face up at a physical table is here, including the opponent's Observation and both Harvesters.",
-  "protocol_version": "2.4",
+  "$comment": "Turn 1, player 0 part-way through their Action Phase. The whole Aedyn is here, expanded from `copies` and shuffled -- 80 cards, six of them face up in the two Observations. Player 1 has not had a turn yet, so their hand is empty and their bag is untouched, which is what an opening actually looks like rather than a symmetric board.",
+  "protocol_version": "2.5",
   "perspective": 1,
   "prices": [
     [
@@ -73,7 +73,13 @@
       "damage": 0,
       "moved_this_turn": false,
       "attacks_used": 0,
-      "transformed": false
+      "transformed": false,
+      "effective": {
+        "attack": 2,
+        "movement": 1,
+        "max_hp": 5,
+        "remaining_hp": 5
+      }
     },
     "p1_harvester": {
       "card_id": "bronn",
@@ -89,7 +95,13 @@
       "damage": 0,
       "moved_this_turn": false,
       "attacks_used": 0,
-      "transformed": false
+      "transformed": false,
+      "effective": {
+        "attack": 1,
+        "movement": 1,
+        "max_hp": 5,
+        "remaining_hp": 5
+      }
     }
   },
   "players": [

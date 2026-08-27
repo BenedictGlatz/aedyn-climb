@@ -745,8 +745,12 @@ judgement; nothing else can do them.
 10. - [x] **Chain / priority window UI** — the part players will find confusing, and the part the
         protocol reserved shape for since Phase 2. Both done-conditions met, and the second one
         needed a tool: see below.
-11. - [ ] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
-        socket. *Done when:* a game reaches a winner without touching the terminal.
+11. - [~] **Hotseat, end to end** — owner plays a full game. Not a mode: two JOINs down one
+        socket. *Done when:* a game reaches a winner without touching the terminal. **Two client
+        windows against one server already play a whole game**, so what is left is the two
+        actions with no tile to be dropped on -- the refresh valve and exhausting a card for Root
+        -- and the question in step 6's write-up about whether this should be the greedy bot
+        rather than a second seat. Protocol **2.5** landed here: see below.
 12. - [ ] **Web export, verified in a browser.** Compatibility renderer only.
         *Done when:* the exported build plays a full hotseat game in a browser.
 13. - [ ] **Network**: one seat per connection, two machines. The server already cannot tell the
@@ -777,7 +781,9 @@ skill, so the camera stays high enough to count tiles between two cards.
 
 **Two things the renderer had to decide, both forced by hard rule 1:**
 
-- **No attack and no remaining HP on a piece.** The state carries `damage` and `modifiers`;
+- **No attack and no remaining HP on a piece.** *(Reversed in step 11 -- protocol 2.5 puts the sum
+  on the wire. The reasoning below is why it had to be the ENGINE that did it.)* The state carries
+  `damage` and `modifiers`;
   turning those into effective stats is `effective.stats()` and `effective.remaining_hp()` — base
   stats from the card JSON, plus every modifier, minus damage. Summing modifiers in GDScript would
   be rules in the client. The piece shows what the wire actually says, and **step 7 inherits the
@@ -1129,6 +1135,48 @@ into is a question nobody has tested.
 the arguments, their documentation and `--shot` moved to `cli.gd`. The split is by kind rather
 than by size -- `cli.gd` knows what an argument is called, `gestures.gd` knows what a gesture
 does, and `main.gd` keeps the wiring and the WHEN.
+
+### Step 11: the one sum a client may not do, and the decision it reversed
+
+Found by playing, which is what step 11 is for: **nothing on the board said how much HP anything
+had left.** The piece printed the card's printed stats with `2 damage` written under it, and a
+player had to do the subtraction -- when they could, since a creature under an aura has a maximum
+that is not the printed one either.
+
+**Step 6 decided this deliberately and step 11 reverses it.** The reasoning has not changed and is
+exactly why the engine had to be the one to answer: remaining HP is base HP plus every modifier
+plus every aura less damage, and a client computing it would be holding a rule (hard rule 1). What
+step 6 could not see from a board with nothing on it is that this makes it the ONE number a player
+most wants and the one nobody could show. Protocol **2.5** puts `instance.effective` on the wire --
+attack, movement, the current maximum and how much is left.
+
+**View-only, like `prices`.** A view is rebuilt from the god document every time one is sent, so a
+derived field there cannot drift; the same field in the state the engine mutates is a second copy
+of the truth for every `apply` to remember. That is the mistake the board itself avoids by being
+derived from instances rather than stored beside them -- and it cost the golden replays nothing but
+the version string, because the god document did not change at all.
+
+**The face is baked with the live numbers rather than having them drawn over it.** One card
+renderer (Q54) still, and a live badge therefore sits exactly where the printed one did instead of
+beside it. The cache key grew from the card id to the card id AND those numbers, which is what
+keeps a damaged copy and a healthy one from being each other.
+
+**A changed stat is ringed as well as recoloured** -- red below what the card prints, green above.
+The third time this board has had to learn that colour alone does not survive the size and the
+angle a card is read at, after the tiles in step 9 and the chips in 9a.
+
+**The inspector keeps the printed card and grows a line under it**: `HP 3/4 · Attack 2 (prints 0) ·
+exhausted`. Not a preference -- a face is baked once per card and worn by every copy, so a panel
+showing one copy's damage would be lying about the other three. It is also the right split: the
+printed card is what you check a rule against, and what THIS copy is at belongs beside it. That
+line is where there is room to say both numbers, which is what answers *why did that hit for five*.
+
+**One thing found on the way and not fixed**, because it is neither new nor mine: the single-card
+gallery render (`--gallery --card=`) is **timing-sensitive**. With identical layout inputs -- same
+size, same `text_width`, same computed font size, same two lines -- two runs produce two different
+pictures, one with the name's second line inside the bar and one with it dropped below. It happens
+on unmodified `card_face.gd` too; adding a `print` to the layout is enough to flip it. Worth
+knowing before anybody trusts a one-card screenshot as a regression check.
 
 ### Three ways the same gesture failed, none of them the gesture
 
