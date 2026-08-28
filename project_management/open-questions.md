@@ -21,6 +21,7 @@ numbers ascend within a group but not across the file.
 | D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 | F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
+| G. Engine rules, from Phase 6 | Q63 – Q64 | **A balance pass.** Both were found by measuring, both are load-bearing today, and neither can be answered by more data. |
 
 ---
 
@@ -205,3 +206,92 @@ derivation must not be written a second time in GDScript without a test pinning 
 one, and the locale files need a generator into Godot's own translation format.
 
 **Group E is now empty.**
+
+---
+
+## G. Engine rules, raised in Phase 6
+
+- [ ] **Q63 — A dead Harvester is drained like a creature, and Conqueror can then decay it.**
+
+      Found by the owner, reading the end state of a Tharo mirror: `p0_harvester` sat in the
+      **Drained Zone** and `p1_harvester` in the **Decay Zone**. Neither is a place a Harvester
+      should ever be.
+
+      **What the engine does.** `checks._deaths` sweeps everything on the field at 0 remaining HP
+      and calls `zones.drain` on it, with no exception for a Harvester -- and `zones.drain`
+      describes itself as "soft removal: the card is back on the owner's next reshuffle". The
+      asymmetry between the two zones is Conqueror: `checks.py` states that "Conqueror is written
+      as an `ON_DRAIN` trigger that upgrades the drain to a decay", so a keyword written for
+      killing creatures fired on a Harvester's death and moved it on to Decay.
+
+      **What the rules say.** Nothing. `rules_overview.md` gives the win condition as "The
+      opponent's Harvester reaches 0 HP" and says nothing about the card going anywhere, because
+      at a physical table it does not -- the game simply ends and the Harvester stays where it is.
+
+      **How much it bites today: less than it looks, but it is load-bearing in three places.**
+      `state.player_to_act` returns `None` the moment a winner is recorded, so the game always
+      ends and a drained Harvester is never actually reshuffled into a deck. What is real:
+
+      - **The client can show it.** A Drained Zone is public and the pile browser opens it, so a
+        finished game displays a Harvester sitting in a pile.
+      - **The win condition is coupled to the zone move.** `checks._is_down` uses "no longer on
+        the field" as its evidence that a Harvester died, precisely because the death sweep has
+        already moved it. Fixing the drain therefore means fixing `_is_down` in the same commit.
+      - **Conqueror interacts with a game-ending event.** Nobody designed that, and in a mutual
+        kill it decides which pile a Harvester ends in.
+      - **`state.json` permits it**, so no test would catch a regression.
+
+      **It is also how the mutual-kill tiebreak became reachable.** Both Harvesters die in one
+      sweep, both are drained, `_is_down` is true for both, and `_winner`'s two-down branch --
+      which carries the comment "nothing in the set can actually produce this today" -- decides
+      the game. It fires in **4.2% of all greedy games and 67 of 69 Tharo mirrors**. That half is
+      Q64.
+
+      > **Recommendation:** a Harvester at 0 HP **stays on the field** and the game ends. There is
+      > a precedent for a card leaving without entering a zone -- Q20 ruled that a token "ceases
+      > to exist entirely, not drained, not decayed" -- but staying put is closer to what a table
+      > does, keeps the final board readable in the client, and makes `_is_down` a plain HP check
+      > rather than an inference from a zone. Whichever is chosen, `state.json` should then forbid
+      > a `harvester` in `drained` or `decay`, the same way Q20's field-only rule for tokens is
+      > pinned by a test that reads `shared/cards/`.
+
+- [ ] **Q64 — Both Harvesters dying at once is common, and the tiebreak was written for a case
+      believed impossible.**
+
+      `checks._winner` awards a mutual kill to the player who was **not** active, on the reasoning
+      that "the player whose turn it is loses, since they chose the action that did it". The
+      comment beside it says "nothing in the set can actually produce this today". That is false,
+      and by a wide margin.
+
+      Measured over greedy self-play on the current card set:
+
+      | | mutual Harvester kills |
+      |---|---|
+      | all games | 60 / 1,440 (**4.2%**) |
+      | mirrors | 28 / 120 (23%) |
+      | the Tharo mirror alone | **67 / 69 (97%)** |
+
+      The mechanism is retaliation. The greedy bot walks its Harvester at the enemy and strikes;
+      the exchange kills both; the tiebreak hands the win to the defender. In a mirror the two
+      sides are identical, so **the entire matchup is decided by who attacks first** -- which is
+      why the Tharo and Marco mirrors sit at 4.3% for seat 0 while the slow mirrors sit near 50%.
+
+      This also corrects a Phase 4 conclusion. "First-player advantage is not visible: 50.1%
+      random, 52.0% greedy" is an **average of very large effects in both directions** -- the
+      mirror diagonal runs from 4.3% to 71.0%. The aggregate was not wrong, but it was read as
+      "there is no first-player effect" when what it actually says is "the effects cancel".
+
+      **The reason this is a rules question and not a bug.** The tiebreak may well be the right
+      rule -- punishing the aggressor for a trade they initiated is defensible, and it is what
+      most games do. What is not defensible is that it was adopted as a formality for a case
+      nobody expected, and is now deciding matchups. It deserves to be chosen on its merits.
+
+      > **Recommendation:** keep the rule and write down that it is real, but re-measure once
+      > `attack` and retaliation are looked at. A mirror decided 95/5 by who moves first is a
+      > statement about the combat maths rather than about the tiebreak: if striking an equal
+      > defender is always losing, then the first player is in zugzwang in every symmetric
+      > position, which is a deeper problem than the tiebreak that reports it. Note that both
+      > numbers come from the greedy bot, which walks its Harvester into combat; a player who
+      > would not do that may never reach the situation at all.
+
+---
