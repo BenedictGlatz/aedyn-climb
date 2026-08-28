@@ -1,500 +1,358 @@
 {
   "$comment": "English display strings. Referenced by key from shared/protocol/keywords.json and (from Phase 1 onward) card JSON. Per CLAUDE.md's i18n rule, no user-facing string is ever hardcoded in Python or GDScript. Target locales: en, de.",
-
   "keyword.draw.name": "Draw",
   "keyword.draw.text": "Draw X cards from your Sproutbag.",
-
   "keyword.enter.name": "Enter",
   "keyword.enter.text": "When this card enters the field, the given effect is triggered.",
-
   "keyword.exhaust.name": "Exhaust",
   "keyword.exhaust.text": "An exhausted card cannot move, declare attacks, retaliate, or activate effects until the end of its active turn, and projects no range for any other card's effect. Becoming exhausted during a strike does not remove the retaliation from that exchange. Only its controller exhausting it triggers its own exhaust effect.",
-
   "keyword.frenzy.name": "Frenzy",
   "keyword.frenzy.text": "The given effect triggers if this card kills an opponent's creature.",
-
   "keyword.in_range.name": "In Range",
   "keyword.in_range.text": "Within this card's attack range; for a Harvester, within its summoning range. An exhausted card has no range: it is out of range of everything, and projects none for other cards' effects.",
-
   "keyword.nearby.name": "Nearby",
   "keyword.nearby.text": "One tile away from this card in any of the eight directions, diagonals included.",
-
   "keyword.scout.name": "Scout",
   "keyword.scout.text": "Reveal X cards from the Aedyn. Choose one; the others decay. Let one card in your own Observation decay, and put the chosen card in your Observation.",
-
   "keyword.strike.name": "Strike",
   "keyword.strike.text": "Whenever this card attacks, chain the given effect.",
-
   "keyword.swift.name": "Swift",
   "keyword.swift.text": "This card enters the field unexhausted.",
-
   "keyword.breakthrough.name": "Breakthrough",
   "keyword.breakthrough.text": "If this creature deals more damage to an opponent's creature than that creature's remaining HP, deal the excess damage to the opponent's Harvester.",
-
   "keyword.conqueror.name": "Conqueror",
   "keyword.conqueror.text": "If this creature drains an enemy creature during your turn, that creature decays instead. You must then move this creature onto the vacated tile. Counts as Moved by Effect.",
-
   "keyword.dive.name": "Dive",
   "keyword.dive.text": "Deal X damage to your Harvester. This card becomes untargetable by attacks and effects this turn and cannot attack; if it had attacked, that attack is cancelled. This is a Quick Effect.",
-
   "keyword.fly.name": "Fly",
   "keyword.fly.text": "This card can move over other cards. Does not count as Moved by Effect.",
-
   "keyword.jump.name": "Jump",
   "keyword.jump.text": "This card can move onto one of your own unexhausted cards and then into that card's attack range, landing only on a free tile. It may move over other cards. Counts as Moved by Effect.",
-
   "keyword.lie_in_wait.name": "Lie in Wait",
   "keyword.lie_in_wait.text": "Whenever an opponent's creature moves or is moved into this card's range, the given effect triggers. Does not trigger if that creature was already in range.",
-
   "keyword.mobilize.name": "Mobilize",
   "keyword.mobilize.text": "Instead of draining this card when you take it from the Observation, put it on top of your deck.",
-
   "keyword.push.name": "Push",
   "keyword.push.text": "If possible, move the target creature X tiles directly away from the card using this effect.",
-
   "keyword.shoot_high.name": "Shoot High",
   "keyword.shoot_high.text": "This card can attack over other units.",
-
   "keyword.swap.name": "Swap",
   "keyword.swap.text": "Exchange tiles with the target card. Only usable if no card stands between them, unless this card has Shoot High. Counts as Moved by Effect for both cards.",
-
   "keyword.symbiosis.name": "Symbiosis",
   "keyword.symbiosis.text": "This card counts as a card with Symbiosis. If an effect is given, it triggers while another card with Symbiosis is nearby.",
-
   "keyword.taunt.name": "Taunt",
   "keyword.taunt.text": "While this card is a legal target for another card's attack, that card must attack this one. A card facing two of them cannot attack at all.",
-
   "keyword.teleport.name": "Teleport",
   "keyword.teleport.text": "Move the target card to the given location. With no target, this card teleports itself; with no location, the card moves to a free tile nearby.",
-
   "keyword.venomous.name": "Venomous",
   "keyword.venomous.text": "Any combat damage this card deals to a creature is enough to kill it. The damage must be greater than zero.",
-
   "keyword.whirl.name": "Whirl",
   "keyword.whirl.text": "Turn the target card's attack pattern upside down, as though the card were rotated 180 degrees, until end of turn.",
-
   "keyword.blind_spot.name": "Blind Spot",
   "keyword.blind_spot.text": "This card cannot attack at range 1. Because retaliation requires both creatures to be in range of each other, a card with Blind Spot struck from an adjacent tile cannot retaliate.",
-
   "keyword.heal.name": "Heal",
   "keyword.heal.text": "Remove X damage from the target card. Damage is removed, never added above the card's maximum HP.",
-
   "keyword.drain.name": "Drain",
   "keyword.drain.text": "Put the target card into its owner's Drained Zone. A card drained from the field leaves play but returns to the deck on the next reshuffle.",
-
   "keyword.decay.name": "Decay",
   "keyword.decay.text": "Put the target card into the Decay Zone. Decayed cards are out of the game and never return.",
-
   "keyword.untap.name": "Untap",
   "keyword.untap.text": "The target card is no longer exhausted.",
-
   "keyword.absorb.name": "Absorb",
   "keyword.absorb.text": "Prevent up to X damage that would be dealt to the target. With no amount given, prevent all of it.",
-
   "keyword.summon.name": "Summon",
   "keyword.summon.text": "Put the named card onto the field at the given location. With no location given, it enters within your Harvester's summoning range.",
-
   "keyword.observe.name": "Observe",
   "keyword.observe.text": "Take X cards from the Observation without paying their Root cost.",
-
   "keyword.move_diagonally.name": "Move Diagonally",
   "keyword.move_diagonally.text": "This card may also move diagonally. A diagonal step costs 1 movement point, and may be taken even if the two tiles beside it are occupied.",
-
   "keyword.move.name": "Move",
   "keyword.move.text": "Move the target card to the given tile. Counts as Moved by Effect.",
-
   "keyword.moved_by_effect.name": "Moved by Effect",
   "keyword.moved_by_effect.text": "Movement caused by an effect rather than by the Movement Step. It does not consume the Movement Step, and it is what Lie in Wait means by a creature being moved into range.",
-
   "keyword.modify_stats.name": "Stat Modifier",
   "keyword.modify_stats.text": "Change the target's Attack, HP and Movement by the given amounts, for the given duration. Written on cards as +X/+Y/+Z.",
-
   "keyword.immovable.name": "Immovable",
   "keyword.immovable.text": "This card cannot be moved by effects.",
-
   "keyword.hurt.name": "Hurt",
   "keyword.hurt.text": "If this card takes damage, the given effect triggers. This includes damage that kills it.",
-
   "keyword.double_strike.name": "Double Strike",
   "keyword.double_strike.text": "This card attacks twice, if possible.",
-
   "keyword.ambush.name": "Ambush",
   "keyword.ambush.text": "If this card kills its target, it takes no damage in return. If both cards have Ambush, damage is calculated normally.",
-
   "keyword.charm.name": "Charm",
   "keyword.charm.text": "This card can attack without being struck back, even when both cards are in range of each other.",
-
   "keyword.hide.name": "Hide",
   "keyword.hide.text": "This creature stays face down until a creature moves into its range or nearby.",
-
   "keyword.leap.name": "Leap",
   "keyword.leap.text": "This card can move over an opponent's card and land on the tile directly behind it, if that tile is unoccupied.",
-
   "keyword.sweeping_blow.name": "Sweeping Blow",
   "keyword.sweeping_blow.text": "This card attacks in all directions at once, and takes retaliation damage from every card it hits.",
-
   "keyword.bond.name": "Bond",
   "keyword.bond.text": "Undefined. Named as a faction mechanic but never described, and used by no card.",
-
   "keyword.formation.name": "Formation",
   "keyword.formation.text": "Undefined. Named as a faction mechanic but never described, and used by no card.",
-
   "keyword.gain_root.name": "Gain Root",
   "keyword.gain_root.text": "Gain X Root. Root resets to 0 at the start of your turn.",
-
   "keyword.trigger_effect.name": "Trigger",
   "keyword.trigger_effect.text": "Resolve the named effect on the target card as though its own condition had been met.",
-
   "keyword.modify_effect.name": "Modify Effect",
   "keyword.modify_effect.text": "Change how the target's effects resolve, rather than changing the board directly.",
-
   "keyword.extra_attacks.name": "Extra Attacks",
   "keyword.extra_attacks.text": "This card may attack X additional times this turn. The count may be read from the board rather than printed.",
-
   "$comment.factions": "Faction display names. Q6 made the colour canonical; Q17 OVERTURNED that -- the landscape word is the name, and the colour is how the frame shows it. Forest (green), Water (blue), Mountain (red), Valley (yellow). The sheet's Steppe is Valley, and its Jungle is Forest: the owner settled the green faction's name as FOREST, which is what Dan Root-Induced prints.",
-
   "faction.forest.name": "Forest",
-
   "faction.water.name": "Water",
-
   "faction.mountain.name": "Mountain",
-
   "faction.valley.name": "Valley",
-
   "$comment.tribes": "Tribe display names. Membership is by NAME (Q6): a card is a Beetle if its name contains the word. The engine matches on the stable card id, never on these localised strings -- so a translated name MUST keep the tribe word visible or the rule stops being readable off the card.",
-
   "tribe.beetle.name": "Beetle",
-
   "tribe.shieldog.name": "Shieldog",
-
   "$comment.cards": "Card strings. Effect text is hand-authored for now; whether it should instead be GENERATED from the effect atoms is the open Phase 1c question about text-vs-data drift.",
   "$comment.card_name": "A name is TWO strings, `name` and an optional `subtitle`, because the frame's name bar prints two lines -- `Nobb` over `the Forest's Apprentice`. Only the twenty-four Harvesters carry a subtitle. Do not merge them back into one string and split it at render time: the epithets here are punctuated three different ways, and a translator cannot see a formatting rule that lives inside the string. Tribe membership reads the NAME (see $comment.tribes), so a tribe word must never be demoted into a subtitle.",
   "$comment.card_transformation": "A Harvester's DNA row -- the fourth printed row, and the only one that is not an effect. Transcribed from the sheet's `Effect 4 (Evolution, Harvester specific)` column; the four sentences are the four transformation conditions in shared/protocol/effect_shapes.json, three Harvesters each.",
-
   "card.provisions_forest.name": "Provisions",
   "card.provisions_forest.effect.1.text": "Gain [root]1[/root].",
-
   "card.chomper.name": "Chomper",
   "card.chomper.effect.1.text": "Gain [root]2[/root].",
-
   "card.nobb_apprentice.name": "Nobb",
   "card.nobb_apprentice.subtitle": "the Forest's Apprentice",
   "card.nobb_apprentice.transformation.text": "Enter Root-Induced State when your HP is 3 or less.",
   "card.nobb_apprentice.effect.1.text": "Teleport. Deal 1 damage to Nobb.",
-
   "card.nobb_root_induced.name": "Nobb",
   "card.nobb_root_induced.subtitle": "Root-Induced",
   "card.nobb_root_induced.effect.1.text": "Enter: Heal 2.",
   "card.nobb_root_induced.effect.2.text": "Teleport.",
-
   "card.adamant_pear.name": "Adamant Pear",
-  "card.adamant_pear.effect.1.text": "Gain [root]2[/root]. The Consumer gains 0/+3/0 until end of turn.",
-
+  "card.adamant_pear.effect.1.text": "Gain [root]2[/root]. Absorb the next 3 damage taken by the Consumer this turn.",
   "card.inferno_phoenix.name": "Inferno Phoenix",
   "card.inferno_phoenix.effect.1.text": "May attack once for each nearby card with Symbiosis.",
   "card.inferno_phoenix.effect.2.text": "Gain [root]3[/root].",
   "card.inferno_phoenix.effect.3.text": "Exhaust, and drain 3 nearby Symbiosis creatures: drain all enemy creatures.",
-
   "card.thunderstorm_behemoth.name": "Thunderstorm Behemoth",
   "card.thunderstorm_behemoth.effect.1.text": "Double your Symbiosis effects.",
   "card.thunderstorm_behemoth.effect.2.text": "Draw (2).",
-
   "card.coral_koi_dragon.name": "Coral Koi-Dragon",
   "card.coral_koi_dragon.effect.1.text": "Trigger a Lie in Wait effect in range, yours or your opponent's. You choose its targets, from the range of the card it belongs to.",
-
   "keyword.damage.name": "Damage",
   "keyword.damage.text": "Mark X damage on the target. Damage is marked, never subtracted from a current-HP counter.",
-
   "keyword.grant_keyword.name": "Keyword Grant",
   "keyword.grant_keyword.text": "The target card gains the named keyword for the given duration.",
-
   "card.dalora.name": "Dalora",
   "card.dalora.subtitle": "the Tactician",
   "card.dalora.transformation.text": "Enter Root-Induced State when your HP is 3 or less.",
   "card.dalora.effect.1.text": "Swap tiles with a creature in range.",
-
   "card.dalora_root_induced.name": "Dalora",
   "card.dalora_root_induced.subtitle": "Root-Induced",
   "card.dalora_root_induced.effect.1.text": "Swap tiles with a creature in range.",
-
   "card.dan.name": "Dan",
   "card.dan.subtitle": "Chief of the North Tribe",
   "card.dan.transformation.text": "Enter Root-Induced State when your HP is 3 or less.",
   "card.dan.effect.1.text": "Teleport. Can't summon until end of turn after using this effect.",
-
   "card.dan_root_induced.name": "Dan",
   "card.dan_root_induced.subtitle": "Root-Induced",
   "card.dan_root_induced.effect.1.text": "Your Forest creatures gain: Strike: +1/0/0.",
-
   "card.supersonic_beetle.name": "Supersonic Beetle",
   "card.supersonic_beetle.effect.1.text": "Swap tiles with a creature in range.",
   "card.supersonic_beetle.effect.2.text": "Gain [root]2[/root].",
-
   "card.feastweaver.name": "Feastweaver",
   "card.feastweaver.effect.1.text": "Gain [root]2[/root].",
-
   "card.warperry.name": "Warperry",
   "card.warperry.effect.1.text": "Scout (3). Teleport the Consumer.",
-
   "card.venomplum.name": "Venomplum",
   "card.venomplum.effect.1.text": "Gain [root]1[/root]. The Consumer gains Venomous until end of turn.",
   "card.venomplum.effect.2.text": "(Decay) Gain [root]3[/root].",
-
   "card.temporal_shifter.name": "Temporal Shifter",
   "card.temporal_shifter.effect.1.text": "Move to a tile in range of your Forest cards.",
   "card.temporal_shifter.effect.2.text": "Teleport a card on the field.",
-
   "card.crimson_nightstalker.name": "Crimson Nightstalker",
   "card.crimson_nightstalker.effect.1.text": "Swap tiles with a creature in range.",
   "card.crimson_nightstalker.effect.2.text": "Lie in Wait doesn't trigger this turn.",
-
   "card.zenzon.name": "Zenzon",
   "card.zenzon.effect.1.text": "Gain [root]1[/root]. Untap the Consumer.",
-
   "card.enigma_berries.name": "Enigma Berries",
   "card.enigma_berries.effect.1.text": "Gain [root]2[/root]. The Consumer moves to any unoccupied tile.",
   "card.enigma_berries.effect.2.text": "(Decay) Gain [root]6[/root].",
-
   "card.rayguard_beetle.name": "Rayguard Beetle",
   "card.rayguard_beetle.effect.1.text": "This creature may attack in range of your Beetles.",
   "card.rayguard_beetle.effect.2.text": "Observe one card for free and put it on top of your deck.",
-
   "card.beetle_matriarch.name": "Beetle Matriarch",
   "card.beetle_matriarch.effect.1.text": "Your creatures gain Swift.",
   "card.beetle_matriarch.effect.2.text": "Draw (1) for each drained Beetle.",
-
   "card.tharo.name": "Tharo",
   "card.tharo.subtitle": "Mauler of Iron",
   "card.tharo.transformation.text": "Enter Root-Induced State when you get a 7+ card from the Observation.",
   "card.tharo.effect.1.text": "Frenzy: Heal (1).",
-
   "card.tharo_root_induced.name": "Tharo",
   "card.tharo_root_induced.subtitle": "Root-Induced",
   "card.tharo_root_induced.effect.1.text": "Frenzy: Heal (1).",
-
   "card.doralu.name": "Doralu",
   "card.doralu.subtitle": "Twinhorn",
   "card.doralu.transformation.text": "Enter Root-Induced State when you get a 7+ card from the Observation.",
   "card.doralu.effect.1.text": "After a creature triggers Conqueror, it may attack again.",
-
   "card.doralu_root_induced.name": "Doralu",
   "card.doralu_root_induced.subtitle": "Root-Induced",
   "card.doralu_root_induced.effect.1.text": "After a creature triggers Conqueror, it may attack again.",
-
   "card.bronn.name": "Bronn",
   "card.bronn.subtitle": "Houndmaster",
   "card.bronn.transformation.text": "Enter Root-Induced State when you get a 7+ card from the Observation.",
   "card.bronn.effect.1.text": "In your opponent's turn: Summon a Shieldog in front of this card; it decays at the end of that turn.",
-
   "card.bronn_root_induced.name": "Bronn",
   "card.bronn_root_induced.subtitle": "Root-Induced",
   "card.bronn_root_induced.effect.1.text": "Your Shieldogs gain 0/+1/+1.",
   "card.bronn_root_induced.effect.2.text": "In your opponent's turn: Summon a Shieldog in front of this card; it decays at the end of that turn.",
-
   "card.provisions_mountain.name": "Provisions",
   "card.provisions_mountain.effect.1.text": "Gain [root]1[/root].",
-
   "card.shieldog.name": "Shieldog",
-
   "card.mountain_imp.name": "Mountain Imp",
   "card.mountain_imp.effect.1.text": "Gain [root]1[/root]. Let one of your drained cards decay.",
-
   "card.buffo.name": "Buffo",
   "card.buffo.effect.1.text": "A mountain-creature gains 0/0/+1 until end of turn.",
   "card.buffo.effect.2.text": "Let one of your drained cards decay.",
-
   "card.fire_berries.name": "Fire Berries",
   "card.fire_berries.effect.1.text": "(Quick) The Consumer gains +2/0/0 until end of turn.",
-
   "card.razorback_boar.name": "Razorback Boar",
   "card.razorback_boar.effect.1.text": "Frenzy: Let one of your drained cards decay. Draw (1).",
   "card.razorback_boar.effect.2.text": "Gain [root]2[/root].",
-
   "card.crowngourd.name": "Crowngourd",
   "card.crowngourd.effect.1.text": "Gain [root]2[/root]. If the Consumer activated Conqueror this turn: Draw (2).",
-
   "card.royal_sovereign.name": "Royal Sovereign",
   "card.royal_sovereign.effect.1.text": "Drain a card from your hand. Gain +1/+2/0 until your next turn.",
   "card.royal_sovereign.effect.2.text": "Gain [root]3[/root].",
-
   "card.thunderhoove.name": "Thunderhoove",
   "card.thunderhoove.effect.1.text": "Push (1) a nearby creature.",
   "card.thunderhoove.effect.2.text": "Let any drained card decay. If it was a Mountain card: Draw (1).",
-
   "card.ice_golem.name": "Ice Golem",
   "card.ice_golem.effect.1.text": "Your mountain-creatures gain 0/0/+1.",
   "card.ice_golem.effect.2.text": "A creature in range gains Conqueror until end of turn.",
-
   "card.granite_magora.name": "Granite Magora",
   "card.granite_magora.effect.1.text": "If this card damages Harvesters, it permanently gains +1/+1/0.",
   "card.granite_magora.effect.2.text": "Absorb all damage to your creatures this turn.",
-
   "card.apex_ibex.name": "Apex Ibex",
   "card.apex_ibex.effect.1.text": "Your mountain-creatures gain Breakthrough.",
   "card.apex_ibex.effect.2.text": "Frenzy: The killed creature decays.",
   "card.apex_ibex.effect.3.text": "Draw (X), then X cards in your hand decay.",
-
   "card.ricon.name": "Ricon",
   "card.ricon.subtitle": "Genius Unbound",
   "card.ricon.transformation.text": "Enter Root-Induced State when there are 3+ Symbiosis cards nearby.",
   "card.ricon.effect.1.text": "Each time you play a creature, drain a card from your hand.",
-
   "card.ricon_root_induced.name": "Ricon",
   "card.ricon_root_induced.subtitle": "Root-Induced",
-
   "card.ember.name": "Ember",
   "card.ember.subtitle": "the bold Hare of Lowica",
   "card.ember.transformation.text": "Enter Root-Induced State when there are 3+ Symbiosis cards nearby.",
   "card.ember.effect.1.text": "Symbiosis. Gain 0/0/+1 for each nearby card with Symbiosis until end of turn.",
-
   "card.ember_root_induced.name": "Ember",
   "card.ember_root_induced.subtitle": "Root-Induced",
   "card.ember_root_induced.effect.1.text": "Symbiosis. Gain 0/0/+1 for each nearby card until end of turn.",
-
   "card.frost.name": "Frost",
   "card.frost.subtitle": "Royal Guardian",
   "card.frost.transformation.text": "Enter Root-Induced State when there are 3+ Symbiosis cards nearby.",
   "card.frost.effect.1.text": "Nearby cards with Symbiosis gain +1/+1/0.",
-
   "card.frost_root_induced.name": "Frost",
   "card.frost_root_induced.subtitle": "Root-Induced",
   "card.frost_root_induced.effect.1.text": "Nearby cards with Symbiosis gain +1/+1/0.",
-
   "card.provisions_valley.name": "Provisions",
   "card.provisions_valley.effect.1.text": "Gain [root]1[/root].",
-
   "card.emberfox.name": "Emberfox",
   "card.emberfox.effect.1.text": "Symbiosis: Scout (2).",
   "card.emberfox.effect.2.text": "Gain [root]2[/root].",
-
   "card.root_bat.name": "Root Bat",
   "card.root_bat.effect.1.text": "Symbiosis: Scout (3).",
   "card.root_bat.effect.2.text": "Gain [root]X[/root], where X is the amount of nearby cards with Symbiosis.",
-
   "card.verdant_scalehunter.name": "Verdant Scalehunter",
   "card.verdant_scalehunter.effect.1.text": "All nearby cards with Symbiosis gain 0/+1/0 until end of turn.",
   "card.verdant_scalehunter.effect.2.text": "Gain [root]2[/root].",
-
   "card.elemental_nectapple.name": "Elemental Nectapple",
   "card.elemental_nectapple.effect.1.text": "Gain [root]2[/root]. The Consumer gains Symbiosis until end of turn.",
-
   "card.bulwark_shieldfruit.name": "Bulwark Shieldfruit",
   "card.bulwark_shieldfruit.effect.1.text": "(Quick) Absorb the next damage taken by the Consumer this turn.",
-
   "card.chronowraith.name": "Chronowraith",
   "card.chronowraith.effect.1.text": "Symbiosis: Teleport in front of an opponent's creature. Scout (4).",
   "card.chronowraith.effect.2.text": "Gain [root]2[/root].",
-
   "card.trunkswinging_prowler.name": "Trunkswinging Prowler",
   "card.trunkswinging_prowler.effect.1.text": "Symbiosis: Scout (5).",
   "card.trunkswinging_prowler.effect.2.text": "Gain [root]3[/root]. Put the next card you acquire on top of your deck.",
-
   "card.valorheart_berries.name": "Valorheart Berries",
   "card.valorheart_berries.effect.1.text": "Gain [root]3[/root]. Put the next card you acquire this turn on top of your deck.",
-
   "card.eery.name": "Eery",
   "card.eery.subtitle": "Heir to the Throne",
   "card.eery.transformation.text": "Enter Root-Induced State when the enemy Harvester does so too.",
   "card.eery.effect.1.text": "Lie in Wait effects trigger twice.",
-
   "card.eery_root_induced.name": "Eery",
   "card.eery_root_induced.subtitle": "Root-Induced",
   "card.eery_root_induced.effect.1.text": "Lie in Wait effects trigger twice.",
-
   "card.marco.name": "Marco",
   "card.marco.subtitle": "Outer Ring Hunter",
   "card.marco.transformation.text": "Enter Root-Induced State when the enemy Harvester does so too.",
   "card.marco.effect.1.text": "Strike: Exhaust the attacked card.",
-
   "card.marco_root_induced.name": "Marco",
   "card.marco_root_induced.subtitle": "Root-Induced",
   "card.marco_root_induced.effect.1.text": "Dive (1).",
   "card.marco_root_induced.effect.2.text": "Strike: Exhaust the attacked card.",
-
   "card.butch.name": "Butch",
   "card.butch.subtitle": "Executive of the Sunken",
   "card.butch.transformation.text": "Enter Root-Induced State when the enemy Harvester does so too.",
   "card.butch.effect.1.text": "Whirl either Butch or a card in range.",
-
   "card.butch_root_induced.name": "Butch",
   "card.butch_root_induced.subtitle": "Root-Induced",
   "card.butch_root_induced.effect.1.text": "Whirl Butch and/or a card in range.",
-
   "card.provisions_water.name": "Provisions",
   "card.provisions_water.effect.1.text": "Gain [root]1[/root].",
-
   "card.craxolobster.name": "Craxolobster",
   "card.craxolobster.effect.1.text": "Lie in Wait: A card in range gains -1/0/0 permanently.",
   "card.craxolobster.effect.2.text": "Gain [root]2[/root].",
-
   "card.vortex_bloom.name": "Vortex Bloom",
   "card.vortex_bloom.effect.1.text": "(Quick) Gain [root]1[/root]. Whirl the Consumer.",
-
   "card.coralwhipper.name": "Coralwhipper",
   "card.coralwhipper.effect.1.text": "Strike: Exhaust the attacked creature.",
   "card.coralwhipper.effect.2.text": "Let one of your drained cards decay.",
   "card.coralwhipper.effect.3.text": "Gain [root]1[/root], Draw (1).",
-
   "card.aquagem.name": "Aquagem",
   "card.aquagem.effect.1.text": "If the Consumer has a Lie in Wait effect, trigger it.",
   "card.aquagem.effect.2.text": "(Decay) Heal (2) your Harvester.",
-
   "card.blinding_lumoth.name": "Blinding Lumoth",
   "card.blinding_lumoth.effect.1.text": "Lie in Wait: Deal 1 damage to any card.",
   "card.blinding_lumoth.effect.2.text": "Let one of your drained cards decay.",
   "card.blinding_lumoth.effect.3.text": "Scout (3).",
-
   "card.dreadcoil_leviathan.name": "Dreadcoil Leviathan",
   "card.dreadcoil_leviathan.effect.1.text": "Lie in Wait: Drain all creatures in range.",
   "card.dreadcoil_leviathan.effect.2.text": "Draw (1).",
   "card.dreadcoil_leviathan.effect.3.text": "(Decay) Gain [root]4[/root].",
-
   "card.timid_megalodon.name": "Timid Megalodon",
   "card.timid_megalodon.effect.1.text": "Lie in Wait: Dive (0).",
   "card.timid_megalodon.effect.2.text": "Let one of your drained cards decay.",
   "card.timid_megalodon.effect.3.text": "Your opponent has to drain one of his creatures on the field.",
-
   "card.turtle_lion.name": "Turtle Lion",
   "card.turtle_lion.effect.1.text": "If a Lie in Wait effect triggers, deal 1 damage to any card.",
   "card.turtle_lion.effect.2.text": "(Decay) Let a creature of your opponent decay.",
-
   "card.abyssal_tempora.name": "Abyssal Tempora",
   "card.abyssal_tempora.effect.1.text": "Gain [root]3[/root]. Drain all creatures on the field.",
-
   "keyword.prevent_summon.name": "Prevent Summon",
   "keyword.prevent_summon.text": "The targeted Harvester cannot use its summon step for the stated duration.",
-
   "keyword.grant_effect.name": "Grant Effect",
   "keyword.grant_effect.text": "The targeted cards gain the given effect for the stated duration, trigger and all.",
-
   "keyword.extend_range.name": "Extend Range",
   "keyword.extend_range.text": "The targeted card may also attack anything inside the range projected by the named cards, in addition to its own pattern.",
-
   "ui.header.state": "Turn {turn} | {phase} | {player} to act",
   "ui.header.over": "Turn {turn} | game over | {player} wins",
   "ui.header.stuck": "Turn {turn} | {phase} | nobody to act",
-
   "ui.player.name": "P{index} {harvester}",
-
   "ui.phase.preparation": "Preparation Phase",
   "ui.phase.action": "Action Phase",
   "ui.phase.end": "End Phase",
-
   "ui.step.movement": "Movement",
   "ui.step.summon": "Summon",
   "ui.step.strike": "Strike",
-
   "ui.bar.turn": "Turn {turn}",
   "ui.bar.your_turn": "your turn",
   "ui.bar.their_turn": "opponent's turn",
-
   "ui.zone.hand": "Hand",
   "ui.zone.deck": "Sproutbag",
   "ui.zone.drained": "Drained Zone",
   "ui.zone.decay": "Decay Zone",
   "ui.zone.observation": "Observation",
   "ui.zone.observation_decay": "Observation Decay",
-
   "ui.label.root": "Root",
   "ui.label.steps_used": "steps used",
   "ui.label.steps_none": "none",
@@ -518,7 +376,6 @@
   "ui.label.tile": "({x},{y})",
   "ui.label.cost": "{cost} Root",
   "ui.label.turn_of": "turn {turn}",
-
   "$comment.frame": "The card frame (Phase 5 step 7). Everything the drawn face says in words rather than in a symbol. The stat labels are read by a screen reader and by the gallery render, not printed beside the badges -- the frame shows a sword, a heart and a boot, and the words are what those mean.",
   "ui.frame.quick": "(Quick)",
   "ui.frame.attack": "Attack",
@@ -526,30 +383,23 @@
   "ui.frame.movement": "Movement",
   "ui.frame.cost": "Cost in Root",
   "ui.frame.face_down": "Face down",
-
   "$comment.activate": "The chips above a selected card (Phase 5 step 11). An ACTIVATE names no square, so the chip IS its place; the label is the card's own printed row with its cost spelled out, since the frame draws that as a glyph and a chip has no room for one.",
   "ui.activate.cost": "{cost}: {text}",
   "ui.activate.other": "Use this card's effect",
-
   "$comment.blocked": "The line shown for a target a RULE is withholding -- a Taunt card takes every other target an attacker had, and a board that silently stops offering a move reads as a bug. The keyword arrives as an id and resolves through keyword.*.name, so the server sends no prose; `cards` is the printed name of each card doing the withholding, plural because two Taunts in different directions lock an attacker and neither alone is the reason (Q38).",
   "ui.blocked.line": "Not a legal target — {keyword} ({cards})",
-
   "$comment.refresh": "The chip on a market slot the refresh valve may be spent on (Phase 5 step 11). It carries no price: the valve's 1 Root is a flat constant in the engine rather than something on the wire the way `prices` is, so a number here would be a second copy of it. The chip appears only when the engine offered the action, which already says it is affordable.",
   "ui.refresh.chip": "Refresh",
-
   "$comment.outcome": "The end of a game. Read off `winner` against `perspective` -- the engine decided it, and the state says so precisely so a client never has to.",
   "ui.outcome.won": "You win",
   "ui.outcome.lost": "You lose",
   "ui.outcome.over": "Game over",
   "ui.outcome.turn": "on turn {turn}",
-
   "$comment.live": "What a card in play is AT, under the inspector's printed copy (protocol 2.5). The board draws these as numbers on the card itself; this is where there is room to say what the card PRINTS as well, which is what answers \"why did that hit for five\".",
   "ui.live.hp": "HP {remaining}/{max}",
   "ui.live.changed": "{name} {value} (prints {printed})",
-
   "ui.row.own": "your Observation",
   "ui.row.cross": "the opponent's Observation",
-
   "ui.action.move": "move {card} via {path}",
   "ui.action.summon": "summon {card} onto {tile}",
   "ui.action.strike": "{card} strikes {target}",
@@ -561,7 +411,6 @@
   "ui.action.end_turn": "end turn",
   "ui.action.pass": "pass",
   "ui.action.choose": "choose {what}",
-
   "$comment.decision": "The chain UI (Phase 5 step 10). One prompt per decision kind, keyed by the `decision_kind` vocabulary in lower case, so the bar names a question by looking it up rather than by branching on it. `waiting` is the other seat's copy of the same moment -- a question is open, and it is not yours.",
   "ui.decision.respond": "Respond?",
   "ui.decision.order_triggers": "Order your triggers",
@@ -572,14 +421,12 @@
   "ui.decision.waiting": "Opponent is deciding…",
   "ui.decision.pass": "Pass",
   "ui.decision.confirm": "That is all",
-
   "$comment.menu": "The main menu and the Play screen (Phase 5 step 18), which exist because every use of this client used to be a different command line. Nothing here names a card, a Harvester or a bot: a Harvester is called what its own card is called, and `ui.policy.*` is one key per name the SERVER advertised, so a policy registered in Phase 6 needs a string here and nothing else.",
   "ui.menu.title": "Aedyn Climb",
   "ui.menu.play": "Play",
   "ui.menu.bag": "Pack a bag",
   "ui.menu.replays": "Watch a game back",
   "ui.menu.quit": "Quit",
-
   "ui.play.title": "A new game",
   "ui.play.against_bot": "Against a bot",
   "ui.play.against_player": "Against a player",
@@ -597,16 +444,13 @@
   "ui.play.chosen": "Playing against {opponent}.",
   "ui.play.start": "Deal",
   "ui.play.back": "Back",
-
   "$comment.policy": "One per name in `bots.POLICIES`. A policy with no string here shows its raw name, which is a missing translation rather than a broken menu -- and is exactly what a new policy looks like on the day it is registered.",
   "ui.policy.greedy": "the greedy bot",
   "ui.policy.random": "the random bot",
-
   "$comment.handover": "The curtain between two people sharing one screen. It is up only while nobody should be looking, which the engine decides by having sent this seat an empty `legal`.",
   "ui.handover.pass": "Pass the device to player {seat}",
   "ui.handover.hint": "Their hand is hidden until they are ready.",
   "ui.handover.ready": "I am player {seat}",
-
   "$comment.replays": "The list of recorded games, read off the header `make_replay.py` wrote rather than out of the frames. The MATCHUP leads every row because that is the question a balance pass asks. `where` is a position in a sweep and not a measure of strength -- the first game of a greedy-versus-greedy run and the last are played by the same policy -- so it says \"game\", never anything that sounds like progress.",
   "ui.replays.title": "Recorded games",
   "ui.replays.matchup": "{first} vs {second}",
@@ -619,7 +463,6 @@
   "ui.replays.no_match": "Nothing matches that.",
   "ui.replays.none": "No recordings here yet. Make one with: python engine/tools/make_replay.py --seed 7 --harvesters ember tharo",
   "ui.replays.back": "Back",
-
   "$comment.bag": "The Starter Bag screen (Phase 5 step 15). `total` counts what is packed against what a bag holds, both of which come from the engine -- the screen does no rule. `more` and `less` are glyphs for the same reason the replay arrows are: a stepper read at a glance beats a translated verb.",
   "ui.bag.title": "Pack your Starter Bag",
   "ui.bag.harvester": "Starting as",
@@ -635,7 +478,6 @@
   "ui.bag.kept_none": "no bags kept yet",
   "ui.bag.leave": "Back to the menu",
   "ui.bag.preset_name": "name this bag",
-
   "$comment.replay": "The replay transport (Phase 5 step 17). Glyph labels rather than words for the four step buttons, because an arrow is the same in every locale and a transport read at a glance is worth more than a translated verb; `play`/`pause` are words because they are a state and not a direction. `position` counts ACTIONS, so the opening board is 0 and the total is the number of actions in the log.",
   "ui.replay.first": "|<",
   "ui.replay.back": "<",
@@ -647,19 +489,16 @@
   "ui.replay.position": "{index} / {total}",
   "ui.replay.start": "the opening position",
   "ui.replay.leave": "Menu",
-
   "ui.chain.kind_move": "moves",
   "ui.chain.kind_summon": "is summoned",
   "ui.chain.kind_strike": "strikes",
   "ui.chain.kind_effect": "effect {index}",
-
   "ui.choose.targets": "{cards}",
   "ui.choose.number": "{number}",
   "ui.choose.order": "trigger order {order}",
   "ui.choose.tile": "tile {tile}",
   "ui.choose.consumer": "{card} as the Consumer",
   "ui.choose.nothing": "nothing",
-
   "ui.panel.aedyn": "THE AEDYN",
   "ui.panel.observation": "OBSERVATION",
   "ui.panel.piles": "PILES",
@@ -667,36 +506,24 @@
   "ui.panel.threat_p0": "P0",
   "ui.panel.threat_p1": "P1",
   "ui.panel.threat_both": "both",
-
   "ui.label.hits": "hits {directions}",
   "ui.label.no_range": "no range",
-
   "ui.short.hand": "Hand",
   "ui.short.deck": "Sproutbag",
   "ui.short.drained": "Drained",
   "ui.short.decay": "Decay",
   "ui.short.observation_decay": "Obs Decay",
   "ui.short.root": "Root",
-
   "error.bad_message": "That message made no sense.",
-
   "error.unknown_seat": "There is no such seat in this game.",
-
   "error.not_your_turn": "It is not your turn.",
-
   "error.illegal_action": "That move is not legal right now.",
-
   "$comment.error.bag": "The three ways a SET_BAG is refused. `game_begun` is the session's own answer -- a bag is what you bring to the table -- while the other two are the engine's, from setup.check_bag. `bag_size` names the number because ten is a rule and not a preference: both bags are shuffled off one seeded generator, so a bag of another size would change the opponent's deal.",
   "error.game_begun": "The game has already begun; a bag is packed before it starts.",
-
   "error.bag_size": "A Starter Bag holds exactly ten cards.",
-
   "error.bag_card": "That card cannot go in this bag.",
-
   "$comment.error.new_game": "The three ways a NEW_GAME is refused, added with protocol 2.8 and the menu. `seat_taken` covers both halves of the same question -- somebody is already sitting there, and it makes no difference to the answer whether that somebody is a person or the bot the table is playing.",
   "error.seat_taken": "Somebody is already sitting in that seat.",
-
   "error.unknown_policy": "This server cannot play that opponent.",
-
   "error.unknown_harvester": "There is no such Harvester."
 }

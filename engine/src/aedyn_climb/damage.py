@@ -24,8 +24,24 @@ State = dict[str, Any]
 
 
 def _absorb(state: State, iid: str, amount: int) -> int:
-    """Run the damage past every live shield on the card, spending the one-shots. Returns what
-    is left to mark."""
+    """Run the damage past every live shield on the card, spending it. Returns what is left to
+    mark.
+
+    **`amount` is a POOL and it depletes (Q66).** A shield printing *absorb 3* soaks three damage
+    in total for its duration, across as many hits as that takes -- not three off every hit. The
+    stored `amount` is therefore what is LEFT, which is the same kind of running record `used`
+    already is, and it is why a depleted shield reads as `amount: 0` rather than needing a field
+    of its own.
+
+    The per-hit reading was what this did before, and no card exercised it: Granite Magora omits
+    the amount (prevent everything) and Bulwark Shieldfruit prints `times: 1` (eat one whole hit).
+    Adamant Pear is the first card to give an amount, and *absorb 3 off every hit for a turn* is a
+    different and much stronger card than the one intended.
+
+    `times` is untouched and answers a different question -- how many HITS a shield may intercept
+    -- which is what keeps Bulwark ("the next hit, however big") distinct from the Pear ("three
+    damage, however it arrives").
+    """
     for shield in effective.absorbers(state, iid):
         if amount <= 0:
             break
@@ -33,7 +49,12 @@ def _absorb(state: State, iid: str, amount: int) -> int:
         times = spec.get("times")
         if times is not None and spec.get("used", 0) >= times:
             continue
-        prevented = amount if spec.get("amount") is None else min(amount, spec["amount"])
+        remaining = spec.get("amount")
+        if remaining is not None and remaining <= 0:
+            continue
+        prevented = amount if remaining is None else min(amount, remaining)
+        if remaining is not None:
+            spec["amount"] = remaining - prevented
         amount -= prevented
         spec["used"] = spec.get("used", 0) + 1
     return amount
@@ -84,9 +105,24 @@ def heal(state: State, iid: str, amount: int) -> int:
 
 def cap_to_survive(state: State, iid: str) -> None:
     """Q9. Called wherever a maximum could have fallen: a buff expiring, an aura walked out of,
-    a debuff landing. A card that was alive stays alive on 1 HP."""
+    a debuff landing. A **creature** that was alive stays alive on 1 HP.
+
+    **A Harvester is never capped (Q65), and the reason is the reason Q9 gave in the first
+    place.** Q9 rests on the End Phase being simultaneous: a creature's damage clearing and its
+    buff expiring are one instant, so there is no lethal gap to die in. A Harvester never clears
+    damage (Q10), so for a Harvester there is no simultaneity to appeal to -- the maximum falls
+    and the damage is still there. It dies.
+
+    Q9 originally extended the protection to Harvesters anyway and named the price: an Adamant
+    Pear on your Harvester could "permanently erase damage above what its base HP could hold".
+    That was the ruling's weakest consequence, and it is what this reverses. A temporary +HP on a
+    Harvester is now a shield for the turn rather than a heal -- it postpones the death rather
+    than cancelling it, and the damage has to be answered some other way.
+    """
     inst = st.find(state, iid)
     if inst is None or inst["zone"] != "field":
+        return
+    if cards.is_type(st.card_id(state, iid), "harvester"):
         return
     maximum = effective.max_hp(state, iid)
     if inst.get("damage", 0) >= maximum:

@@ -5,7 +5,8 @@ Nothing here is responded to and nothing here is optional -- these are the facts
 asserts about itself, in the order they have to be taken:
 
 1. **Deaths.** A card at 0 remaining HP is **drained**, not decayed -- which is exactly why
-   Conqueror is written as an `ON_DRAIN` trigger that upgrades the drain to a decay.
+   Conqueror is written as an `ON_DRAIN` trigger that upgrades the drain to a decay. **A Harvester
+   is the exception (Q63): it stays where it is and the game ends.**
 2. **The Q9 cap.** Only *after* the deaths, and this ordering is the rule: a card that lost an
    aura's +HP because the card granting it just died must survive on 1 HP, while a card carrying
    genuinely lethal damage must not be rescued by the same sweep.
@@ -38,10 +39,28 @@ def run(state: State) -> bool:
 
 
 def _deaths(state: State) -> bool:
-    dying = [iid for iid, _inst in list(st.field(state)) if dmg.is_dead(state, iid)]
+    """Everything at 0 remaining HP leaves the field -- except a Harvester (Q63).
+
+    A Harvester at 0 HP **stays where it is** and the game ends around it. It was previously
+    swept up like any creature, which put it in the owner's Drained Zone -- a zone whose own
+    docstring calls itself "soft removal: the card is back on the owner's next reshuffle" -- and
+    from there Conqueror's `ON_DRAIN` could upgrade it to a decay. A keyword written for killing
+    creatures was firing on the end of the game, and the two Harvesters of a mutual kill ended in
+    two different piles.
+
+    Nothing in the rules ever said a dead Harvester goes anywhere, because at a table it does
+    not: the game simply ends and the board stays as it is. Found by the owner reading the end
+    state of a Tharo mirror.
+    """
+    dying = [iid for iid, _inst in list(st.field(state))
+             if dmg.is_dead(state, iid) and not _is_harvester(state, iid)]
     for iid in dying:
         zones.drain(state, iid)
     return bool(dying)
+
+
+def _is_harvester(state: State, iid: str) -> bool:
+    return cards.is_type(st.card_id(state, iid), "harvester")
 
 
 # --- transformation ---------------------------------------------------------------------------
@@ -149,9 +168,17 @@ def _retire_unwanted(state: State, wanted: set[tuple[str, str]]) -> bool:
 
 
 def _is_down(state: State, player: int) -> bool:
-    """A player has lost when their Harvester reaches 0 HP -- and the death sweep drains it a
-    step earlier, so a Harvester that is no longer on the field is the same fact seen afterwards.
-    Both are checked, because the win condition must not depend on catching one exact instant."""
+    """A player has lost when their Harvester reaches 0 HP.
+
+    **A plain HP check since Q63.** It used to read "or is no longer on the field", because the
+    death sweep drained a dead Harvester a step earlier and the zone move was the evidence. That
+    coupled the win condition to a piece of bookkeeping that should never have happened. The
+    Harvester now stays put, so the HP is the fact.
+
+    The off-field branch is kept as a second reading rather than deleted: nothing in the set
+    removes a Harvester from the field, but a card that did would otherwise leave the game with
+    no Harvester and no winner, which is the one outcome the engine must never produce.
+    """
     iid = st.harvester(state, player)
     if not st.on_field(state, iid):
         return True

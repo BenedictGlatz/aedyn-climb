@@ -657,7 +657,7 @@
           }
         },
         "absorb": {
-          "$comment": "Q56. ABSORB was the only combat atom with a duration and nowhere to live. `amount` omitted means all of it -- Granite Magora's `your creatures don't take damage this turn` (Q41) -- and `times` omitted means every hit for the duration, where Bulwark Shieldfruit prints `times: 1`. `used` is why this is a record rather than a flag: a one-shot shield has to remember it has been spent, and a modifier list that could not say so would absorb forever.",
+          "$comment": "Q56. ABSORB was the only combat atom with a duration and nowhere to live. `amount` omitted means all of it -- Granite Magora's `your creatures don't take damage this turn` (Q41) -- and `times` omitted means every hit for the duration, where Bulwark Shieldfruit prints `times: 1`. `used` is why this is a record rather than a flag: a one-shot shield has to remember it has been spent, and a modifier list that could not say so would absorb forever. Q66: when `amount` IS given it is a POOL, and this field holds what is LEFT of it -- a shield printing `absorb 3` soaks three damage in total across as many hits as that takes, and reads as `amount: 0` once spent. The two fields answer different questions: `times` caps how many HITS may be intercepted, `amount` caps how much DAMAGE.",
           "type": "object",
           "additionalProperties": false,
           "required": [

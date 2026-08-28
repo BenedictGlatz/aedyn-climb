@@ -95,10 +95,20 @@ def test_losing_a_temporary_hp_bonus_never_kills_a_creature(state_validator) -> 
     assert_valid(state_validator, after)
 
 
-def test_a_harvester_keeps_the_reduced_damage_after_losing_a_bonus() -> None:
-    """The other direction, and the case the rule actually exists for. On creatures the cap
-    barely matters since their damage clears anyway; a Harvester keeps its damage forever, so the
-    reduction is permanent and visible."""
+def test_a_harvester_dies_when_a_bonus_wears_off_below_its_damage() -> None:
+    """Q65, which narrows Q9 to creatures. **Reversed from the original ruling**, so the old
+    assertion is worth stating: this test used to require the Harvester to survive on exactly 1
+    HP, and the damage reduction to be permanent.
+
+    Q9's whole argument is that the End Phase is simultaneous -- a creature's damage clearing and
+    its buff expiring are one instant, so there is no lethal gap to die in. A Harvester never
+    clears damage (Q10), so there is no simultaneity to appeal to: the maximum falls, the damage
+    is still marked, and it dies.
+
+    What this changes about a card: a temporary +HP Fruit on your Harvester is a **shield for the
+    turn** rather than a heal. It postpones the death instead of erasing the damage, which is the
+    consequence Q9 named and accepted and Q65 declines.
+    """
     state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
     harvester = st.harvester(state, 0)
     st.instance(state, harvester)["modifiers"] = [
@@ -107,12 +117,31 @@ def test_a_harvester_keeps_the_reduced_damage_after_losing_a_bonus() -> None:
     ]
     st.instance(state, harvester)["damage"] = 6
     maximum_before = effective.max_hp(state, harvester)
+    assert st.instance(state, harvester)["damage"] < maximum_before, "alive before the expiry"
 
     after = ac.apply(state, boards.action(state, type="END_TURN"))
     reduced_max = effective.max_hp(after, harvester)
     assert reduced_max == maximum_before - 3
-    assert boards.damage_on(after, harvester) == reduced_max - 1, "left on exactly 1 HP"
-    assert after["winner"] is None, "a Harvester never dies to a bonus wearing off"
+    assert boards.damage_on(after, harvester) == 6, "the damage is NOT reduced"
+    assert after["winner"] == 1, "the bonus wearing off is lethal for a Harvester"
+    assert st.instance(after, harvester)["zone"] == "field", "and it stays where it is (Q63)"
+
+
+def test_a_creature_still_survives_a_bonus_wearing_off() -> None:
+    """The half of Q9 that Q65 leaves alone. A creature's damage clears at the End Phase in the
+    same instant the buff expires, so it never meets a lethal gap."""
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    creature = next(iid for iid, _ in st.field(state)
+                    if iid != st.harvester(state, 0) and iid != st.harvester(state, 1))
+    st.instance(state, creature)["modifiers"] = [
+        {"source": creature, "duration": "END_OF_TURN",
+         "stats": {"attack": 0, "hp": 3, "movement": 0}}
+    ]
+    st.instance(state, creature)["damage"] = effective.max_hp(state, creature) - 1
+
+    after = ac.apply(state, boards.action(state, type="END_TURN"))
+    assert st.find(after, creature) is not None, "the creature is still here"
+    assert st.instance(after, creature)["zone"] == "field"
 
 
 # --- the three Steps ------------------------------------------------------------------------

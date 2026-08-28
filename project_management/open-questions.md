@@ -21,7 +21,7 @@ numbers ascend within a group but not across the file.
 | D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 | F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
-| G. Engine rules, from Phase 6 | Q63 – Q64 | **A balance pass.** Both were found by measuring, both are load-bearing today, and neither can be answered by more data. |
+| G. Engine rules, from Phase 6 | Q64 | **A balance pass.** Q63 is answered and implemented, and took Q65 and Q66 with it; Q64 is a rules choice that more data cannot settle. |
 
 ---
 
@@ -211,49 +211,10 @@ one, and the locale files need a generator into Godot's own translation format.
 
 ## G. Engine rules, raised in Phase 6
 
-- [ ] **Q63 — A dead Harvester is drained like a creature, and Conqueror can then decay it.**
-
-      Found by the owner, reading the end state of a Tharo mirror: `p0_harvester` sat in the
-      **Drained Zone** and `p1_harvester` in the **Decay Zone**. Neither is a place a Harvester
-      should ever be.
-
-      **What the engine does.** `checks._deaths` sweeps everything on the field at 0 remaining HP
-      and calls `zones.drain` on it, with no exception for a Harvester -- and `zones.drain`
-      describes itself as "soft removal: the card is back on the owner's next reshuffle". The
-      asymmetry between the two zones is Conqueror: `checks.py` states that "Conqueror is written
-      as an `ON_DRAIN` trigger that upgrades the drain to a decay", so a keyword written for
-      killing creatures fired on a Harvester's death and moved it on to Decay.
-
-      **What the rules say.** Nothing. `rules_overview.md` gives the win condition as "The
-      opponent's Harvester reaches 0 HP" and says nothing about the card going anywhere, because
-      at a physical table it does not -- the game simply ends and the Harvester stays where it is.
-
-      **How much it bites today: less than it looks, but it is load-bearing in three places.**
-      `state.player_to_act` returns `None` the moment a winner is recorded, so the game always
-      ends and a drained Harvester is never actually reshuffled into a deck. What is real:
-
-      - **The client can show it.** A Drained Zone is public and the pile browser opens it, so a
-        finished game displays a Harvester sitting in a pile.
-      - **The win condition is coupled to the zone move.** `checks._is_down` uses "no longer on
-        the field" as its evidence that a Harvester died, precisely because the death sweep has
-        already moved it. Fixing the drain therefore means fixing `_is_down` in the same commit.
-      - **Conqueror interacts with a game-ending event.** Nobody designed that, and in a mutual
-        kill it decides which pile a Harvester ends in.
-      - **`state.json` permits it**, so no test would catch a regression.
-
-      **It is also how the mutual-kill tiebreak became reachable.** Both Harvesters die in one
-      sweep, both are drained, `_is_down` is true for both, and `_winner`'s two-down branch --
-      which carries the comment "nothing in the set can actually produce this today" -- decides
-      the game. It fires in **4.2% of all greedy games and 67 of 69 Tharo mirrors**. That half is
-      Q64.
-
-      > **Recommendation:** a Harvester at 0 HP **stays on the field** and the game ends. There is
-      > a precedent for a card leaving without entering a zone -- Q20 ruled that a token "ceases
-      > to exist entirely, not drained, not decayed" -- but staying put is closer to what a table
-      > does, keeps the final board readable in the client, and makes `_is_down` a plain HP check
-      > rather than an inference from a zone. Whichever is chosen, `state.json` should then forbid
-      > a `harvester` in `drained` or `decay`, the same way Q20's field-only rule for tokens is
-      > pinned by a test that reads `shared/cards/`.
+**Q63 is closed and implemented** — a Harvester at 0 HP stays on the field — and answering it
+raised two more, both also closed: **Q65** narrowed Q9's protection to creatures, and **Q66** made
+an `ABSORB` amount a depleting pool, which turned Adamant Pear into the barrier it was meant to be.
+The reasoning for all three is in [`closed-questions.md`](closed-questions.md).
 
 - [ ] **Q64 — Both Harvesters dying at once is common, and the tiebreak was written for a case
       believed impossible.**

@@ -2101,3 +2101,93 @@ were wrong with it were rules rather than rendering.
       construction, not by omission. What is measurable is the **ratio** (Q26). Per-card starter
       balance waits for Q27 to widen the pool, which is the point at which a bag becomes a choice
       between cards rather than a choice of how many.
+
+---
+
+## Closed in Phase 6 — three rulings the measurements walked into
+
+- [x] **Q63 — A Harvester at 0 HP stays on the field. The game ends; the card does not move.**
+
+      Found by the owner reading the end state of a Tharo mirror: one Harvester in the **Drained
+      Zone**, the other in **Decay**. Neither is a place a Harvester should ever be.
+
+      `checks._deaths` and `combat._resolve_deaths` both swept everything at 0 remaining HP off
+      the field with no exception, and `zones.drain` describes itself as "soft removal: the card
+      is back on the owner's next reshuffle". The asymmetry between the two piles was Conqueror,
+      an `ON_DRAIN` trigger written for creature kills, upgrading the drain to a decay and trying
+      to drag the killer onto a tile nothing had vacated.
+
+      The rules never said a dead Harvester goes anywhere, because at a table it does not. The
+      game simply ends and the board stays as it is.
+
+      **What it cost to fix, and the ordering lesson in it.** Exempting the Harvester from the
+      death sweep broke an invariant nothing had written down: `checks.run` calls `dmg.cap_all`
+      immediately after `_deaths`, and that was only safe *because* the sweep had already removed
+      everything genuinely dead. With the Harvester still standing, the Q9 cap forgave the lethal
+      damage that had just ended the game. Two attempts at fixing that failed before the real
+      answer arrived — which was Q65, below, not a change to the ordering at all.
+
+      Guarded by `test_no_harvester_ever_reaches_a_pile_across_many_games`, which reads
+      `shared/cards/` rather than the schema: an instance carries a `card_id` and not a type, so
+      `state.json` cannot express "no Harvester in Drained". Same division of labour as Q20's
+      field-only rule for tokens.
+
+- [x] **Q65 — Q9's protection is a CREATURE rule. A Harvester can die when a bonus wears off.**
+      *(narrows Q9)*
+
+      The owner's correction, and it goes to Q9's own argument rather than around it. Q9 rests on
+      the End Phase being simultaneous: a creature's damage clearing and its buff expiring are one
+      instant, so there is no lethal gap to die in. **A Harvester never clears damage (Q10)**, so
+      for a Harvester there is no simultaneity to appeal to. The maximum falls, the damage is
+      still marked, and it dies.
+
+      Q9 extended the cap to Harvesters deliberately and named the price: an Adamant Pear on your
+      Harvester could "permanently erase damage above what its base HP could hold… that is the
+      price of *never die from a wearing-off buff*, and it is small". That consequence is what
+      this reverses. It was the ruling's weakest part — a temporary bonus that quietly became a
+      permanent heal on the one card that keeps its damage.
+
+      `damage.cap_to_survive` now returns early for a Harvester, and
+      `test_a_harvester_keeps_the_reduced_damage_after_losing_a_bonus` became
+      `test_a_harvester_dies_when_a_bonus_wears_off_below_its_damage`. The creature half of Q9 is
+      untouched and has a test of its own.
+
+- [x] **Q66 — An `ABSORB` amount is a POOL that depletes, not a per-hit cap.**
+
+      Q65 left Adamant Pear doing the wrong thing for a different reason. It printed *the Consumer
+      gains 0/+3/0 until end of turn*, which is a temporary **maximum**: the damage still lands and
+      is merely ceilinged for a turn. On a creature that is indistinguishable from a barrier
+      because creature damage clears anyway; on a **Harvester** it merely postponed the death by a
+      turn. The owner's intent was a barrier — "three damage is free this turn".
+
+      `ABSORB` was already the right atom, already `v1`, already had an optional `amount`, and
+      already had a handler. What it did not have was a card using the amount, and the
+      implementation read it as a **per-hit cap that never depleted** — so `absorb 3` would have
+      meant *three off every hit, all turn*, which is a far stronger card than the one intended.
+      The bug was latent rather than live: Granite Magora omits the amount and Bulwark Shieldfruit
+      prints `times: 1`, so nothing exercised the path.
+
+      **`times` and `amount` answer different questions**, and keeping them apart is what makes the
+      set's two barrier Fruits distinct rather than one being a worse copy of the other:
+
+      | | shape |
+      |---|---|
+      | Bulwark Shieldfruit | the next **hit**, however big (`times: 1`) |
+      | Adamant Pear | three **damage**, however it arrives (`amount: 3`) |
+
+      The stored `amount` is now what is LEFT — the same kind of running record `used` already is,
+      which is why it needed no new field and no protocol version. A spent shield reads `amount: 0`.
+
+      One latent bug fixed alongside: the atom handed **one shared record to every target**.
+      Harmless while every Absorb was unlimited or single-target; the moment an amount depletes,
+      one card's damage would spend the shield on everybody else's.
+
+      The Pear now reads *"Gain 2 Root. Absorb the next 3 damage taken by the Consumer this
+      turn."* It is also no longer a card whose behaviour depends on an edge-case ruling: with the
+      damage prevented rather than ceilinged, Q65 never comes up for it at all. **A card whose
+      correctness rests on a rules edge case is a fragile card**, and that is worth more than the
+      balance change.
+
+      **Not yet measured.** On a creature this is roughly what the old version did; on a Harvester
+      it is *stronger* than the post-Q65 stat buff, because prevented damage is prevented forever
+      where marked damage never clears. It wants a run before it is called balanced.
