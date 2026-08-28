@@ -1812,7 +1812,9 @@ what the numbers say.
       8.3M steps: **95.4% against random and 40.9% against greedy**, so the gate has NOT cleared
       and nothing downstream has been drawn from the agent. The best-supported cause is that the
       observation carries no card identity and no threat geometry -- see below. Testing it costs a
-      retrain, because the observation size is part of every checkpoint.
+      retrain, because the observation size is part of every checkpoint. **Corrected below**:
+      the match data points at an economic gap rather than a geometric one -- the agent buys 10.1
+      cards a game against greedy's 19.2.
 - [ ] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
       not balance results.**
 
@@ -1867,28 +1869,43 @@ it is a competent general player. It also finishes its games -- 0 unfinished in 
 matches, where random play hit the 200-turn cap 11% of the time. What it cannot do is beat a
 one-ply heuristic that walks at the enemy Harvester and attacks when profitable.
 
-**The best-supported explanation is that the observation cannot see the geometry**, and it is a
-gap rather than a tuning problem. The board planes carry occupancy, effective stats, damage,
-status flags and one plane per keyword. They do **not** carry:
+**The first explanation reached for was the observation's geometry, and the match data does not
+support it.** The board planes carry occupancy, effective stats, damage, status and one plane per
+keyword, and they carry neither card identity nor threatened tiles -- `covered_tiles` and
+`attack_pattern` exist, are exactly what `combat.legal_targets` reads, and none of it reaches the
+policy. That is a real gap and it should still be closed. It is just not what these games lost to,
+and the check that says so is cheap: **the agent is not being rushed.** Games it loses are the
+same length as games it wins -- median 16 against 17 -- where a player dying to threats it could
+not see would lose the short ones.
 
-- **which card a piece is.** There is no card identity on the field at all, so a Coral
-  Koi-Dragon and a Root Bat standing on the same tile are distinguishable only by their stats.
-- **which tiles a piece threatens.** `effective.covered_tiles` and `attack_pattern` exist and are
-  what `combat.legal_targets` is built from -- and none of it reaches the policy. Attack patterns
-  are card-local and vary widely, so a policy that cannot see them cannot tell a square that is
-  safe from one that is covered.
+**What the match data actually shows is an economic gap, and it is close to a factor of two.**
 
-That is a hard thing to ask a network to infer, and it is precisely the information the greedy
-bot reads directly. In a game whose whole design intent is that **positioning is the skill**,
-the agent has been playing without being able to see the threat map. `CLAUDE.md`'s Phase 6 sketch
-lists "5x6 feature planes (own/enemy, attack, damage, exhausted, movement, one per keyword)" and
-the implementation followed it faithfully; the sketch simply predates the board being taken
-seriously as geometry.
+| | buys per game |
+|---|---|
+| greedy | **19.2** |
+| the agent | **10.1** |
 
-**Nothing was changed on the strength of this.** Adding threat planes changes the observation
-size, which invalidates every checkpoint and costs a full retrain, and a second confident
-diagnosis acted on immediately after the first one was wrong would be the same mistake twice. It
-is written down as the hypothesis with the strongest evidence, to be tested deliberately.
+Greedy's entire economic policy is *buy the dearest card you can afford, every turn*. The agent
+buys half as much, and its games run longer for it -- median 17 turns against greedy self-play's
+12. It is not losing a race; it is losing an investment.
+
+That is the sparse-reward problem in its most ordinary form. Buying is an action whose payoff is
+several turns away and never directly rewarded, in a game whose only reward is +-1 at the end, and
+the Root economy is deliberately the tightest constraint in the design -- Root resets to 0 every
+turn, so a purchase is always paid for out of a turn's whole income. A policy that has not learned
+to value a delayed, indirect benefit will under-invest, which is exactly what 10.1 against 19.2
+looks like.
+
+**What it does not license is reward shaping.** `CLAUDE.md` forbids HP-differential shaping
+because it biases toward aggro and corrupts the balance conclusions the exercise exists to
+produce, and a "reward for buying" term would corrupt them in the same way and more directly --
+it would be the balance question (is the economy correctly priced?) written into the agent as an
+assumption. The honest routes are longer horizons, a curriculum, or behaviour cloning from greedy
+as a starting point, and choosing between them is the owner's call rather than a third confident
+guess.
+
+**Two diagnoses were offered here and the first was wrong**, which is the reason the second is
+stated with its evidence attached and acted on by nobody yet.
 
 **What is trustworthy from these runs, and what is not.**
 
