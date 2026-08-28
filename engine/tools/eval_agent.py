@@ -48,6 +48,13 @@ DEFAULT_DB = REPO_ROOT / "engine" / "data" / "results.db"
 _WORKER: dict[str, object] = {}
 
 
+def _model_name(path) -> str:
+    """`run/checkpoint`, not just the checkpoint. Every run saves a `final.zip`, so the stem alone
+    labelled every evaluation `final` and made the listing useless for telling runs apart."""
+    path = Path(path)
+    return f"{path.parent.name}/{path.stem}"
+
+
 def ordered_pairs() -> list[tuple[str, str]]:
     harvesters = game_setup.playable_harvesters()
     return [(a, b) for a in harvesters for b in harvesters]
@@ -154,7 +161,7 @@ def run(args: argparse.Namespace) -> int:
     connection = results_db.connect(args.db)
     results_db.start_run(
         connection, run_id=args.run_id, kind="eval",
-        policies=(Path(args.model).stem, args.opponent), bag=args.bag or None,
+        policies=(_model_name(args.model), args.opponent), bag=args.bag or None,
         manifest=manifest, train_steps=(manifest.get("config") or {}).get("steps"),
         notes=args.notes,
         config={"games": args.games, "model": str(args.model), "opponent": args.opponent,
