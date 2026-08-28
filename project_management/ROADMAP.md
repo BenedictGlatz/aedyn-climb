@@ -1816,6 +1816,82 @@ what the numbers say.
 
 ---
 
+### Phase 6: the gate failed first, and it was the pool's own arithmetic
+
+The first real run was 6,000,000 steps of masked self-play, 7/3 held fixed across all 144 ordered
+Harvester pairs, 24 parallel environments, ~420 steps/s on a 4080 SUPER. It finished cleanly. Then
+it scored **42% against the greedy bot**, and everything downstream stopped there.
+
+That is the gate doing exactly what step 16 built it for. `greedy_bot.py` has described itself as
+"the baseline the Phase 6 policy has to beat to have learned anything" since Phase 4, and the
+number was measured **before** a single Harvester matrix was drawn from the agent. A 42% agent
+would have produced a beautiful twelve-by-twelve table of numbers about nothing.
+
+**The cause was in the pool, and the two numbers name it between them.** Late in training the
+agent was winning **0.56 - 0.77 against its own pool** and 0.42 against greedy. Both are true at
+once because the pool freezes a checkpoint every 500k steps: a 6M-step run ends holding thirteen
+members, so greedy was **1 in 13 of episodes** and the agent spent 92% of its games against its
+own past selves. It had learned to beat weak copies of itself.
+
+This is worth writing down carefully, because it is strategy collapse arriving **through the
+mechanism meant to prevent it**. The roadmap has said since Phase 6 was sketched that self-play
+needs "a pool of frozen checkpoints to avoid strategy collapse", and that is right -- but a pool
+sampled uniformly dilutes its own anchor. Every checkpoint added makes the opponent that actually
+matters rarer. The fix is one line of policy and is not a tuning knob: `baseline_share` keeps
+random and greedy at a fixed fraction of episodes however many checkpoints accumulate.
+
+**What it cost to find: nothing that was not already budgeted.** The run had to happen anyway, the
+gate is a twenty-minute evaluation, and the diagnosis came out of two numbers that were already
+being logged.
+
+### Phase 6: what the action space met that fifty games had not
+
+Six `Unencodable` incidents in 6,000,000 steps -- about one per million -- each abandoning one
+episode and writing the seed, the log and the pile sizes to `engine/data/incidents/`. The run
+survived all six, which is the recovery behaving as designed after the first 4M-step run died on
+one.
+
+Both causes are the **two exceptions the schema already admits to**, rather than new surprises:
+
+- **Four are Apex Ibex**, whose multi-target answer is the one non-positional index in the space.
+  With a 22-to-25 card hand the answer set is C(25, 4) = 12,650 combinations, and the ordinal was
+  bounded at 64. No cap fixes this: the segment is combinatorial by construction. The real fix is
+  sequential target selection -- the engine offering an answer one pick at a time, the way the
+  client's `Chain.extendable` already reasons about `up_to` -- and that is an engine change rather
+  than a bound.
+- **Two are five simultaneous triggers**, against an `order_max` of 4. A cheap raise, but n! is
+  the cost: order_max 6 is 874 slots against the current 34.
+
+Neither was changed while a run was in flight, and that is the point worth keeping: **raising a
+bound resizes the action space and invalidates every checkpoint trained against it.** A one-in-a-
+million recovery is not worth throwing away a finished agent for, so it is recorded here and paid
+for at the next retrain rather than the moment it was noticed.
+
+### Phase 6: throughput is engine-bound, and where that leaves the GPU
+
+Recorded because it decides where effort goes and the intuition points the wrong way.
+
+The GPU sits at 20-30%. That is correct rather than wasteful: the policy is a 2,499 -> 512 -> 512
+-> 10,509 MLP, which is trivial for a 4080 SUPER, and it only runs during the update phase --
+roughly a second or two out of a twenty-six second collect-then-learn cycle. Rollout collection is
+CPU-bound in the Python engine, where `apply`'s deep copy is hard rule 4 being paid for on every
+step.
+
+Doubling the workers from 12 to 24 moved throughput from 230 to 420 steps/s, which is real but
+sub-linear. The remaining ceiling is the single main process, which pickles an observation and a
+10,509-element mask per environment per step -- and does it **twice**, because `sb3-contrib`
+fetches the mask through a separate `env_method` round trip rather than alongside the step.
+
+One inefficiency was ours and is fixed: `lookup()` re-encoded every offered action and ran at least
+twice per step. It is now computed once per position and dropped with the legal list.
+
+The rest is **not** being chased. Making `apply` faster means touching rules code, which trades a
+correct engine for a quick one, and the engine is the source of truth for a physical game whose
+data has to keep transferring back. Evaluation, by contrast, runs on the **CPU** deliberately:
+batch-of-one inference in sixteen worker processes beats one GPU doing a round trip per action.
+
+---
+
 ## Phase 7 — Balance and enhance loop `[ ]`
 
 - [x] SQLite match telemetry (`engine/data/results.db`) -- **pulled forward into step 16**,
