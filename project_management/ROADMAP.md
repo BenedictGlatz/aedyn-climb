@@ -1808,9 +1808,11 @@ what the numbers say.
       is zero for both, never half a win.
 - [x] `MaskablePPO` self-play against a **pool of frozen checkpoints**, seeded with random and
       greedy: an agent that cannot beat the published Phase 4 baseline has not learned anything.
-- [ ] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs, until
-      `eval_agent.py` shows the checkpoint beating the greedy bot. Nothing downstream is
-      trustworthy until that number clears.
+- [~] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs. Two attempts,
+      8.3M steps: **95.4% against random and 40.9% against greedy**, so the gate has NOT cleared
+      and nothing downstream has been drawn from the agent. The best-supported cause is that the
+      observation carries no card identity and no threat geometry -- see below. Testing it costs a
+      retrain, because the observation size is part of every checkpoint.
 - [ ] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
       not balance results.**
 
@@ -1843,6 +1845,64 @@ random and greedy at a fixed fraction of episodes however many checkpoints accum
 **What it cost to find: nothing that was not already budgeted.** The run had to happen anyway, the
 gate is a twenty-minute evaluation, and the diagnosis came out of two numbers that were already
 being logged.
+
+### Phase 6: the pool was not the problem, and the numbers say what is
+
+The fix worked and the result did not move. With `baseline_share` holding greedy at ~26% of
+episodes, a 2M-step fine-tune off the 6M baseline scored **40.9% against greedy** over 2,880
+games -- against 42.0% before it. **The pool dilution was real and was not the cause**, and that
+correction belongs here rather than being quietly dropped, because the first diagnosis was
+confident and wrong.
+
+What the third measurement changed is the shape of the question:
+
+| opponent | games | agent win rate |
+|---|---|---|
+| random | 432 | **95.4%** |
+| greedy | 2,880 | **40.9%** |
+| its own frozen pool | -- | 0.56 - 0.77 |
+
+**The agent has learned a great deal.** 95% against random is not a policy that failed to train;
+it is a competent general player. It also finishes its games -- 0 unfinished in 3,312 evaluated
+matches, where random play hit the 200-turn cap 11% of the time. What it cannot do is beat a
+one-ply heuristic that walks at the enemy Harvester and attacks when profitable.
+
+**The best-supported explanation is that the observation cannot see the geometry**, and it is a
+gap rather than a tuning problem. The board planes carry occupancy, effective stats, damage,
+status flags and one plane per keyword. They do **not** carry:
+
+- **which card a piece is.** There is no card identity on the field at all, so a Coral
+  Koi-Dragon and a Root Bat standing on the same tile are distinguishable only by their stats.
+- **which tiles a piece threatens.** `effective.covered_tiles` and `attack_pattern` exist and are
+  what `combat.legal_targets` is built from -- and none of it reaches the policy. Attack patterns
+  are card-local and vary widely, so a policy that cannot see them cannot tell a square that is
+  safe from one that is covered.
+
+That is a hard thing to ask a network to infer, and it is precisely the information the greedy
+bot reads directly. In a game whose whole design intent is that **positioning is the skill**,
+the agent has been playing without being able to see the threat map. `CLAUDE.md`'s Phase 6 sketch
+lists "5x6 feature planes (own/enemy, attack, damage, exhausted, movement, one per keyword)" and
+the implementation followed it faithfully; the sketch simply predates the board being taken
+seriously as geometry.
+
+**Nothing was changed on the strength of this.** Adding threat planes changes the observation
+size, which invalidates every checkpoint and costs a full retrain, and a second confident
+diagnosis acted on immediately after the first one was wrong would be the same mistake twice. It
+is written down as the hypothesis with the strongest evidence, to be tested deliberately.
+
+**What is trustworthy from these runs, and what is not.**
+
+- **Trustworthy:** the harness. 8.3M training steps and 3,312 evaluated games with no crash, no
+  unresolvable state, and seven encoding incidents that each cost one episode. The action space,
+  the mask, the observation, the store and the report all did their jobs.
+- **Trustworthy:** the **greedy** baseline, 10,000 games on the current card set, which is a
+  measurement of the same kind Phase 4 published and is directly comparable to it.
+- **NOT a balance result:** anything drawn from the agent. A 40.9% player's Harvester matrix
+  describes the agent, not the Harvesters. The rows are in `results.db` under
+  `agent-v2-vs-greedy` and should stay unread as balance until the gate clears.
+
+The gate is what kept the second category out of the first, twice, and that is the whole reason
+step 16 insisted on it before there was an agent to be tempted by.
 
 ### Phase 6: what the action space met that fifty games had not
 
