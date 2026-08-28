@@ -233,6 +233,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--list", action="store_true", help="list the runs and stop")
     parser.add_argument("--html", type=Path, default=None)
+    parser.add_argument("--md", nargs="?", const="auto", default=None,
+                        help="write a dated Markdown report; with no path it goes to "
+                             "project_management/balance/<date>_<run>.md")
     args = parser.parse_args(argv)
 
     connection = results_db.connect(args.db)
@@ -257,6 +260,13 @@ def main(argv: list[str] | None = None) -> int:
 
         write_html(args.html, connection, args.run, text)
         print(f"\nwrote {args.html}")
+    if args.md:
+        from aedyn_climb.analysis import report_md
+
+        target = (report_md.report_path(connection, args.run) if args.md == "auto"
+                  else Path(args.md))
+        report_md.write_markdown(target, connection, args.run)
+        print(f"\nwrote {target}")
     return 0
 
 

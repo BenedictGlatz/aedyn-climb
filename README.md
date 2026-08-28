@@ -327,7 +327,24 @@ greedy-current      selfplay   10000 matches  greedy vs greedy             cards
 phase4-greedy       selfplay   10000 matches  greedy vs greedy             cards legacy-unrec
 ```
 
-### The Harvester matrix, and the Aedyn band
+### The report, as a dated file
+
+```
+python engine/tools/balance_report.py --run greedy-current --md
+```
+
+Writes **`project_management/balance/<date>_<run-id>.md`** -- the Harvester matrix, the mirror
+diagonal, every Aedyn card in full, and the grouped views, in one Markdown file. That folder is
+the **history of the balance passes**: it is tracked in git, it sorts chronologically, and the run
+id in the name says what kind of player produced it (`greedy-current`, `agent-v2-det`). The file is
+named after the run's own timestamp rather than the moment you generated it, so re-running the
+report overwrites the same file instead of littering the folder.
+
+A balance pass is something you come back to. Terminal output is fine while a run is being watched
+and useless a day later, and a monospace table has to truncate `crimson_nightstalker` to keep its
+columns -- which is not a name anybody can act on.
+
+The same report also prints to the terminal, or writes a heatmap page:
 
 ```
 python engine/tools/balance_report.py --run greedy-current
