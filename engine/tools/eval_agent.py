@@ -79,8 +79,16 @@ def make_opponent(spec: str, seed: int, device: str):
     return BotOpponent(spec, seed)
 
 
-def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str) -> dict:
-    """One match: the agent in `agent_seat`, the opponent in the other."""
+def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
+             deterministic: bool = True) -> dict:
+    """One match: the agent in `agent_seat`, the opponent in the other.
+
+    **Deterministic by default, and it has to match how the opponent plays.** `ModelOpponent`
+    takes its argmax, so evaluating the subject by SAMPLING made the same checkpoint play two
+    different strengths depending on which side of the table it sat -- an unfair comparison that
+    cost the subject whatever the sampling noise was worth. Greedy is near-deterministic too, up
+    to its tie-breaking.
+    """
     import numpy as np
 
     from aedyn_climb.rl import observation as obs
@@ -91,7 +99,8 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str) -
         if player == agent_seat:
             vector = obs.encode(match.view(player))
             mask = np.array(match.mask(), dtype=bool)
-            index, _ = model.predict(vector, action_masks=mask, deterministic=False)
+            index, _ = model.predict(vector, action_masks=mask,
+                                     deterministic=deterministic)
             match.step(int(index))
         else:
             opponent.act(match)
@@ -117,12 +126,13 @@ def _init_worker(model_path: str, device: str) -> None:
 def _play_job(job: tuple) -> dict:
     """One match in a worker. Returns a plain dict either way: an exception here would lose the
     reproduction, so a failure is packed up and returned like any other result."""
-    number, pair, seat, seed, bags, opponent_spec, opponent_seed = job
+    number, pair, seat, seed, bags, opponent_spec, opponent_seed, deterministic = job
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
                        bags=None if bags is None else tuple(list(b) for b in bags))
     opponent = make_opponent(opponent_spec, opponent_seed, str(_WORKER["device"]))
     try:
-        record = play_one(_WORKER["model"], opponent, setup, seat, str(_WORKER["device"]))
+        record = play_one(_WORKER["model"], opponent, setup, seat, str(_WORKER["device"]),
+                          deterministic=deterministic)
     except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
         return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
                 "agent_seat": seat, "match_id": number,
@@ -148,7 +158,8 @@ def run(args: argparse.Namespace) -> int:
         manifest=manifest, train_steps=(manifest.get("config") or {}).get("steps"),
         notes=args.notes,
         config={"games": args.games, "model": str(args.model), "opponent": args.opponent,
-                "swap_seats": args.swap_seats, "parent_run": manifest.get("run_id")})
+                "swap_seats": args.swap_seats, "deterministic": args.deterministic,
+                "parent_run": manifest.get("run_id")})
 
     jobs = []
     for number in range(args.games):
@@ -157,7 +168,7 @@ def run(args: argparse.Namespace) -> int:
         bags = bags_for(pair, counts)
         jobs.append((number, list(pair), seat, args.seed + number,
                      None if bags is None else [list(b) for b in bags],
-                     args.opponent, args.seed + number))
+                     args.opponent, args.seed + number, args.deterministic))
 
     wins = losses = unfinished = crashes = 0
     records = []
@@ -232,6 +243,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="worker processes; 0 means one per core, 1 disables multiprocessing")
     parser.add_argument("--gate", type=float, default=None,
                         help="fail with a non-zero exit below this win rate, e.g. 0.55")
+    parser.add_argument("--deterministic", action="store_true", default=True,
+                        help="take the argmax, matching how a checkpoint plays as OPPONENT")
+    parser.add_argument("--sample", dest="deterministic", action="store_false",
+                        help="sample from the policy instead")
     parser.add_argument("--progress-every", type=int, default=50)
     args = parser.parse_args(argv)
     if args.jobs <= 0:
