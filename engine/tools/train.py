@@ -75,6 +75,11 @@ def build(args: argparse.Namespace):
     if args.start_from:
         model = MaskablePPO.load(args.start_from, env=envs, device=args.device)
         model.set_env(envs)
+        # `load` does not carry the logging destination, so every fine-tune ran blind until this
+        # was noticed -- and a fine-tune is exactly the run whose curve you want, because it is
+        # the one that can go DOWN. Re-attached explicitly.
+        model.tensorboard_log = str(RUNS_DIR / args.run / "tb")
+        model._logger = None
     else:
         model = MaskablePPO(
             "MlpPolicy", envs, verbose=1, device=args.device, seed=args.seed,

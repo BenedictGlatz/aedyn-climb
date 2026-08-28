@@ -1808,9 +1808,9 @@ what the numbers say.
       is zero for both, never half a win.
 - [x] `MaskablePPO` self-play against a **pool of frozen checkpoints**, seeded with random and
       greedy: an agent that cannot beat the published Phase 4 baseline has not learned anything.
-- [~] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs. Two attempts,
-      8.3M steps: **95.4% against random and 40.9% against greedy**, so the gate has NOT cleared
-      and nothing downstream has been drawn from the agent. The best-supported cause is that the
+- [~] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs. Five attempts,
+      11.3M steps and a behaviour clone: **92-95% against random and 37-46% against greedy**, so
+      the gate has NOT cleared and nothing downstream has been drawn from the agent. The best-supported cause is that the
       observation carries no card identity and no threat geometry -- see below. Testing it costs a
       retrain, because the observation size is part of every checkpoint. **Corrected below**:
       the match data points at an economic gap rather than a geometric one -- the agent buys 10.1
@@ -1920,6 +1920,58 @@ stated with its evidence attached and acted on by nobody yet.
 
 The gate is what kept the second category out of the first, twice, and that is the whole reason
 step 16 insisted on it before there was an agent to be tempted by.
+
+### Phase 6: what the whole night actually established, and what it did not
+
+Every evaluated agent, deterministic, against the published baselines:
+
+| checkpoint | opponent | win rate | 95% interval | n |
+|---|---|---|---|---|
+| clone (actor only) | greedy | 45.6% | 41-50% | 432 |
+| clone (actor + critic) | greedy | 43.1% | 38-48% | 432 |
+| PPO, 8.3M steps | greedy | 42.8% | 40-46% | 864 |
+| PPO on clone, 3M | greedy | 40.2% | 37-43% | 864 |
+| PPO on clone, 500k | greedy | 38.4% | 34-43% | 432 |
+| PPO on clone+critic, 500k | greedy | 37.7% | 33-42% | 432 |
+| PPO, 8.3M steps | random | 95.4% | 93-97% | 432 |
+| PPO on clone+critic | random | 92.1% | 88-95% | 216 |
+
+**The robust findings, and there are only three.**
+
+1. **No agent beats greedy.** Everything sits between 37% and 46% where greedy against itself is
+   50% by construction. The gate has not cleared and nothing has been drawn from an agent.
+2. **Every agent crushes random**, 92-95%. These are competent policies, not failed training runs.
+3. **The agent under-invests**: 10.1 buys a game against greedy's 19.2, and it loses games of the
+   same length it wins. It is not being out-tempoed; it is being out-spent.
+
+**What was NOT established, and this is the correction that matters.** Four separate causes were
+proposed during the night -- pool dilution, missing threat geometry, a random critic, and PPO drift
+-- and each was argued from a difference between two 432-game evaluations. **At that sample size
+the interval is about five points either way**, and most of these numbers overlap. The
+"catastrophic collapse from cloning to PPO" is 45.6% [41-50] against 37.7% [33-42]: the intervals
+very nearly touch, which is a much weaker claim than the story built on it.
+
+Two of the four were falsified outright by later measurement -- fixing the pool moved nothing,
+and cloning the critic prevented nothing. The honest reading of the other two is that they are
+**unconfirmed**, not established.
+
+That is a methodological failure worth writing down properly, because it is the same failure the
+project has legislated against everywhere else. Phase 4 refused to call a 29-84% Harvester spread
+a conclusion because a one-ply bot measures its own scoring table. `metrics.Rate` was given a
+Wilson interval specifically so a thin sample could not be mistaken for a result. And then four
+causal stories were built on differences the sample could not carry. **The evaluation harness was
+telling the truth in its own output the whole time; the intervals were printed and not read.**
+
+**Where that leaves Phase 6.** The infrastructure is sound and measured: 11.3M training steps and
+roughly 7,000 evaluated games with no crashes and no unresolvable states. What is not established
+is that masked PPO self-play, as configured, can beat a one-ply heuristic at this game. It may
+need far more compute, a different algorithm, or a shorter credit path -- and it is also possible
+that greedy's aggression is simply strong here, which would itself be a finding about the game
+rather than about the agent.
+
+The next measurement should be **bigger before it is cleverer**. A 2,880-game evaluation has an
+interval of about two points; at that width the differences argued over here would either be real
+or would visibly vanish, and either answer is worth more than a fifth hypothesis.
 
 ### Phase 6: what the action space met that fifty games had not
 
