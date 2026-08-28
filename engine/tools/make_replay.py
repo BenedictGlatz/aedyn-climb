@@ -3,6 +3,9 @@
     python engine/tools/make_replay.py --seed 7 --harvesters ember tharo
     python engine/tools/make_replay.py --from-run engine/data/selfplay.jsonl --seed 4213
     python engine/tools/make_replay.py --seed 7 --bot greedy --seat 1
+    python engine/tools/make_replay.py --model engine/data/runs/cloned/final.zip --seed 12
+    python engine/tools/make_replay.py --from-db engine/data/results.db \
+        --run-id agent-v2-det --worst --model engine/data/runs/greedy-heavy/final.zip
 
 **Nothing about a game is stored anywhere, and nothing needs to be** (hard rule 3): the engine is
 deterministic and the bots are seeded off the match seed, so `--from-run` reproduces a game out of
@@ -39,6 +42,14 @@ seats are playing DIFFERENT policies and one of them is being trained, which is 
 have to be recorded then is the checkpoint each seat played, and `policies` is the field with room
 for it. Reading today's index as a learning curve would be reading noise.
 
+**A trained agent is driven through `rl.env.Match`, not through `play_match`.** The checkpoint
+still CHOOSES from `view(state, seat)` and nothing else -- that rule is untouched -- but the MASK
+has to be built from the god state, and finding that out is worth recording: a `CHOOSE` answer can
+name an instance the view redacts. Scout asks about the cards on top of the shared Aedyn, and a
+view drops the Aedyn's instances entirely, so encoding that offer from the view raises
+`Unaddressable`. Training never met it because `Match.mask` has always used the god state; only
+this path tried the shortcut.
+
 **One seat's view, not the god state.** You watch over a bot's shoulder, hidden hand and all, and
 `--seat 1` watches over the other's. That is a smaller thing than it sounds: what a replay is FOR
 is seeing what the agent did with what it could see, and a god view would show it holding cards its
@@ -61,12 +72,68 @@ from aedyn_climb import game  # noqa: E402
 from aedyn_climb.text.actions import describe  # noqa: E402
 from aedyn_climb.bots import GreedyBot, RandomBot  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup, play_match  # noqa: E402
+from aedyn_climb.rl.policies import BotOpponent, ModelOpponent  # noqa: E402
 
 #: Beside `client/fixtures/`, and gitignored for the same reason: a replay is a build product of a
 #: seed and the engine, so regenerating one beats keeping it in step with the card set.
 DEFAULT_DIR = REPO_ROOT / "client" / "replays"
 
 BOTS = {"random": RandomBot, "greedy": GreedyBot}
+
+
+def play_with_model(setup: MatchSetup, seat_policies: list, turn_cap: int | None):
+    """Play a game where at least one seat is a checkpoint, and hand back its action log.
+
+    `rl.env.Match` rather than `bots.match.play_match`, because the model needs a mask and only the
+    match can build one -- see the note in the module docstring about why the view cannot. Both
+    seats are `Opponent`s, the same shape training uses, and `frames()` then rebuilds the positions
+    from the log exactly as it does for a bot game. A replay of an agent is the same document as a
+    replay of a bot, which is what lets the client take either without knowing the difference.
+    """
+    from aedyn_climb.rl.env import Match
+
+    caps = {} if turn_cap is None else {"turn_cap": turn_cap}
+    match = Match(setup, **caps)
+    while not match.over:
+        seat_policies[match.player_to_act()].act(match)
+    return match
+
+
+def setup_from_db(path: Path, run_id: str, seed: int | None,
+                  worst: bool) -> tuple[MatchSetup, dict[str, Any]]:
+    """One match out of `results.db`, by seed or by "a game the agent lost".
+
+    An eval run writes to the database rather than to JSONL, so `--from-run` cannot reach it. The
+    setup is all that is needed to reproduce the game (hard rule 3), and the database has kept it.
+
+    `--worst` is the analysis handle: of the games this run recorded, take a LOSS -- the longest
+    one, because a long loss is a game that was playable rather than one decided by the opening.
+    Watching what a policy does in games it wins says less than watching what it does in the ones
+    it throws away.
+    """
+    from aedyn_climb.analysis import results_db
+
+    connection = results_db.connect(path)
+    if seed is not None:
+        rows = connection.execute(
+            "SELECT * FROM matches WHERE run_id = ? AND seed = ?", (run_id, seed)).fetchall()
+    elif worst:
+        rows = connection.execute(
+            "SELECT * FROM matches WHERE run_id = ? AND winner IS NOT NULL"
+            " ORDER BY turns DESC", (run_id,)).fetchall()
+    else:
+        rows = connection.execute(
+            "SELECT * FROM matches WHERE run_id = ? ORDER BY match_id", (run_id,)).fetchall()
+    if not rows:
+        raise SystemExit(f"{path}: no matches for run {run_id}")
+    row = rows[0]
+    total = connection.execute(
+        "SELECT COUNT(*) c FROM matches WHERE run_id = ?", (run_id,)).fetchone()["c"]
+    setup = MatchSetup(seed=row["seed"],
+                       harvesters=(row["harvester0"], row["harvester1"]),
+                       starting_player=row["starting_player"])
+    return setup, {"run": run_id, "index": row["match_id"] + 1, "total": total,
+                   "winner": row["winner"], "turns": row["turns"]}
 
 
 def frames(setup: MatchSetup, log: list[dict[str, Any]], seat: int) -> list[dict[str, Any]]:
@@ -149,12 +216,27 @@ def main(argv: list[str] | None = None) -> int:
                         help="which policy plays both seats (default: greedy)")
     parser.add_argument("--from-run", type=Path, default=None,
                         help="a sweep's .jsonl; --seed then picks the match out of it")
+    parser.add_argument("--from-db", type=Path, default=None,
+                        help="results.db; use with --run-id, and --seed or --worst")
+    parser.add_argument("--run-id", default=None, help="which run in --from-db")
+    parser.add_argument("--worst", action="store_true",
+                        help="with --from-db, take the LONGEST decided game in the run -- a long "
+                             "game is one that was playable, so it shows more than a blowout")
+    parser.add_argument("--model", type=Path, default=None,
+                        help="a checkpoint to play instead of --bot")
+    parser.add_argument("--model-seat", default="0", choices=("0", "1", "both"),
+                        help="which seat the checkpoint plays; the other is --bot")
     parser.add_argument("--turn-cap", type=int, default=None)
     parser.add_argument("-o", "--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
     source: dict[str, Any] | None = None
-    if args.from_run is not None:
+    if args.from_db is not None:
+        if not args.run_id:
+            parser.error("--from-db needs --run-id")
+        setup, source = setup_from_db(args.from_db, args.run_id,
+                                      None if args.worst else args.seed, args.worst)
+    elif args.from_run is not None:
         setup, source = setup_from_run(args.from_run, args.seed)
     else:
         setup = MatchSetup(args.seed, (args.harvesters[0], args.harvesters[1]),
@@ -162,35 +244,58 @@ def main(argv: list[str] | None = None) -> int:
 
     # Seeded off the match seat by seat, the same way `watch_game.py` does it, because that is what
     # makes `--from-run` reproduce a sweep's game rather than merely a game with its setup.
-    policy = BOTS[args.bot]
-    policies = (policy(setup.seed * 2), policy(setup.seed * 2 + 1))
-    caps = {} if args.turn_cap is None else {"turn_cap": args.turn_cap}
-    record = play_match(setup, policies, keep_log=True, **caps)
+    names = [args.bot, args.bot]
+    if args.model is not None:
+        # `ModelOpponent` is the same wrapper training and evaluation already use -- it chooses
+        # from the view and takes its mask from the match. Writing a second one here would be two
+        # definitions of how a checkpoint plays, and they would drift.
+        from sb3_contrib import MaskablePPO
 
-    built = frames(setup, record.log or [], args.seat)
+        agent = ModelOpponent(MaskablePPO.load(args.model, device="cpu"), args.model.stem)
+        seat_policies = [BotOpponent(args.bot, setup.seed * 2),
+                         BotOpponent(args.bot, setup.seed * 2 + 1)]
+        for seat in ((0, 1) if args.model_seat == "both" else (int(args.model_seat),)):
+            seat_policies[seat] = agent
+            names[seat] = agent.name
+        match = play_with_model(setup, seat_policies, args.turn_cap)
+        log, outcome, winner, turns = match.log, match.outcome(), match.winner, match.state["turn"]
+    else:
+        policy = BOTS[args.bot]
+        caps = {} if args.turn_cap is None else {"turn_cap": args.turn_cap}
+        record = play_match(setup, (policy(setup.seed * 2), policy(setup.seed * 2 + 1)),
+                            keep_log=True, **caps)
+        log, outcome, winner, turns = record.log or [], record.outcome, record.winner, record.turns
+
+    built = frames(setup, log, args.seat)
     out = args.out or DEFAULT_DIR / replay_name(setup, args.seat)
     out.parent.mkdir(parents=True, exist_ok=True)
     document = {
         "setup": setup.as_json(),
         "seat": args.seat,
-        "bot": args.bot,
+        "bot": args.bot if args.model is None else names[args.seat],
         # Per seat as well as the single name above. One policy plays both seats today, so the two
         # say the same thing -- but the moment Phase 6 puts a trained agent against a frozen
         # checkpoint they will not, and a shelf of replays recorded before that would be unable to
         # say which side was which.
-        "policies": [args.bot, args.bot],
+        "policies": names,
         # Where this came from, when it came from a sweep: `{run, index, total}`. Absent for a
         # game generated on the spot, because there is no run it is the nth game of.
         "source": source,
-        "outcome": record.outcome,
-        "winner": record.winner,
-        "turns": record.turns,
+        "outcome": outcome,
+        "winner": winner,
+        "turns": turns,
         "frames": built,
     }
     out.write_text(json.dumps(document) + "\n", encoding="utf-8")
     size = out.stat().st_size / (1024 * 1024)
-    print(f"{out}: {len(built)} frames, {record.turns} turns, "
-          f"{record.outcome} (winner {record.winner}), {size:.1f} MB")
+    print(f"{out}: {len(built)} frames, {turns} turns, "
+          f"{outcome} (winner {winner}), {size:.1f} MB")
+    print(f"  seat 0 {names[0]}   seat 1 {names[1]}   recorded from seat {args.seat}")
+    # The path is relative to the CLIENT project, so it carries the directory. Printing the bare
+    # name sent the first agent replay to a file the client could not find, and an unreadable path
+    # surfaces as a JSON parse error rather than as a missing file.
+    hint = out.name if out.parent != DEFAULT_DIR else f"replays/{out.name}"
+    print(f"  watch it:  godot --path client -- --replay={hint}")
     return 0
 
 
