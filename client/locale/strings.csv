@@ -118,7 +118,7 @@ card.nobb_root_induced.subtitle,Root-Induced
 card.nobb_root_induced.effect.1.text,Enter: Heal 2.
 card.nobb_root_induced.effect.2.text,Teleport.
 card.adamant_pear.name,Adamant Pear
-card.adamant_pear.effect.1.text,Gain [root]2[/root]. The Consumer gains 0/+3/0 until end of turn.
+card.adamant_pear.effect.1.text,Gain [root]2[/root]. Absorb the next 3 damage taken by the Consumer this turn.
 card.inferno_phoenix.name,Inferno Phoenix
 card.inferno_phoenix.effect.1.text,May attack once for each nearby card with Symbiosis.
 card.inferno_phoenix.effect.2.text,Gain [root]3[/root].
