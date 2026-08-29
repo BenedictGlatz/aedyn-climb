@@ -227,3 +227,34 @@ def test_the_baseline_opponents_keep_their_share_however_many_checkpoints_join()
 def test_the_founding_members_are_the_published_baselines() -> None:
     pool = baseline_pool(1)
     assert set(pool.names) == {"random", "greedy"}
+
+
+def test_the_pool_can_be_founded_on_greedy_alone() -> None:
+    """A quarter of every run went to `random`, an opponent the agent beats 95.4% of the time, so
+    those episodes carried almost no gradient. Random is in the pool to expose a fresh policy to
+    the rules; a clone has already seen them, and after cloning the seat is better spent on the
+    only opponent the run is measured against."""
+    pool = baseline_pool(1, names=("greedy",))
+
+    assert pool.names == ["greedy"]
+    assert {pool.sample().name for _ in range(20)} == {"greedy"}
+
+
+def test_a_pool_with_no_founders_is_refused() -> None:
+    """An empty founder list leaves nobody in the other seat, and it is the plausible typo:
+    `--baselines` with nothing after it."""
+    with pytest.raises(ValueError):
+        baseline_pool(1, names=())
+
+
+def test_a_linear_schedule_decays_to_nothing_and_a_constant_one_does_not() -> None:
+    """SB3 hands a schedule `progress_remaining`, counting DOWN from 1.0 to 0.0. Getting that
+    backwards would warm the rate up over a run instead of cooling it."""
+    import argparse
+
+    import train
+
+    linear = train._schedule(argparse.Namespace(lr=1e-4, lr_schedule="linear"))
+    assert linear(1.0) == pytest.approx(1e-4), "full rate at the start"
+    assert linear(0.0) == pytest.approx(0.0), "nothing left at the end"
+    assert train._schedule(argparse.Namespace(lr=1e-4, lr_schedule="constant")) == 1e-4

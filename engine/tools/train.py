@@ -32,7 +32,7 @@ sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 from aedyn_climb import cards, setup as game_setup  # noqa: E402
 from aedyn_climb.rl import manifest  # noqa: E402
 from aedyn_climb.rl.gym_env import make_env  # noqa: E402
-from aedyn_climb.rl.policies import baseline_pool  # noqa: E402
+from aedyn_climb.rl.policies import DEFAULT_BASELINES, baseline_pool  # noqa: E402
 
 RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
 
@@ -67,7 +67,8 @@ def build(args: argparse.Namespace):
     from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
     counts = bag_counts(args.bag)
-    pool = baseline_pool(args.seed, baseline_share=args.baseline_share)
+    pool = baseline_pool(args.seed, baseline_share=args.baseline_share,
+                         names=tuple(args.baselines))
     factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed)
     maker = SubprocVecEnv if args.envs > 1 else DummyVecEnv
     envs = maker([factory for _ in range(max(args.envs, 1))])
@@ -80,15 +81,53 @@ def build(args: argparse.Namespace):
         # the one that can go DOWN. Re-attached explicitly.
         model.tensorboard_log = str(RUNS_DIR / args.run / "tb")
         model._logger = None
+        _apply_hyperparameters(model, args)
     else:
         model = MaskablePPO(
             "MlpPolicy", envs, verbose=1, device=args.device, seed=args.seed,
-            n_steps=args.rollout, batch_size=args.batch, learning_rate=args.lr,
-            gamma=args.gamma, ent_coef=args.entropy,
+            n_steps=args.rollout, batch_size=args.batch, learning_rate=_schedule(args),
+            gamma=args.gamma, ent_coef=args.entropy, n_epochs=args.n_epochs,
+            target_kl=args.target_kl,
             policy_kwargs={"net_arch": [512, 512]},
             tensorboard_log=str(RUNS_DIR / args.run / "tb"),
         )
     return model, envs, pool, counts
+
+
+def _schedule(args: argparse.Namespace):
+    """The learning rate, constant or decaying.
+
+    SB3 hands a schedule `progress_remaining`, which runs 1.0 at the start down to 0.0 at the end
+    -- so `linear` is that times the rate. Decay matters most on a fine-tune: the run starts from
+    something already good, and the late updates are the ones that should be small.
+    """
+    if args.lr_schedule == "constant":
+        return args.lr
+    return lambda progress_remaining: progress_remaining * args.lr
+
+
+def _apply_hyperparameters(model, args: argparse.Namespace) -> None:
+    """Put the command line back in charge of a resumed model.
+
+    **`MaskablePPO.load` restores the hyper-parameters saved INSIDE the checkpoint** and ignores
+    everything passed alongside it. So `--lr`, `--gamma` and `--entropy` did nothing on a
+    fine-tune -- while `run()` wrote them into the manifest regardless, which is worse than doing
+    nothing: the manifest recorded settings the run never used, and a tuning experiment read off
+    it would have concluded the opposite of the truth.
+
+    Verified on `cloned3/final.zip`: straight after `load` it reports lr 3e-4, gamma 0.999,
+    `target_kl` None -- the values it was SAVED with, not the ones asked for.
+
+    `lr_schedule` rather than `learning_rate` is the field that bites: SB3 reads the schedule at
+    the top of every update and pushes the result into the optimiser, so setting only the scalar
+    would leave the old rate in force.
+    """
+    model.learning_rate = args.lr
+    model.lr_schedule = (lambda _: args.lr) if args.lr_schedule == "constant"         else (lambda progress_remaining: progress_remaining * args.lr)
+    model.gamma = args.gamma
+    model.ent_coef = args.entropy
+    model.n_epochs = args.n_epochs
+    model.target_kl = args.target_kl
 
 
 def run(args: argparse.Namespace) -> int:
@@ -96,11 +135,17 @@ def run(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     model, envs, pool, counts = build(args)
 
+    # Read back OFF THE MODEL, never off the arguments. A manifest that records what was asked
+    # for rather than what took effect is how the fine-tune bug above stayed invisible for
+    # 11.3M steps.
     config = {
         "steps": args.steps, "envs": args.envs, "bag": args.bag, "seed": args.seed,
-        "rollout": args.rollout, "batch": args.batch, "lr": args.lr, "gamma": args.gamma,
-        "entropy": args.entropy, "device": args.device,
+        "rollout": args.rollout, "batch": args.batch,
+        "lr": model.lr_schedule(1.0), "lr_schedule": args.lr_schedule,
+        "gamma": model.gamma, "entropy": model.ent_coef, "n_epochs": model.n_epochs,
+        "target_kl": model.target_kl, "device": args.device,
         "snapshot_every": args.snapshot_every, "baseline_share": args.baseline_share,
+        "baselines": list(args.baselines),
         "pool_at_start": pool.names,
         "bag_counts": counts,
     }
@@ -110,6 +155,10 @@ def run(args: argparse.Namespace) -> int:
     print(f"card set {record['card_set_hash']}  git {record['git_sha']}"
           f"{' (dirty)' if record['git_dirty'] else ''}")
     print(f"action space {record['action_space']}, observation {record['observation_size']}")
+    print(f"lr {config['lr']:g} ({args.lr_schedule})  gamma {config['gamma']}  "
+          f"entropy {config['entropy']}  n_epochs {config['n_epochs']}  "
+          f"target_kl {config['target_kl']}")
+    print(f"pool founders {pool.names}, baseline share {args.baseline_share}")
 
     started = time.time()
     done = 0
@@ -152,6 +201,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--start-from", dest="start_from", default=None,
                         help="a checkpoint to fine-tune, which is how Q26's equal-budget sweep "
                              "stays a comparison rather than three unrelated runs")
+    parser.add_argument("--baselines", nargs="+", default=list(DEFAULT_BASELINES),
+                        help="which published bots found the pool. Drop `random` on a fine-tune: "
+                             "it takes a quarter of every run and the agent already beats it 95%% "
+                             "of the time, so those episodes carry almost no gradient")
     parser.add_argument("--baseline-share", type=float, default=0.5,
                         help="fraction of episodes played against random and greedy rather than "
                              "against frozen checkpoints. A uniform pool dilutes greedy to 1/N "
@@ -166,6 +219,15 @@ def main(argv: list[str] | None = None) -> int:
                         help="high: the reward is sparse and terminal, so credit has to travel "
                              "the length of a game")
     parser.add_argument("--entropy", type=float, default=0.01)
+    parser.add_argument("--lr-schedule", default="constant", choices=("constant", "linear"),
+                        help="`linear` decays the rate to zero across the run. Worth having on a "
+                             "fine-tune, where the late updates are the ones that should be small")
+    parser.add_argument("--n-epochs", type=int, default=10,
+                        help="passes PPO makes over each rollout")
+    parser.add_argument("--target-kl", type=float, default=None,
+                        help="stop an update early once the policy has moved this far. The leash "
+                             "a fine-tune wants: without one, PPO can lurch far enough in a "
+                             "single update to undo what was cloned. ~0.02 is a normal value")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--progress", action="store_true")
     return run(parser.parse_args(argv))

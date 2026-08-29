@@ -134,14 +134,27 @@ class Pool:
         return [member(0).name for member in self._members]
 
 
-def baseline_pool(seed: int = 0, baseline_share: float = 0.5) -> Pool:
-    """Where a run starts: the two published Phase 4 bots.
+#: The founding members, in the order a run gets them by default.
+DEFAULT_BASELINES = ("random", "greedy")
+
+
+def baseline_pool(seed: int = 0, baseline_share: float = 0.5,
+                  names: tuple[str, ...] | list[str] = DEFAULT_BASELINES) -> Pool:
+    """Where a run starts: the published Phase 4 bots, or a chosen subset of them.
 
     Random finds nothing about play and everything about legality; greedy is the bot
     `greedy_bot.py` nominates as "the baseline the Phase 6 policy has to beat to have learned
     anything". Beating it is the sanity gate before any balance number is trusted.
+
+    **Drop `random` on a fine-tune, and it is not a small saving.** The founders split their share
+    evenly, so with `baseline_share=0.5` the budget went 25% random, 25% greedy, 50% frozen past
+    selves — a quarter of every run spent on an opponent the agent beats 95.4% of the time, which
+    is close to no gradient at all. Random is in the pool to expose a fresh policy to the rules; a
+    behaviour clone has already seen them, and after cloning the seat is better spent on the only
+    opponent the run is measured against. `greedy` alone takes greedy from a quarter of episodes
+    to a half at no cost.
     """
-    return Pool([
-        lambda s: BotOpponent("random", s),
-        lambda s: BotOpponent("greedy", s),
-    ], seed=seed, baseline_share=baseline_share)
+    if not names:
+        raise ValueError("a pool needs at least one baseline; nobody would be in the other seat")
+    return Pool([(lambda s, n=name: BotOpponent(n, s)) for name in names],
+                seed=seed, baseline_share=baseline_share)
