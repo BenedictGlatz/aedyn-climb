@@ -258,3 +258,20 @@ def test_a_linear_schedule_decays_to_nothing_and_a_constant_one_does_not() -> No
     assert linear(1.0) == pytest.approx(1e-4), "full rate at the start"
     assert linear(0.0) == pytest.approx(0.0), "nothing left at the end"
     assert train._schedule(argparse.Namespace(lr=1e-4, lr_schedule="constant")) == 1e-4
+
+def test_the_view_is_cached_per_position_and_dropped_when_the_position_moves() -> None:
+    """`game.view` deep-copies the whole state, and a profile put 47% of engine time in it against
+    21% in `apply` -- because every step asks for the same view at least twice, once to encode the
+    observation and once to build the mask, for a position that has not moved between them.
+
+    Identity is asserted on purpose. The cache's price is that callers share one object instead of
+    each getting a private copy, so this is also the test that fails first if something starts
+    mutating a view."""
+    match = Match(MatchSetup(seed=99, harvesters=("bronn", "frost"), starting_player=0, bags=None))
+
+    assert match.view(0) is match.view(0), "the same position must not be rebuilt"
+    assert match.view(0) is not match.view(1), "one cache entry per seat, not one per match"
+
+    before = match.view(0)
+    match.step_envelope(match.legal()[0])
+    assert match.view(0) is not before, "a moved position must not serve a stale view"
