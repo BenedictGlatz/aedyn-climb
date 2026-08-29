@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -66,21 +67,16 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
     **The label is always greedy's answer. Who MOVES is a separate question**, and that separation
     is the whole of DAgger.
 
-    With no driver, greedy also moves, and the states collected are the ones greedy visits. That
-    is ordinary behaviour cloning, and it has a failure that measurement caught: a clone trained
-    only there agreed with greedy on 79.4% of the teacher's positions and 70.2% of its own, with
-    the decisive ones falling from 69.0% to 51.5%. The moment it errs it is somewhere greedy never
-    went, it has no training signal there, and the errors compound. It also generated 2.4x as many
-    high-stakes positions per game as greedy did -- it plays itself into trouble greedy avoids.
+    With no driver, greedy also moves, and the states are the ones greedy visits -- ordinary
+    behaviour cloning, whose failure `clone_greedy`'s header records with the numbers.
 
-    With a driver, the model moves and greedy is asked what it *would have* done. The states are
-    then the student's own, labelled with the right answer, which is the only way to teach it how
-    to get out of the trouble it uniquely gets into.
+    With a driver, the model moves and greedy is asked what it *would have* done, so the states
+    are the student's own, labelled with the right answer. That is the only way to teach it how to
+    get out of the trouble it uniquely gets into.
 
-    `student_seat` is which seat the model plays; greedy plays the other, because that is the
-    matchup every evaluation runs and therefore the distribution worth collecting. Decisions are
-    recorded for BOTH seats: a position reached in a student-vs-greedy game is on-distribution
-    whoever is to act in it.
+    `student_seat` is the seat the model plays; greedy plays the other, because that is the matchup
+    every evaluation runs. Decisions are recorded for BOTH seats -- a position reached in a
+    student-vs-greedy game is on-distribution whoever is to act in it.
     """
     number, pair, seed, bags, gamma, tie_break, student_seat = job
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
@@ -198,14 +194,37 @@ class Aggregate:
     with 17 GB free that caps aggregation at about one round. Sized once and filled in place, the
     peak is the buffer plus the round being added.
 
-    Rows past `filled` are untouched memory; every accessor returns a view of the used part, so
-    nothing downstream sees the spare capacity.
+    **`dtype=np.float16` is the cheap way to raise the cap**, and it is the one to reach for first.
+    Every plane the encoder produces is scaled to roughly 0..1 on purpose, and half precision
+    carries about three decimal digits there -- far more than a feature like `damage / 10` means.
+    It halves the row to 16.5 KB and so doubles the games that fit, for a rounding error nothing
+    downstream can detect.
+
+    **`path` puts the observations in a file instead**, lifting the cap to whatever the disk holds.
+    That one is NOT cheap: fitting reads shuffled batches, so an epoch becomes a pass of random
+    33 KB reads across the whole file. At 2,500 games that is 20 GB of random reads per epoch, and
+    it is the wrong lever unless half precision has already run out.
+
+    Rows past `filled` are untouched; every accessor returns a view of the used part, so nothing
+    downstream sees the spare capacity.
     """
 
-    def __init__(self, capacity: int) -> None:
+    def __init__(self, capacity: int, path: Path | None = None,
+                 dtype: Any = np.float32) -> None:
         self.capacity = capacity
         self.filled = 0
-        self.observations = np.empty((capacity, obs.size()), dtype=np.float32)
+        self.path = path
+        self.dtype = dtype
+        # Only the observations are worth putting on disk: at 8,259 float32 they are 33 KB a row
+        # and everything else here is tens of bytes. A thousand games is 7 GB of observations and
+        # under 300 MB of everything else, so backing the rest would buy nothing and cost the
+        # speed of having it resident.
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.observations = np.memmap(path, dtype=dtype, mode="w+",
+                                          shape=(capacity, obs.size()))
+        else:
+            self.observations = np.empty((capacity, obs.size()), dtype=dtype)
         self.actions = np.empty(capacity, dtype=np.int64)
         self.masks = np.empty((capacity, (ai.space_size() + 7) // 8), dtype=np.uint8)
         self.returns = np.empty(capacity, dtype=np.float32)
@@ -233,6 +252,11 @@ class Aggregate:
         n = self.filled
         return (self.observations[:n], self.actions[:n], self.masks[:n],
                 self.returns[:n], self.game_of[:n], self.margins[:n])
+
+    def close(self) -> None:
+        """Flush a disk-backed buffer and let go of the file. A no-op in memory."""
+        if self.path is not None:
+            self.observations.flush()
 
 
 def weights(margins: np.ndarray, strength: float) -> np.ndarray:

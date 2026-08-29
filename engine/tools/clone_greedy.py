@@ -78,7 +78,9 @@ def _fit(policy, optimiser, data, rows, args, epochs: int, device) -> None:
         total, correct, seen, value_total = 0.0, 0, 0, 0.0
         for start in range(0, len(order), args.bc_batch):
             batch = order[start:start + args.bc_batch]
-            x = torch.as_tensor(observations[batch], device=device)
+            # float32 on the way in, whatever the store holds: the network's first layer wants
+            # single precision and the saving being bought is in the dataset, not the maths.
+            x = torch.as_tensor(np.asarray(observations[batch], dtype=np.float32), device=device)
             y = torch.as_tensor(actions[batch], device=device)
             m = torch.as_tensor(np.unpackbits(masks[batch], axis=1)[:, :width].astype(np.bool_),
                                 device=device)
@@ -156,7 +158,12 @@ def train(args: argparse.Namespace) -> int:
     optimiser = torch.optim.Adam(policy.parameters(), lr=args.bc_lr)
 
     total_games = args.games + args.dagger_games * max(args.rounds - 1, 0)
-    aggregate = teacher.Aggregate(total_games * ROWS_PER_GAME)
+    scratch = (RUNS_DIR / args.run / "observations.raw") if args.memmap else None
+    store = np.float16 if args.half else np.float32
+    aggregate = teacher.Aggregate(total_games * ROWS_PER_GAME, path=scratch, dtype=store)
+    gigabytes = total_games * ROWS_PER_GAME * 8259 * np.dtype(store).itemsize / 1e9
+    print(f"observations: {'disk ' + str(scratch) if scratch else 'RAM'}, "
+          f"{np.dtype(store).name}, {gigabytes:.1f} GB")
     scored: dict = {}
     collected = 0
 
@@ -203,6 +210,7 @@ def train(args: argparse.Namespace) -> int:
         "held_out": scored,
     })
     manifest.write(out / "manifest.json", record)
+    aggregate.close()
     envs.close()
     print(f"\nwrote {checkpoint}")
     return 0
@@ -221,6 +229,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dagger-games", type=int, default=200,
                         help="games per round after the first. Smaller than round 1 because the "
                              "whole set lives in RAM: budget ~7 GB per thousand games")
+    parser.add_argument("--half", action="store_true",
+                        help="store observations as float16, which halves the memory and so "
+                             "doubles the games that fit. The encoder scales every plane to "
+                             "roughly 0..1, where half precision carries ~3 decimal digits -- far "
+                             "more than a feature like `damage / 10` means. Try this before "
+                             "--memmap")
+    parser.add_argument("--memmap", action="store_true",
+                        help="keep the observations in a file rather than RAM. Lifts the ceiling "
+                             "from ~1,100 games to whatever the disk holds, at the cost of "
+                             "reading shuffled batches off it every epoch. The file is left "
+                             "beside the checkpoint and is safe to delete")
     parser.add_argument("--jobs", type=int, default=0)
     parser.add_argument("--epochs", type=int, default=6,
                         help="fitting passes per ROUND, not for the whole run")

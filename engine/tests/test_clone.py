@@ -250,3 +250,18 @@ def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None
     assert driven[0] == taught[0], "same opening position, so the same teacher label"
     assert not np.array_equal(driven[:min(len(driven), len(taught))],
                               taught[:min(len(driven), len(taught))]),         "the student took the game somewhere greedy would not have gone"
+
+
+def test_a_disk_backed_aggregate_reads_back_what_was_written(tmp_path) -> None:
+    """The memmap path exists to lift the ceiling from ~1,100 games to whatever the disk holds, so
+    the thing worth asserting is that it is still the same dataset afterwards -- a buffer that
+    silently loses rows would be worse than the RAM cap it replaces."""
+    store = teacher.Aggregate(capacity=6, path=tmp_path / "obs.f32")
+
+    assert store.add(*_rows(4)) == 4
+    observations, actions = store.views()[0], store.views()[1]
+    assert len(observations) == 4
+    assert np.array_equal(actions, np.arange(4))
+    assert observations[0][0] == 1.0, "written rows read back"
+    store.close()
+    assert (tmp_path / "obs.f32").exists()

@@ -54,7 +54,8 @@ def score(policy: Any, observations: np.ndarray, actions: np.ndarray, masks: np.
     with torch.no_grad():
         for start in range(0, len(actions), batch):
             stop = start + batch
-            x = torch.as_tensor(observations[start:stop], device=device)
+            x = torch.as_tensor(np.asarray(observations[start:stop], dtype=np.float32),
+                                device=device)
             y = actions[start:stop]
             m = torch.as_tensor(
                 np.unpackbits(masks[start:stop], axis=1)[:, :width].astype(np.bool_),
@@ -100,6 +101,78 @@ def _segment_table(width: int) -> np.ndarray:
             names[offset:offset + size] = name
         _SEGMENTS = names
     return _SEGMENTS
+
+
+def on_trajectories(model: Any, games: int, *, bag: dict[str, int] | None,
+                    seed: int = 8100, student_drives: bool) -> dict[str, Any]:
+    """Agreement measured while a game is actually played, not over stored rows.
+
+    **This is the number that predicts the win rate, and the array-based one is not.** Four clones
+    were built, agreement on the teacher's stored games went from 50% to 90% exact, and every one
+    of them scored 44% against greedy. Held-out agreement could not see the difference because it
+    was scoring the wrong positions.
+
+    `student_drives` is the whole distinction:
+
+    * False -- greedy plays and the model is asked what it would have done. This is the regime the
+      clone TRAINED in, and it flatters the clone.
+    * True -- the model plays and greedy is asked. This is the regime it is EVALUATED in, and its
+      error rate here is what a win rate can be read off.
+
+    A calibration exists for that reading, measured by corrupting greedy with a known error rate:
+    0-10% of decisions wrong is a ~55% win rate against greedy, 20% wrong is 44.4%. `dagger1`
+    measured 19% wrong here and scored 44.4%.
+    """
+    import numpy as np
+
+    from .. import cards, setup as game_setup
+    from ..bots.greedy_bot import GreedyBot
+    from ..bots.match import MatchSetup
+    from .env import Match
+    from . import observation as obs
+
+    harvesters = game_setup.playable_harvesters()
+    pairs = [(a, b) for a in harvesters for b in harvesters]
+    exact = same_type = total = 0
+    decisive_hits = decisive = 0
+    for number in range(games):
+        pair = pairs[number % len(pairs)]
+        bags = None if bag is None else tuple(
+            game_setup.starter_bag(cards.card(h)["faction"], bag) for h in pair)
+        match = Match(MatchSetup(seed=seed + number, harvesters=pair, starting_player=0,
+                                 bags=bags))
+        bots = (GreedyBot(number, "first"), GreedyBot(number + 7, "first"))
+        while not match.over:
+            player = match.player_to_act()
+            view = match.view(player)
+            table = match.indices()
+            envelope, margin = bots[player].choose(view, match.legal(), player)
+            taught = next((i for i, e in table.items() if e == envelope), None)
+            took, _ = model.predict(obs.encode(view),
+                                    action_masks=np.array(match.mask(), dtype=bool),
+                                    deterministic=True)
+            took = int(took)
+            if taught is not None:
+                exact += took == taught
+                same_type += ai.segment_of(took) == ai.segment_of(taught)
+                total += 1
+                if margin >= DECISIVE:
+                    decisive_hits += took == taught
+                    decisive += 1
+            match.step(took if student_drives else taught)
+    return {
+        "n": total,
+        "exact": exact / total if total else 0.0,
+        "type": same_type / total if total else 0.0,
+        "decisive": decisive_hits / decisive if decisive else None,
+        "decisive_n": decisive,
+        "error": 1 - (exact / total) if total else 1.0,
+    }
+
+
+#: Score margin above which greedy's own scoring says the decision mattered. Clears a creature
+#: kill (60) and a Harvester kill (1000); ordinary play sits below it.
+DECISIVE = 50.0
 
 
 def report(scored: dict[str, Any]) -> str:

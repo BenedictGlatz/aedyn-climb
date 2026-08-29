@@ -57,6 +57,25 @@ Two rules keep it that way:
 
 ---
 
+# Communication & Writing Style Guidelines
+ 
+## Tone & Readability
+- Write in clear, direct, and conversational plain English.
+- Target an accessible reading level: explain complex technical or conceptual ideas using clear analogies and concrete real-world examples rather than high-register academic abstractions.
+- Keep sentence structures straightforward. Favor active voice and concise phrasing; avoid deeply nested clauses, repetitive qualifiers, and overly formal transitions.
+ 
+## Vocabulary & Style Constraints
+- Avoid "purple prose," esoteric vocabulary, pseudo-philosophical musings, or dense jargon unless a specific domain term is required.
+- When specialized terminology is necessary, define it immediately in simple terms.
+- Cut conversational fluff and meta-announcements (e.g., "In this section, we will delve into..."). Jump straight into the core explanation or solution.
+ 
+## Structure & Scannability
+- Prioritize high scannability: break long explanations into short paragraphs, bullet points, numbered steps, or concise markdown tables.
+- Bold key terms and takeaways to make skimming effortless.
+- If an explanation becomes overly theoretical, ground it with a practical "Why this matters" or code/usage example.
+
+---
+
 ## Stack decisions
 
 These were deliberate. Please flag it rather than silently reversing one.
