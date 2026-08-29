@@ -94,16 +94,30 @@ def build(args: argparse.Namespace):
     return model, envs, pool, counts
 
 
-def _schedule(args: argparse.Namespace):
-    """The learning rate, constant or decaying.
+def _schedule(args: argparse.Namespace, model=None):
+    """The learning rate, constant or decaying across the WHOLE run.
 
-    SB3 hands a schedule `progress_remaining`, which runs 1.0 at the start down to 0.0 at the end
-    -- so `linear` is that times the rate. Decay matters most on a fine-tune: the run starts from
-    something already good, and the late updates are the ones that should be small.
+    **SB3's own `progress_remaining` cannot be used here, and the reason is this file's snapshot
+    loop.** `run()` calls `learn()` once per snapshot interval rather than once for the whole
+    budget, and SB3 computes progress within each call -- with `reset_num_timesteps=False` it sets
+    that call's total to `already_done + this_chunk`. So a "linear" decay sawtooths: the first
+    million falls 1e-4 to 0, the second starts at 5e-5, the third at 3.3e-5, and the tenth starts
+    at 1e-5 and decays to nothing. The back half of a ten-million-step run would barely learn.
+    Caught at 1.4M steps, where the rate read 3.2e-5 against the 8.6e-5 a real linear decay gives.
+
+    So progress is read off `model.num_timesteps`, which counts the whole run, and the schedule
+    ignores the argument SB3 passes it. Floored at 5% of the rate rather than 0: a run that spends
+    its last stretch at exactly zero is just burning the GPU.
     """
-    if args.lr_schedule == "constant":
-        return args.lr
-    return lambda progress_remaining: progress_remaining * args.lr
+    if args.lr_schedule == "constant" or model is None:
+        return args.lr if args.lr_schedule == "constant" else (
+            lambda progress_remaining: progress_remaining * args.lr)
+
+    def decayed(_progress_remaining: float) -> float:
+        done = getattr(model, "num_timesteps", 0) or 0
+        return args.lr * max(0.05, 1.0 - done / max(args.steps, 1))
+
+    return decayed
 
 
 def _apply_hyperparameters(model, args: argparse.Namespace) -> None:
@@ -123,7 +137,7 @@ def _apply_hyperparameters(model, args: argparse.Namespace) -> None:
     would leave the old rate in force.
     """
     model.learning_rate = args.lr
-    model.lr_schedule = (lambda _: args.lr) if args.lr_schedule == "constant"         else (lambda progress_remaining: progress_remaining * args.lr)
+    model.lr_schedule = _schedule(args, model)
     model.gamma = args.gamma
     model.ent_coef = args.entropy
     model.n_epochs = args.n_epochs
