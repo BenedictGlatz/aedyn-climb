@@ -117,6 +117,26 @@ def _order_ordinal(order: list[int]) -> int:
     raise Unencodable(f"{order} is not a permutation of its own members")
 
 
+def segment_of(index: int) -> str:
+    """Which segment -- and therefore which ACTION TYPE -- an index falls in.
+
+    The inverse of the layout, and the only inverse this file offers on purpose: `decode` refuses
+    to invert an index into an action because an unoffered action must never be nameable, but the
+    *kind* of thing an index refers to is a property of the space itself and needs no offer.
+
+    Wanted by anything measuring a policy rather than running one. Exact agreement with a teacher
+    understates a clone badly, because interchangeable Fruits make an exact match unattainable;
+    agreement on the KIND of action is the number that says whether it is doing the right thing.
+    """
+    for name, (offset, shape) in layout().items():
+        size = 1
+        for axis in shape:
+            size *= axis
+        if offset <= index < offset + size:
+            return name
+    raise Unencodable(f"index {index} is outside the action space")
+
+
 # --- encoding ----------------------------------------------------------------------------------
 
 

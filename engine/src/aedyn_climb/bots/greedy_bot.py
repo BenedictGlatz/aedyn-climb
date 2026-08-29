@@ -41,10 +41,26 @@ CHOOSE = 1.0
 
 
 class GreedyBot:
-    """Scores every legal action and takes the best, breaking ties with its own seeded RNG."""
+    """Scores every legal action and takes the best, breaking ties with its own seeded RNG.
 
-    def __init__(self, seed: int) -> None:
+    `tie_break="first"` makes it a **function instead of a distribution**, and that is only ever
+    for teaching. Behaviour cloning asks a network "what would greedy do here?" and scores it
+    against greedy's actual choice -- so when five identical Provisions produce five tied actions
+    and greedy rolls a die, the student is marked wrong four times out of five on a question with
+    no answer. That is not a hard target, it is an impossible one, and a measurable share of the
+    training signal is noise the network spends capacity fitting.
+
+    Taking the first tied action instead costs nothing in strength: the actions are tied under
+    this bot's own scoring, so they are interchangeable by the only standard it has. It does make
+    play an artefact of `legal_actions`' ordering, which is exactly why it is NOT the default --
+    a bot used as a baseline or as an opponent keeps the die.
+    """
+
+    def __init__(self, seed: int, tie_break: str = "random") -> None:
+        if tie_break not in ("random", "first"):
+            raise ValueError(f"tie_break is 'random' or 'first', not {tie_break!r}")
         self.seed = seed
+        self.tie_break = tie_break
         self._rng = random.Random(seed)
 
     def __call__(self, view: State, actions: list[Action], player: int) -> Action:
@@ -54,6 +70,8 @@ class GreedyBot:
         # so the choice among equals is random rather than "whatever the engine listed first",
         # which would make the bot's play an artefact of `legal_actions`' ordering.
         tied = [envelope for score, envelope in scored if score == best]
+        if self.tie_break == "first":
+            return tied[0]
         return tied[self._rng.randrange(len(tied))]
 
     def score(self, state: State, action: Action, player: int) -> float:
