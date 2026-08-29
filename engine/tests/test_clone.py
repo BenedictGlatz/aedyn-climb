@@ -72,13 +72,32 @@ def test_a_deterministic_teacher_still_picks_a_best_scoring_action() -> None:
 def test_the_holdout_splits_whole_games_and_never_one_game_in_half() -> None:
     """The failure this prevents: turn 4 of a game training and turn 5 of the same game testing.
     Two nearly identical positions with the same answer, and the score reports memorisation."""
-    game_of = np.repeat(np.arange(20), 10)
+    game_of = np.repeat(np.arange(200), 10)
 
     train, held = teacher.split(game_of, 0.25, seed=3)
 
     assert len(train) + len(held) == len(game_of)
     assert not set(game_of[train]) & set(game_of[held]), "a game landed on both sides"
-    assert len(set(game_of[held])) == 5
+    assert 30 <= len(set(game_of[held])) <= 70, "roughly a quarter, decided per game"
+
+
+def test_a_game_keeps_its_side_as_the_dataset_grows() -> None:
+    """The DAgger bug this closes. Each round appends games and re-splits, so a split that
+    shuffles whatever is present reshuffles every round -- and a game trained on in round 2 can
+    land in round 3's holdout, scoring the network on rows it had already fitted. The round 4 and
+    5 numbers of the first DAgger run were inflated exactly this way.
+
+    Deciding each game's side from its own id makes the split stable by construction."""
+    small = np.repeat(np.arange(100), 5)
+    grown = np.repeat(np.arange(400), 5)
+
+    _, held_small = teacher.split(small, 0.1, seed=7)
+    _, held_grown = teacher.split(grown, 0.1, seed=7)
+
+    early = set(small[held_small].tolist())
+    later = set(grown[held_grown].tolist())
+    assert early, "something must be held out to compare"
+    assert early <= later, "a game held out once must never be trained on later"
 
 
 def test_a_tiny_collection_still_holds_something_out() -> None:

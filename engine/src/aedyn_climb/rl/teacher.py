@@ -261,11 +261,23 @@ def split(game_of: np.ndarray, holdout: float, seed: int) -> tuple[np.ndarray, n
 
     Two decisions from the same game are nearly the same position with nearly the same answer, so
     a decision-level split leaks the test set into the training set and reports memorisation as
-    skill. Whole games go one side or the other, and at least one game is always held back --
-    rounding to zero would score the gate over an empty set, which does not fail, it passes.
+    skill. Whole games go one side or the other.
+
+    **Each game's side is decided from its own id, and that is what makes it safe across DAgger
+    rounds.** Shuffling the games present and taking the first slice looks equivalent and is not:
+    the set grows every round, so the shuffle changes, and a game trained on in round 2 could
+    become "held out" in round 3 -- scoring the network on rows it had already fitted. Hashing the
+    id instead fixes a game's side the first time it is seen and never moves it.
+
+    The cost is that the held-out share is only approximately `holdout`, since each game is decided
+    independently. That is the right trade: an exact 5% that silently leaks is worth less than a
+    4.7% that does not. At least one game is always held back -- rounding to nothing would score
+    the gate over an empty set, and an empty gate does not fail, it passes.
     """
     games = np.unique(game_of)
-    shuffled = np.random.default_rng(seed).permutation(games)
-    count = max(1, int(round(len(games) * holdout)))
-    is_held = np.isin(game_of, shuffled[:count])
+    draws = np.array([np.random.default_rng([seed, int(game)]).random() for game in games])
+    held = games[draws < holdout]
+    if not len(held):
+        held = games[np.argmin(draws)][None]
+    is_held = np.isin(game_of, held)
     return np.nonzero(~is_held)[0], np.nonzero(is_held)[0]
