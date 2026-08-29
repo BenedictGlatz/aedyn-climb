@@ -83,17 +83,30 @@ class GreedyBot:
         The margin is this bot's own opinion of what is at stake, computed anyway on the way to a
         decision, and it is the natural weight for the loss.
         """
-        scored = [(self.score(view, envelope["action"], player), envelope) for envelope in actions]
-        best = max(score for score, _ in scored)
-        # A tie is common -- five identical Provisions in hand produce five identical actions --
-        # so the choice among equals is random rather than "whatever the engine listed first",
-        # which would make the bot's play an artefact of `legal_actions`' ordering.
-        tied = [envelope for score, envelope in scored if score == best]
-        rest = [score for score, _ in scored if score != best]
-        margin = float(best - max(rest)) if rest else 0.0
+        tied, margin = self.tied_best(view, actions, player)
         if self.tie_break == "first":
             return tied[0], margin
         return tied[self._rng.randrange(len(tied))], margin
+
+    def tied_best(self, view: State, actions: list[Action],
+                  player: int) -> tuple[list[Action], float]:
+        """**Every** action this bot rates highest, not just the one it takes, plus the margin.
+
+        The set matters because a quarter of this game's decisions are ties -- measured at 27.4%,
+        and `CHOOSE_TARGET` is tied 100% of the time, `END_TURN` 84%, `BEGIN_STEP` 53%. On all of
+        those the bot is picking between things it considers equal, and *which* one it names is
+        decided by `legal_actions`' ordering.
+
+        Scoring a student against that single name asks it to predict an ordering that is
+        deliberately not in its observation. It is not a hard question, it is a meaningless one,
+        and it was a quarter of the imitation target. Anything comparing a policy to this bot
+        should ask "did it pick one of these" rather than "did it pick that one".
+        """
+        scored = [(self.score(view, envelope["action"], player), envelope) for envelope in actions]
+        best = max(score for score, _ in scored)
+        tied = [envelope for score, envelope in scored if score == best]
+        rest = [score for score, _ in scored if score != best]
+        return tied, (float(best - max(rest)) if rest else 0.0)
 
     def score(self, state: State, action: Action, player: int) -> float:
         kind = action["type"]

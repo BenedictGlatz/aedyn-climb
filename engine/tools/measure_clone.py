@@ -3,12 +3,17 @@
     python engine/tools/measure_clone.py --model engine/data/runs/dagger1/final.zip
 
 **Why this exists as a tool.** Four clones were built. Agreement on the teacher's stored games
-went from 50% to 90% exact, the missed-lethal rate fell from 47.5% to 38.8%, buying went from 10.1
-cards a game to matching greedy -- and every single one of them scored 44% against greedy. Every
-gate built into the training script measured the wrong distribution, so none of them could tell
-the four apart.
+went from 50% to 90%, the missed-lethal rate fell from 47.5% to 38.8%, buying went from 10.1 cards
+a game to matching greedy -- and every single one of them scored 44% against greedy. Every gate
+built into the training script measured the wrong distribution, so none could tell the four apart.
 
 This measures the right one, and it costs minutes instead of the hour an evaluation takes.
+
+**Any of the teacher's tied-best actions counts as agreement.** 27.4% of decisions are ties --
+`CHOOSE_TARGET` is tied 100% of the time, `END_TURN` 84%, `BEGIN_STEP` 53% -- and on those greedy
+is picking between things it rates equal, with `legal_actions`' ordering deciding which it names.
+Marking the others wrong scores the student on an ordering that is deliberately absent from its
+observation. It moved `dagger2` from an apparent 29.9% error to a real 21.7%.
 
 **How to read the error rate.** It is calibrated against a player of known quality: greedy, playing
 a uniformly random legal move some fraction of the time, against ordinary greedy.
@@ -51,7 +56,7 @@ def bag_counts(ratio: str) -> dict[str, int] | None:
 def _line(label: str, scored: dict) -> str:
     decisive = ("     -" if scored["decisive"] is None
                 else f"{100 * scored['decisive']:5.1f}%")
-    return (f"  {label:<32} exact {100 * scored['exact']:5.1f}%"
+    return (f"  {label:<32} agrees {100 * scored['exact']:5.1f}%"
             f"   type {100 * scored['type']:5.1f}%"
             f"   decisive {decisive} (n={scored['decisive_n']})")
 

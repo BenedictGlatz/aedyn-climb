@@ -68,9 +68,8 @@ def _fit(policy, optimiser, data, rows, args, epochs: int, device) -> None:
     import torch
     from torch import nn
 
-    observations, actions, masks, returns, _game_of, margins = data
+    observations, actions, masks, returns, _game_of, margins, accept = data
     weights = teacher.weights(margins, args.margin_weight)
-    loss_fn = nn.CrossEntropyLoss(reduction="none")
     value_loss_fn = nn.MSELoss()
     width = ai.space_size()
     order = rows.copy()
@@ -88,6 +87,8 @@ def _fit(policy, optimiser, data, rows, args, epochs: int, device) -> None:
                                 device=device)
             g = torch.as_tensor(returns[batch], device=device)
             w = torch.as_tensor(weights[batch], device=device)
+            ok = torch.as_tensor(np.unpackbits(accept[batch], axis=1)[:, :width].astype(np.bool_),
+                                 device=device)
             features = policy.extract_features(x)
             if isinstance(features, tuple):
                 features = features[0]
@@ -102,7 +103,15 @@ def _fit(policy, optimiser, data, rows, args, epochs: int, device) -> None:
             # decision as equally worth getting right, and they are nothing like equal: a game is
             # ~200 decisions, one missed lethal loses it, and a thousand arbitrary choices between
             # interchangeable Provisions lose nothing. The weight is greedy's own score margin.
-            actor_loss = (loss_fn(logits, y) * w).sum() / w.sum()
+            # **Any of the teacher's tied-best actions is a right answer.** Cross-entropy against
+            # one named action makes the others wrong, and 27.4% of decisions are ties -- with
+            # CHOOSE_TARGET tied 100% of the time. That asked the network to predict
+            # `legal_actions`' ordering, which is deliberately not in its observation, on a
+            # quarter of the target. Maximising the total probability of the acceptable set asks
+            # the question that has an answer.
+            log_probs = torch.log_softmax(logits, dim=1)
+            per_row = -torch.logsumexp(log_probs.masked_fill(~ok, -1e9), dim=1)
+            actor_loss = (per_row * w).sum() / w.sum()
             # One optimiser over both heads: the critic has to arrive WITH the actor, or PPO's
             # first updates destroy what was just cloned.
             loss = actor_loss + args.value_weight * value_loss
@@ -113,7 +122,7 @@ def _fit(policy, optimiser, data, rows, args, epochs: int, device) -> None:
             total += loss.detach().item() * len(batch)
             value_total += value_loss.detach().item() * len(batch)
             with torch.no_grad():
-                correct += int((logits.argmax(dim=1) == y).sum())
+                correct += int(ok.gather(1, logits.argmax(dim=1, keepdim=True)).sum())
             seen += len(batch)
         print(f"    epoch {epoch + 1}/{epochs}  loss {total / seen:.4f}  "
               f"value {value_total / seen:.4f}  train agreement {100 * correct / seen:.1f}%")
@@ -126,13 +135,14 @@ def _score(policy, data, test_rows, args, device) -> dict:
     its unanswerable wins, because those positions were 0.16% of its decisions and an average
     cannot see 0.16%.
     """
-    observations, actions, masks, _returns, _game_of, margins = data
+    observations, actions, masks, _returns, _game_of, margins, accept = data
     scored = agreement.score(policy, observations[test_rows], actions[test_rows],
-                             masks[test_rows], device=device, batch=args.bc_batch)
+                             masks[test_rows], device=device, batch=args.bc_batch,
+                             accept=accept[test_rows])
     decisive = test_rows[margins[test_rows] >= args.decisive]
     scored["decisive"] = agreement.score(
         policy, observations[decisive], actions[decisive], masks[decisive],
-        device=device, batch=args.bc_batch) if len(decisive) else None
+        device=device, batch=args.bc_batch, accept=accept[decisive]) if len(decisive) else None
     return scored
 
 

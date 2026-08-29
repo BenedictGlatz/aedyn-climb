@@ -59,8 +59,11 @@ class Aggregate:
         self.returns = np.empty(capacity, dtype=np.float32)
         self.game_of = np.empty(capacity, dtype=np.int32)
         self.margins = np.empty(capacity, dtype=np.float32)
+        # Every action the teacher rated equal-best. A quarter of decisions are ties, and a loss
+        # that names one of them punishes the student for picking an equally good other.
+        self.accept = np.empty((capacity, (ai.space_size() + 7) // 8), dtype=np.uint8)
 
-    def add(self, observations, actions, masks, returns, game_of, margins) -> int:
+    def add(self, observations, actions, masks, returns, game_of, margins, accept) -> int:
         """Copy one round in. Returns how many rows were taken -- fewer than offered when the
         buffer is full, which is reported rather than raised: a round that overflows still leaves
         a usable dataset, and losing the tail of it is better than losing the run."""
@@ -74,13 +77,14 @@ class Aggregate:
         self.returns[self.filled:end] = returns[:room]
         self.game_of[self.filled:end] = game_of[:room]
         self.margins[self.filled:end] = margins[:room]
+        self.accept[self.filled:end] = accept[:room]
         self.filled = end
         return room
 
     def views(self) -> tuple[np.ndarray, ...]:
         n = self.filled
         return (self.observations[:n], self.actions[:n], self.masks[:n],
-                self.returns[:n], self.game_of[:n], self.margins[:n])
+                self.returns[:n], self.game_of[:n], self.margins[:n], self.accept[:n])
 
     def close(self) -> None:
         """Flush a disk-backed buffer and let go of the file. A no-op in memory."""

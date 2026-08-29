@@ -33,7 +33,8 @@ from . import action_index as ai
 
 
 def score(policy: Any, observations: np.ndarray, actions: np.ndarray, masks: np.ndarray,
-          *, device: Any, batch: int = 1024) -> dict[str, Any]:
+          *, device: Any, batch: int = 1024,
+          accept: np.ndarray | None = None) -> dict[str, Any]:
     """Exact and by-type agreement, plus the substitutions behind the gap.
 
     `masks` arrives bit-packed, as `clone_greedy` stores it -- a full boolean mask per decision is
@@ -42,6 +43,9 @@ def score(policy: Any, observations: np.ndarray, actions: np.ndarray, masks: np.
     The policy is asked for its **argmax under the mask**, which is how a checkpoint is evaluated
     (`eval_agent.py` runs deterministic) rather than how it is trained. Scoring a sampled action
     would measure the sampling noise as well as the policy.
+
+    `accept` is the bit-packed set of actions the teacher rated equal-best, and any of them counts.
+    Without it, 27.4% of decisions are scored against one arbitrary member of a tie.
     """
     import torch
 
@@ -57,6 +61,8 @@ def score(policy: Any, observations: np.ndarray, actions: np.ndarray, masks: np.
             x = torch.as_tensor(np.asarray(observations[start:stop], dtype=np.float32),
                                 device=device)
             y = actions[start:stop]
+            allowed = (None if accept is None else
+                       np.unpackbits(accept[start:stop], axis=1)[:, :width].astype(np.bool_))
             m = torch.as_tensor(
                 np.unpackbits(masks[start:stop], axis=1)[:, :width].astype(np.bool_),
                 device=device)
@@ -64,12 +70,13 @@ def score(policy: Any, observations: np.ndarray, actions: np.ndarray, masks: np.
             logits = torch.where(m, logits, torch.full_like(logits, -1e8))
             chosen = logits.argmax(dim=1).cpu().numpy()
 
-            exact += int((chosen == y).sum())
+            hit = (chosen == y) if allowed is None else allowed[np.arange(len(chosen)), chosen]
+            exact += int(hit.sum())
             teacher_kinds, student_kinds = segment[y], segment[chosen]
             same_type += int((teacher_kinds == student_kinds).sum())
             seen += len(y)
-            for taught, took in zip(teacher_kinds[teacher_kinds != student_kinds],
-                                    student_kinds[teacher_kinds != student_kinds]):
+            wrong = teacher_kinds != student_kinds
+            for taught, took in zip(teacher_kinds[wrong], student_kinds[wrong]):
                 swaps[(str(taught), str(took))] += 1
 
     return {
@@ -133,7 +140,7 @@ def on_trajectories(model: Any, games: int, *, bag: dict[str, int] | None,
 
     harvesters = game_setup.playable_harvesters()
     pairs = [(a, b) for a in harvesters for b in harvesters]
-    exact = same_type = total = 0
+    exact = same_type = total = ties = 0
     decisive_hits = decisive = 0
     for number in range(games):
         pair = pairs[number % len(pairs)]
@@ -146,20 +153,28 @@ def on_trajectories(model: Any, games: int, *, bag: dict[str, int] | None,
             player = match.player_to_act()
             view = match.view(player)
             table = match.indices()
-            envelope, margin = bots[player].choose(view, match.legal(), player)
+            legal = match.legal()
+            acceptable, margin = bots[player].tied_best(view, legal, player)
+            # Any of the tied-best counts. Naming one of them and marking the rest wrong asks the
+            # student to predict `legal_actions`' ordering, which is not in its observation -- and
+            # that was 27.4% of decisions, `CHOOSE_TARGET` being tied 100% of the time.
+            allowed = {i for i, e in table.items() if e in acceptable}
+            envelope = acceptable[0]
             taught = next((i for i, e in table.items() if e == envelope), None)
             took, _ = model.predict(obs.encode(view),
                                     action_masks=np.array(match.mask(), dtype=bool),
                                     deterministic=True)
             took = int(took)
-            if taught is not None:
-                exact += took == taught
-                same_type += ai.segment_of(took) == ai.segment_of(taught)
+            if allowed:
+                hit = took in allowed
+                exact += hit
+                same_type += any(ai.segment_of(took) == ai.segment_of(i) for i in allowed)
                 total += 1
+                ties += len(allowed) > 1
                 if margin >= DECISIVE:
-                    decisive_hits += took == taught
+                    decisive_hits += hit
                     decisive += 1
-            match.step(took if student_drives else taught)
+            match.step(took if student_drives else (taught if taught is not None else took))
     return {
         "n": total,
         "exact": exact / total if total else 0.0,
@@ -167,6 +182,7 @@ def on_trajectories(model: Any, games: int, *, bag: dict[str, int] | None,
         "decisive": decisive_hits / decisive if decisive else None,
         "decisive_n": decisive,
         "error": 1 - (exact / total) if total else 1.0,
+        "tied_share": ties / total if total else 0.0,
     }
 
 

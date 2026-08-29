@@ -197,9 +197,10 @@ def _rows(n: int):
     """One round's worth of arrays, in the shapes `Aggregate.add` expects."""
     from aedyn_climb.rl import observation
 
+    packed = (ai.space_size() + 7) // 8
     return (np.ones((n, observation.size()), np.float32), np.arange(n, dtype=np.int64),
-            np.zeros((n, (ai.space_size() + 7) // 8), np.uint8), np.zeros(n, np.float32),
-            np.zeros(n, np.int32), np.zeros(n, np.float32))
+            np.zeros((n, packed), np.uint8), np.zeros(n, np.float32),
+            np.zeros(n, np.int32), np.zeros(n, np.float32), np.zeros((n, packed), np.uint8))
 
 
 def test_the_aggregate_grows_in_place_rather_than_by_concatenation() -> None:
@@ -235,7 +236,7 @@ def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None
     """
     pair = tuple(game_setup.playable_harvesters()[:2])
     job = (0, list(pair), 4242, None, 0.99, "first", None)
-    _obs, taught, _mask, _ret, _margin = teacher.one_game(job)
+    _obs, taught, _mask, _ret, _margin, _accept = teacher.one_game(job)
 
     class Contrarian:
         """Takes the LAST legal action, which greedy's scoring almost never nominates."""
@@ -245,7 +246,7 @@ def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None
 
     monkeypatch.setitem(teacher._DRIVER, "model", Contrarian())
     driven_job = (0, list(pair), 4242, None, 0.99, "first", 0)
-    _obs2, driven, _mask2, _ret2, _margin2 = teacher.one_game(driven_job)
+    _obs2, driven, _mask2, _ret2, _margin2, _accept2 = teacher.one_game(driven_job)
 
     assert driven[0] == taught[0], "same opening position, so the same teacher label"
     assert not np.array_equal(driven[:min(len(driven), len(taught))],
@@ -265,3 +266,39 @@ def test_a_disk_backed_aggregate_reads_back_what_was_written(tmp_path) -> None:
     assert observations[0][0] == 1.0, "written rows read back"
     store.close()
     assert (tmp_path / "obs.f32").exists()
+
+
+def test_any_tied_best_action_counts_as_agreement() -> None:
+    """27.4% of decisions are ties -- CHOOSE_TARGET is tied 100% of the time -- and greedy names
+    one of them by `legal_actions`' ordering. Marking the rest wrong scores the student on an
+    ordering that is deliberately absent from its observation."""
+    pytest.importorskip("torch")
+    import torch
+
+    width = ai.space_size()
+    move = ai.layout()["MOVE"][0]
+    named = np.array([move, move], dtype=np.int64)      # what greedy happened to say
+    picked = np.array([move + 3, move + 9], dtype=np.int64)   # what the student chose
+
+    tied = np.zeros((2, width), dtype=bool)
+    tied[0, [move, move + 3]] = True                    # the student's pick was equally good
+    tied[1, [move, move + 5]] = True                    # this one was not
+    accept = np.packbits(tied, axis=1)
+
+    class Stub:
+        def set_training_mode(self, mode): ...
+
+        def get_distribution(self, x):
+            rows = torch.full((len(x), width), -50.0)
+            for row, index in enumerate(picked[: len(x)]):
+                rows[row, index] = 50.0
+            return type("D", (), {"distribution": type("L", (), {"logits": rows})()})()
+
+    masks = np.packbits(np.ones((2, width), dtype=bool), axis=1)
+    blind = agreement.score(Stub(), np.zeros((2, 4), np.float32), named, masks,
+                            device="cpu", batch=8)
+    aware = agreement.score(Stub(), np.zeros((2, 4), np.float32), named, masks,
+                            device="cpu", batch=8, accept=accept)
+
+    assert blind["exact"] == 0.0, "neither pick matches the name greedy gave"
+    assert aware["exact"] == pytest.approx(0.5), "one of the two was an equally good answer"

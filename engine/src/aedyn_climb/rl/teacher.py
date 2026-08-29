@@ -89,11 +89,14 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
     bots = (GreedyBot(seed * 2, tie_break), GreedyBot(seed * 2 + 1, tie_break))
     driver = _DRIVER.get("model") if student_seat is not None else None
     rows_obs, rows_act, rows_mask, rows_player, rows_margin = [], [], [], [], []
+    rows_accept = []
     while not match.over and match.actions_taken < ACTION_LIMIT:
         player = match.player_to_act()
         view = match.view(player)
         legal = match.legal()
-        envelope, margin = bots[player].choose(view, legal, player)
+        acceptable, margin = bots[player].tied_best(view, legal, player)
+        envelope = (acceptable[0] if tie_break == "first"
+                    else acceptable[bots[player]._rng.randrange(len(acceptable))])
         try:
             index = ai.encode(match.state, player, envelope["action"])
             table = match.indices()
@@ -103,6 +106,14 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
         mask = np.zeros(ai.space_size(), dtype=bool)
         for offered in table:
             mask[offered] = True
+        # Every action the teacher rates equal-best, not just the one it named. A quarter of
+        # decisions are ties and naming one of them makes the rest wrong, which asks the student
+        # to predict `legal_actions`' ordering -- see `GreedyBot.tied_best`.
+        accept = np.zeros(ai.space_size(), dtype=bool)
+        for offered, e in table.items():
+            if e in acceptable:
+                accept[offered] = True
+        rows_accept.append(np.packbits(accept))
         encoded = obs.encode(view).astype(np.float32)
         rows_obs.append(encoded)
         rows_act.append(index)
@@ -119,13 +130,14 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
 
     return (np.stack(rows_obs), np.array(rows_act, dtype=np.int64), np.stack(rows_mask),
             _returns(rows_player, match.winner, gamma),
-            np.array(rows_margin, dtype=np.float32))
+            np.array(rows_margin, dtype=np.float32), np.stack(rows_accept))
 
 
 def _empty() -> tuple[np.ndarray, ...]:
+    packed = (ai.space_size() + 7) // 8
     return (np.zeros((0, obs.size()), np.float32), np.zeros(0, np.int64),
-            np.zeros((0, (ai.space_size() + 7) // 8), np.uint8), np.zeros(0, np.float32),
-            np.zeros(0, np.float32))
+            np.zeros((0, packed), np.uint8), np.zeros(0, np.float32),
+            np.zeros(0, np.float32), np.zeros((0, packed), np.uint8))
 
 
 def _returns(players: list[int], winner: int | None, gamma: float) -> np.ndarray:
@@ -150,7 +162,7 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
             driver: str | None = None, first_game: int = 0) -> tuple[np.ndarray, ...]:
     """Every decision from `games` games, as one array each.
 
-    Returns `(observations, actions, masks, returns, game_of, margins)`. All of it is held in RAM,
+    Returns `(observations, actions, masks, returns, game_of, margins, accept)`. All of it is held in RAM,
     which is the binding constraint on this machine rather than time: an observation is 8,259
     floats and a game is ~210 decisions, so a thousand games is about 7 GB and the concatenation
     briefly needs twice that. Raise the game count with that arithmetic in hand.
@@ -169,7 +181,7 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
              None if counts is None else [list(b) for b in bags_for(pairs[n % len(pairs)], counts)],
              gamma, tie_break, (n % 2) if driver else None)
             for n in range(games)]
-    kept: list[list[np.ndarray]] = [[] for _ in range(6)]
+    kept: list[list[np.ndarray]] = [[] for _ in range(7)]
     started = time.time()
     done = 0
     # **Fewer workers when there is a driver**, because each one loads its own copy of the
@@ -184,15 +196,15 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
             if len(result[1]):
                 for slot, array in enumerate(result):
                     kept[slot].append(array)
-                kept[5].append(np.full(len(result[1]), first_game + number, dtype=np.int32))
+                kept[6].append(np.full(len(result[1]), first_game + number, dtype=np.int32))
             done += 1
             if done % 200 == 0 and log is not None:
                 rows = sum(len(c) for c in kept[1])
                 print(f"  {done}/{games} games, {rows} decisions, "
                       f"{done / max(time.time() - started, 1e-9):.1f} games/s", file=log)
-    observations, actions, masks, returns, margins, game_of = (
+    observations, actions, masks, returns, margins, accept, game_of = (
         np.concatenate(chunk) if chunk else np.zeros(0) for chunk in kept)
-    return observations, actions, masks, returns, game_of, margins
+    return observations, actions, masks, returns, game_of, margins, accept
 
 
 def weights(margins: np.ndarray, strength: float) -> np.ndarray:
