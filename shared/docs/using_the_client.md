@@ -121,24 +121,65 @@ out of `legal` and works nothing out for itself.
 
 ---
 
+## Starting a game
+
+**Play** on the main menu opens *A new game*. One row of chips picks the opponent -- the bots this
+server has, or the three ways the other seat is a person (someone beside you on this screen, someone
+on the network, or joining a game somebody else is hosting). Under it each seat has a column: the
+Harvester as a row of chips, that Harvester's own line underneath, and the bags you could start
+with. **the usual** is what the engine deals a seat that packs none; everything below it is a bag
+you kept, and each row spells out what is in it (`3x Chomper · 7x Provisions`) and how many cards it
+comes to, so a bag that has gone stale is visible before **Deal** rather than after.
+
+Choosing a Harvester changes which bags are offered, because a bag belongs to a landscape. Choosing
+a bag that was saved with a Harvester switches to that Harvester -- you saved the pair.
+
+Their column disappears when the other seat is a stranger: somebody on the network packs their own
+bag, and choosing one for them would be sending a bag for a seat this client does not hold.
+
+**Manage bags** goes to the bag screen and comes straight back here, with anything you packed
+already on the list.
+
+---
+
 ## Packing your own Starter Bag
 
-**Pack a bag** on the main menu, or **B** inside a game before anybody has acted. The screen shows the cards your Harvester's faction may
-pack, a `+` and `-` per card, and what the bag comes to; **Deal with this bag** sends it and the
-game is dealt again from the same seed.
+**Pack a bag** on the main menu, **Manage bags** on the play screen, or **B** inside a game before
+anybody has acted. The screen is three columns: the card you are pointing at on the left with the
+filters under it, the whole starter shelf in the middle, and the bag itself on the right.
 
-Name a bag and press **Save** to keep it. Kept bags appear as chips beside the field and are stored
-per faction in Godot's `user://` directory -- one player's preference on one machine, which is why
-it is not in the repo and never in a build handed to somebody else.
+Click a card on the shelf to pack one more; the `-` and `+` beside its line in the bag column take
+them away again. Type in the search box to narrow the shelf by name or by what a card does, and use
+the chips on the left to narrow it by type, keyword or landscape. There is no filter or sort by
+**cost**, because no starter card has one.
 
-**What you are choosing today is a ratio.** The pool is eight cards -- four factions x (one
-creature, one Provisions) -- and a bag holds ten of your own faction's two, so this is 7/3 against
+**Every starter card is on the shelf, including the ones you may not pack.** A Harvester packs its
+own landscape's cards and nothing else, so at any moment six of the eight belong to somebody else.
+Those are drawn dimmed with a red rim -- *not yours*, which is different from *wrong*. Pack one
+anyway and the tile turns fully red and says **NOT VIABLE**, the count line above the bag turns red,
+and the line under it names the cards and the Harvester that cannot take them. **Deal with this
+bag** stays locked until they are gone.
+
+They are shown rather than hidden on purpose. Filtering the shelf down to your own two cards made
+the restriction invisible: with nothing on screen that could break the rule, there was nothing to
+learn, and "there are only two starter cards" is a different game from "these two are yours and
+those six are somebody else's".
+
+Name a bag and press **Save** to keep it. Kept bags are listed under the buttons -- press the name
+to load one, **Delete** to throw it away -- and appear on the play screen for both seats. They are
+stored per landscape in Godot's `user://` directory, one player's preference on one machine, which
+is why they are not in the repo and never in a build handed to somebody else. A bag remembers the
+Harvester it was packed for, and choosing it on the play screen brings that Harvester with it.
+
+**What you are choosing today is a ratio.** The shelf is eight cards -- four landscapes x (one
+creature, one Provisions) -- and a bag holds ten of your own landscape's two, so this is 7/3 against
 9/1 against 5/5 with a picture on it. That is Q26's sweep in a player's hands. Whether a bag may
-hold ANOTHER faction's starters is Q27, a rules question, and `CLAUDE.md`'s balance order says the
-pool widens after the Aedyn is tuned. The screen reads the pool from the engine, so it will show a
-wider one without being touched.
+hold ANOTHER landscape's starters is Q27, a rules question, and `CLAUDE.md`'s balance order says the
+pool widens after the Aedyn is tuned. The screen reads the shelf and the rule from the engine, so a
+wider pool arrives without it being touched -- and the day a pool holds a card of another landscape,
+that card simply stops being red.
 
 Three things the engine decides and the client only relays: **ten cards** (a bag of another size
-would change the opponent's shuffle, so one seed would stop meaning one game), **your own faction's
+would change the opponent's shuffle, so one seed would stop meaning one game), **your own landscape's
 cards**, and **before the first action** -- a bag is what you bring to the table. Each refusal
 arrives as an ordinary ERROR.

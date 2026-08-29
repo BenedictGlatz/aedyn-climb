@@ -120,3 +120,41 @@ def test_the_game_the_menu_asks_for_is_one_the_session_deals(answer) -> None:
     replies = session.handle(0, answer["frame"])
     assert [message["message"]["type"] for _, message in replies] == ["STATE", "STATE"]
     assert list(session.harvesters) == answer["frame"]["message"]["harvesters"]
+
+
+def test_the_loadout_the_client_builds_is_one_the_session_accepts(answer, message_schema) -> None:
+    """Hard rule 5's GDScript half, and the point of 2.9 besides. The frame is built in real
+    GDScript through the generated `Protocol.MessageType.SET_LOADOUT`, validated against the
+    schema, and then fed to a real `Session` -- so a client whose Harvester and bag disagreed would
+    be caught here rather than by a player."""
+    sys.path.insert(0, str(REPO_ROOT / "engine"))
+    from server.session import Session
+
+    frame = answer["loadout_frame"]
+    errors = [error.message
+              for error in Draft202012Validator(message_schema).iter_errors(frame)]
+    assert not errors, json.dumps(errors, indent=2)
+
+    session = Session(1, ("nobb_apprentice", "bronn"))
+    replies = session.handle(0, frame)
+    assert [message["message"]["type"] for _, message in replies] == ["STATE", "STATE"]
+    assert session.harvesters[0] == frame["message"]["harvester"]
+    assert session.bags[0] == frame["message"]["bag"]
+
+
+def test_a_hotseat_client_names_the_seat_it_is_speaking_for(answer, message_schema) -> None:
+    """One socket holds both seats, and before anybody has acted the server's fallback -- whoever
+    is to act -- is the same seat both times. Without the field the second loadout silently
+    overwrote the first, which is what SET_BAG did."""
+    frame = answer["hotseat_loadout_frame"]
+    errors = [error.message
+              for error in Draft202012Validator(message_schema).iter_errors(frame)]
+    assert not errors, json.dumps(errors, indent=2)
+    assert frame["message"]["seat"] == 1
+
+
+def test_the_client_reads_seats_with_the_registry_s_own_words(answer) -> None:
+    """A lobby that spelled "empty" itself would stop waiting on the day the word changed."""
+    registry = json.loads((REPO_ROOT / "shared" / "protocol" / "keywords.json").read_text(
+        encoding="utf-8"))
+    assert answer["seat_words"] == registry["vocabularies"]["seat_occupant"]

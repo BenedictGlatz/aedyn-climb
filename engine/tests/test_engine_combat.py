@@ -271,3 +271,96 @@ def test_venomous_combat_damage_kills_a_creature_and_not_a_harvester() -> None:
 
     after = _strike(state, attacker, wall)
     assert st.zone_of(after, wall) == "drained"
+
+
+# --- Q66: an Absorb amount is a pool, not a per-hit cap ----------------------------------------
+
+
+def _shield(state, iid: str, **spec) -> None:
+    """Put an ABSORB modifier on a card by hand, the way the atom would."""
+    st.instance(state, iid)["modifiers"] = [
+        {"source": iid, "duration": "END_OF_TURN", "absorb": {"used": 0, **spec}}
+    ]
+
+
+def test_an_absorb_amount_depletes_across_hits() -> None:
+    """Q66. `absorb 3` soaks three damage in TOTAL, however many hits that takes -- not three off
+    every hit, which is what the first implementation did and what nothing in the set exercised.
+
+    The difference is the whole card: three off every hit for a turn is a far stronger effect than
+    a three-point barrier, and Adamant Pear is the first card to give an amount at all.
+    """
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    victim = st.harvester(state, 0)
+    _shield(state, victim, amount=3)
+
+    dmg.deal(state, victim, 2)
+    assert boards.damage_on(state, victim) == 0, "the first two are soaked"
+
+    dmg.deal(state, victim, 2)
+    assert boards.damage_on(state, victim) == 1, "only one point of the pool was left"
+
+    dmg.deal(state, victim, 2)
+    assert boards.damage_on(state, victim) == 3, "the pool is spent; damage lands in full"
+
+
+def test_an_absorb_without_an_amount_still_prevents_everything() -> None:
+    """Granite Magora's reading, and it must not be touched by the pool rule."""
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    victim = st.harvester(state, 0)
+    _shield(state, victim)
+
+    for _ in range(4):
+        dmg.deal(state, victim, 3)
+    assert boards.damage_on(state, victim) == 0
+
+
+def test_times_still_counts_hits_rather_than_damage() -> None:
+    """Bulwark Shieldfruit: the next HIT, however big. `times` and `amount` answer different
+    questions, which is what keeps the two barrier Fruits distinct."""
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    victim = st.harvester(state, 0)
+    _shield(state, victim, times=1)
+
+    dmg.deal(state, victim, 4)
+    assert boards.damage_on(state, victim) == 0, "one whole hit, whatever its size"
+    dmg.deal(state, victim, 1)
+    assert boards.damage_on(state, victim) == 1, "and then it is spent"
+
+
+def test_each_target_gets_its_own_pool() -> None:
+    """A shield record shared between targets would let one card's damage spend everybody's.
+    Harmless while every Absorb was unlimited or single-target; not harmless once it depletes."""
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    first, second = st.harvester(state, 0), st.harvester(state, 1)
+    _shield(state, first, amount=3)
+    _shield(state, second, amount=3)
+
+    dmg.deal(state, first, 3)
+    dmg.deal(state, second, 3)
+    assert boards.damage_on(state, first) == 0
+    assert boards.damage_on(state, second) == 0, "the other shield was not spent by the first"
+
+
+def test_adamant_pear_is_a_barrier_rather_than_a_temporary_maximum() -> None:
+    """The card the rule was changed for. It must not raise the Consumer's maximum at all -- the
+    point of Q66 is that the damage never lands, so a Harvester does not meet the bonus wearing
+    off (Q65) a turn later."""
+    from aedyn_climb import cards
+
+    atoms = [atom for effect in cards.card("adamant_pear")["effects"]
+             for atom in effect["atoms"]]
+    kinds = [atom["effect"] for atom in atoms]
+    assert "ABSORB" in kinds and "MODIFY_STATS" not in kinds
+    shield = next(atom for atom in atoms if atom["effect"] == "ABSORB")
+    assert shield["params"]["amount"] == 3
+    assert shield["params"]["duration"] == "END_OF_TURN"
+    assert shield["target"] == {"select": "consumer"}

@@ -133,15 +133,16 @@ def card_tables(connection, run_id: str) -> list[str]:
              "-- a player who can afford an 8-cost card on turn 40 was already winning, so the",
              "purchase is a symptom of the lead rather than its cause. `vs peers` recentres each",
              "card on the mean for its own printed cost, which is the comparison that means",
-             "something. The per-cost means for this run:",
+             "something. The rows are ordered by `win|bought`; judge down the `vs peers` column.",
+             "The per-cost means for this run:",
              "    " + "  ".join(f"cost {cost}: {100 * mean:.0f}%"
                                 for cost, mean in sorted(baselines.items())),
              "",
              f"  {'card':<26}{'seen':>7}{'buys':>7}{'per mt':>8}{'cross%':>8}"
              f"{'cost':>6}{'turn':>6}{'win|bought':>12}{'vs peers':>10}{'n':>7}"]
-    for card_id, card in sorted(
-            aedyn.items(),
-            key=lambda kv: -_adjusted(kv[1], baselines.get(costs.get(kv[0])))):
+    # Sorted by raw `win|bought`. `vs peers` remains the column to judge on -- the paragraph above
+    # says so -- but the ordering people scan by is the raw rate.
+    for card_id, card in sorted(aedyn.items(), key=lambda kv: -(kv[1]["rate"].rate or -1.0)):
         lines.append(_card_line(card_id, card, baselines.get(costs.get(card_id))))
 
     flagged = metrics.breaches(aedyn, costs)
@@ -176,13 +177,6 @@ def card_tables(connection, run_id: str) -> list[str]:
         for card_id, card in sorted(starters.items(), key=lambda kv: -(kv[1]["rate"].rate or -1)):
             lines.append(_card_line(card_id, card, None))
     return lines
-
-
-def _adjusted(card: dict, peer: float | None) -> float:
-    rate = card["rate"].rate
-    if rate is None:
-        return -1.0
-    return rate - peer + 0.5 if peer is not None else rate
 
 
 def _card_line(card_id: str, card: dict, peer: float | None) -> str:
@@ -227,20 +221,27 @@ def comparison(connection, run_id: str, against: str) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--run", required=True)
+    parser.add_argument("--run", default=None,
+                        help="the run to report on; not needed with --list")
     parser.add_argument("--against", default=None, help="a second run to diff against")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--list", action="store_true", help="list the runs and stop")
     parser.add_argument("--html", type=Path, default=None)
+    parser.add_argument("--md", nargs="?", const="auto", default=None,
+                        help="write a dated Markdown report; with no path it goes to "
+                             "project_management/balance/<date>_<run>.md")
     args = parser.parse_args(argv)
 
     connection = results_db.connect(args.db)
     if args.list:
+        # Listing is a different question from reporting, so it does not need a run named.
         for row in results_db.runs(connection):
             print(f"{row['run_id']:<28} {row['kind']:<9} {row['matches']:>6} matches  "
                   f"{row['policy0']} vs {row['policy1']}  cards {row['card_set_hash'][:12]}")
         return 0
 
+    if not args.run:
+        parser.error("--run is required unless you are listing")
     lines = header(connection, args.run)
     lines += matrix_table(connection, args.run)
     lines += card_tables(connection, args.run)
@@ -253,6 +254,13 @@ def main(argv: list[str] | None = None) -> int:
 
         write_html(args.html, connection, args.run, text)
         print(f"\nwrote {args.html}")
+    if args.md:
+        from aedyn_climb.analysis import report_md
+
+        target = (report_md.report_path(connection, args.run) if args.md == "auto"
+                  else Path(args.md))
+        report_md.write_markdown(target, connection, args.run)
+        print(f"\nwrote {target}")
     return 0
 
 

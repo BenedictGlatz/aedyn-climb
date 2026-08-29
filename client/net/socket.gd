@@ -32,6 +32,12 @@ signal server_error(reason: String)
 ## becomes an opponent with no client change at all.
 signal server_info(policies: PackedStringArray)
 
+## SEATS: who is sitting where, sent unprompted alongside SERVER_INFO and again whenever the
+## answer changes. One word per seat from `Protocol.SEAT_OCCUPANT_NAMES`. This is what lets the
+## lobby stop waiting: presence is a fact about the TABLE, and a board looks the same whether the
+## other seat is empty or merely thinking.
+signal seats_changed(occupancy: PackedStringArray)
+
 signal opened()
 signal closed(code: int, reason: String)
 
@@ -81,6 +87,11 @@ var showing: int = -1
 ## the same bots.
 var policies := PackedStringArray()
 
+## The last SEATS heard, kept for the same reason `policies` is: it arrives when the socket opens,
+## which is before a lobby screen exists, and a screen built afterwards would otherwise wait
+## forever for a message that has already been delivered.
+var seats := PackedStringArray()
+
 var _peer: WebSocketPeer = null
 var _last_state: int = WebSocketPeer.STATE_CLOSED
 
@@ -88,6 +99,7 @@ var _last_state: int = WebSocketPeer.STATE_CLOSED
 func open(url: String = DEFAULT_URL) -> Error:
 	close()
 	policies = PackedStringArray()  # a different server may not have the same bots
+	seats = PackedStringArray()
 	_peer = WebSocketPeer.new()
 	# Before `connect_to_url`, which is when the buffers are allocated.
 	_peer.inbound_buffer_size = INBOUND_BUFFER_BYTES
@@ -106,6 +118,7 @@ func close() -> void:
 		_peer.close()
 	_peer = null
 	policies = PackedStringArray()
+	seats = PackedStringArray()
 	_last_state = WebSocketPeer.STATE_CLOSED
 
 
@@ -129,15 +142,16 @@ func act(action: Dictionary) -> void:
 	_send(Envelope.act_message(action))
 
 
-## Ask for a Starter Bag. Refused by the server once anybody has acted, and refused by the ENGINE
-## for a bag that is not ten cards of the seat's own faction -- so this sends and waits like
-## everything else, and learns the answer as a STATE or an ERROR.
-func set_bag(bag: PackedStringArray) -> void:
-	_send(Envelope.set_bag_message(bag))
+## Say what this seat is bringing: its Harvester and the bag packed for it. Refused by the server
+## once anybody has acted, and refused by the ENGINE for a Harvester it will not deal or a bag that
+## is not ten cards of that Harvester's own faction -- so this sends and waits like everything
+## else, and learns the answer as a STATE or an ERROR.
+func set_loadout(harvester: String, bag: PackedStringArray, seat: int = -1) -> void:
+	_send(Envelope.set_loadout_message(harvester, bag, seat))
 
 
-## Deal a new game. Refused by the server once anybody has acted, exactly as `set_bag` is, so this
-## sends and waits like everything else and learns the answer as a STATE or an ERROR.
+## Deal a new game. Refused by the server once anybody has acted, exactly as `set_loadout` is, so
+## this sends and waits like everything else and learns the answer as a STATE or an ERROR.
 func new_game(harvesters: PackedStringArray, starting_player: int, seed: int,
 		opponent: Dictionary) -> void:
 	_send(Envelope.new_game_message(harvesters, starting_player, seed, opponent))
@@ -214,6 +228,12 @@ func _dispatch(message: Dictionary) -> void:
 				names.append(str(policy))
 			policies = names
 			server_info.emit(names)
+		Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.SEATS]:
+			var occupancy := PackedStringArray()
+			for word in message.get("seats", []):
+				occupancy.append(str(word))
+			seats = occupancy
+			seats_changed.emit(occupancy)
 		Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.ERROR]:
 			server_error.emit(str(message.get("reason", "")))
 		_:

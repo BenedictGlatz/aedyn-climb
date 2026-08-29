@@ -100,3 +100,26 @@ def _hide(state: State, holder: dict[str, Any], zone: str) -> set[str]:
 
 def is_view(state: State) -> bool:
     return state["perspective"] != "god"
+
+
+def spectate(state: State) -> State:
+    """The whole game as somebody who is not playing it may see it: nothing hidden.
+
+    **A replay is watched, not played.** Redacting a recording to one seat meant recording the
+    same game twice and watching it twice to see what each side held, which is a poor trade for
+    hiding information from somebody who is not making decisions with it. So a recording is the
+    god document.
+
+    `perspective` therefore stays `"god"` and no zone is redacted -- and there is deliberately no
+    `prices`, because a price is a fact about a BUYER and a spectator is not one. That is not this
+    function being lazy: `state.json`'s god conditional forbids the field, and forbidding it is
+    what keeps a spectator document distinguishable from a view that leaks.
+
+    `effective` is added exactly as `view` adds it, and for the same reason -- it is not
+    information about a player but what a card on the field currently IS, a sum the client may not
+    do itself (hard rule 1). Omitting it would hide from a spectator something both players can
+    read off the table in front of them.
+    """
+    seen = copy.deepcopy(state)
+    _add_effective(state, seen)
+    return seen

@@ -196,3 +196,35 @@ def test_headroom_only_lists_things_with_a_handler() -> None:
     assert "ON_DAMAGED" in headroom["unused_triggers"]
     assert set(headroom["reserved_keywords"]) >= {"AMBUSH", "CHARM", "DOUBLE_STRIKE"}
     assert not set(headroom["reserved_keywords"]) & set(headroom["unused_triggers"])
+
+
+# --- the page ------------------------------------------------------------------------------
+
+
+def test_the_html_report_renders_the_same_numbers_as_the_text(db, tmp_path) -> None:
+    """The page takes the rendered text as an argument precisely so the two cannot disagree, and
+    it must survive a run with thin cells and a card nobody ever bought."""
+    from aedyn_climb.analysis import report_html
+
+    seed_run(db, "r", [
+        a_match(0, "marco", "ricon", 0, buys=[("buffo", 0, 2)], seen=["buffo"]),
+        a_match(1, "ricon", "marco", 1, buys=[("buffo", 1, 2)], seen=["buffo", "root_bat"]),
+        a_match(2, "marco", "ricon", None),
+    ])
+    path = report_html.write_html(tmp_path / "r.html", db, "r", "TEXT-MARKER")
+    page = path.read_text(encoding="utf-8")
+    assert "TEXT-MARKER" in page, "the text report must be carried on the page"
+    assert "<table class='matrix'" in page
+    assert "vs cost peers" in page
+    assert "marco" in page and "ricon" in page
+
+
+def test_a_legacy_run_says_so_on_the_page(db, tmp_path) -> None:
+    """The loudest thing on the page, because pooling a legacy run with a current one is the
+    mistake the whole card_set_hash column exists to prevent."""
+    from aedyn_climb.analysis import report_html
+
+    seed_run(db, "old", [a_match(0, "marco", "ricon", 0)],
+             card_set_hash="legacy-unrecoverable")
+    page = report_html.write_html(tmp_path / "old.html", db, "old", "").read_text(encoding="utf-8")
+    assert "Legacy run" in page

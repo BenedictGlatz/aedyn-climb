@@ -25,6 +25,12 @@ signal failed(command: String)
 ## Where a launched server listens. The engine's own default, so a client that launched one and a
 ## client that was pointed at one by hand are talking to the same address.
 const HOST := "127.0.0.1"
+
+## What to bind when somebody else has to be able to reach it. **Never the default**: the server
+## has no authentication, so anything that can reach the port can claim the free seat. That is fine
+## for a LAN playtest somebody deliberately started and wrong for every ordinary game, which is why
+## it is asked for per game rather than configured once.
+const ANY_HOST := "0.0.0.0"
 const PORT := 8765
 
 ## How long to wait for the socket after the process starts. Generous: the first run imports the
@@ -40,6 +46,12 @@ const POLL_SECONDS := 0.25
 
 var _pid: int = -1
 var _command: String = ""
+## Whether the server this object started is reachable from other machines. Remembered because the
+## knock below cannot ask a listening socket how it bound.
+var _bound_all := false
+## A server was already answering that this client did not start, so how it bound is unknowable.
+## The lobby says so, because "nobody can reach me" has no other evidence.
+var _found_a_stranger := false
 
 
 func _init() -> void:
@@ -62,16 +74,28 @@ static func url() -> String:
 ## NEW_GAME, which is not a duplicate worth removing: the process has to be told SOMETHING to deal
 ## before anybody connects, and telling it the game that is about to be asked for means the first
 ## state a player sees is already the right one.
-func start(harvesters: PackedStringArray, opponent: Dictionary) -> void:
+func start(harvesters: PackedStringArray, opponent: Dictionary,
+		bind_all: bool = false) -> void:
 	if not available():
 		failed.emit("")
 		return
+	# **A narrow server cannot be widened, so it is replaced.** One left over from an earlier bot
+	# game in this session is listening on loopback only; reusing it for a hosted game would give
+	# the host a lobby, an address, and nobody able to reach it -- with no evidence anywhere.
+	if bind_all and _pid > 0 and not _bound_all:
+		stop()
 	# **Knock before building.** A server may already be listening -- one the owner runs in a
 	# terminal, or one left from an earlier game in this session -- and spawning a second would
 	# start a process that fails to take the port and dies, while the client connects to the first
 	# anyway. The result works and the log is a lie, which is worse than either.
 	if await _opens_within(KNOCK_SECONDS):
 		print("server: already listening on %s" % url())
+		# A server this client did not start cannot be inspected, so hosting against it is a guess.
+		# Warned rather than killed: it may be one the owner is running in a terminal on purpose.
+		_found_a_stranger = bind_all and _pid <= 0
+		if _found_a_stranger:
+			push_warning("hosting against a server this client did not start; "
+				+ "if nobody can reach you, stop it and press Deal again")
 		ready_at.emit(url())
 		return
 
@@ -80,7 +104,9 @@ func start(harvesters: PackedStringArray, opponent: Dictionary) -> void:
 	# module form only resolves from the repo root -- `engine` is a namespace package. So the
 	# server that was started could never be reached, and the only evidence was a socket that never
 	# opened. `serve.py` puts both paths on `sys.path` itself and takes the same arguments.
-	var arguments := PackedStringArray([_launcher(), "--host", HOST, "--port", str(PORT)])
+	_bound_all = bind_all
+	var arguments := PackedStringArray([_launcher(),
+		"--host", ANY_HOST if bind_all else HOST, "--port", str(PORT)])
 	if harvesters.size() == 2:
 		arguments.append_array(PackedStringArray(["--harvesters", harvesters[0], harvesters[1]]))
 	if str(opponent.get("kind", "human")) == "bot":
@@ -109,6 +135,7 @@ func stop() -> void:
 		OS.kill(_pid)
 		print("server: stopped pid %d" % _pid)
 	_pid = -1
+	_bound_all = false
 
 
 ## Killed with the client, however the client goes away.
@@ -177,3 +204,9 @@ func _opens_within(seconds: float) -> bool:
 ## The command that was run, for a screen that has to tell somebody what failed.
 func command() -> String:
 	return _command
+
+
+## Whether a server was already answering that this client did not start, so nothing here knows
+## whether it can be reached from another machine. The lobby draws a line about it.
+func found_a_stranger() -> bool:
+	return _found_a_stranger

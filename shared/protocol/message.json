@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aedyn-climb/protocol/message.json",
   "title": "Aedyn Climb wire message",
-  "$comment": "Phase 5. What travels over the socket between the engine and a client. It is the third contract, and it is deliberately the THINNEST of the three: state.json says what a game is, action.json says what a player may do, and this file says only who is talking and about which of those two. Seven message types and no free text. A message carries no rule -- a client that receives a STATE renders it, and a client that sends an ACT is asking, not telling (CLAUDE.md hard rule 1). Error reasons are locale KEYS rather than sentences, for the same reason no card stores its own name.",
+  "$comment": "Phase 5. What travels over the socket between the engine and a client. It is the third contract, and it is deliberately the THINNEST of the three: state.json says what a game is, action.json says what a player may do, and this file says only who is talking and about which of those two. Eight message types and no free text. A message carries no rule -- a client that receives a STATE renders it, and a client that sends an ACT is asking, not telling (CLAUDE.md hard rule 1). Error reasons are locale KEYS rather than sentences, for the same reason no card stores its own name.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,7 +15,7 @@
     },
     "protocol_version": {
       "$comment": "The same number state.json and action.json carry, checked by a test. One version names all three contracts, because a client that can read a state and not an action is broken in a way a second version number would only hide.",
-      "const": "2.8"
+      "const": "2.9"
     },
     "message": {
       "$ref": "#/$defs/message"
@@ -23,7 +23,7 @@
   },
   "$defs": {
     "message": {
-      "$comment": "A closed union discriminated by `type`, written as seven records rather than one with optional fields -- so a JOIN carrying an action fails here instead of being ignored three layers down.",
+      "$comment": "A closed union discriminated by `type`, written as eight records rather than one with optional fields -- so a JOIN carrying an action fails here instead of being ignored three layers down.",
       "oneOf": [
         {
           "$ref": "#/$defs/join"
@@ -35,13 +35,16 @@
           "$ref": "#/$defs/act"
         },
         {
-          "$ref": "#/$defs/set_bag"
+          "$ref": "#/$defs/set_loadout"
         },
         {
           "$ref": "#/$defs/new_game"
         },
         {
           "$ref": "#/$defs/server_info"
+        },
+        {
+          "$ref": "#/$defs/seats"
         },
         {
           "$ref": "#/$defs/error"
@@ -119,17 +122,29 @@
         }
       }
     },
-    "set_bag": {
-      "$comment": "Client to server: pack my Starter Bag with these ten cards, before the game begins. The bag has been an input to new_game since Q26; this is the wire saying so. It is refused once anybody has acted -- a bag is what you bring to the table, not something you change mid-game -- and refused for a bag that is not ten cards of the seat's own faction, both of which the ENGINE decides (setup.check_bag). Ten is not a convention: new_game shuffles both bags off one seeded generator in player order, so a bag of another size would change the opponent's shuffle and one seed would stop meaning one game.",
+    "set_loadout": {
+      "$comment": "Client to server: this is what I am bringing -- my Harvester and the ten cards packed for it -- before the game begins. Replaced SET_BAG in 2.9. The two travel together because they are one choice: a bag is packed against its Harvester's faction, and the starter creatures and Fruits a Harvester brings are part of what packing for it means, so a Harvester without its bag is half a choice and a bag without its Harvester is the other half. Sending them apart made the order matter -- a bag was checked against whichever Harvester happened to be seated at the time -- which is a race no player could see. `seat` is optional and is ONLY honoured for a connection that already holds that seat, which is how a hotseat socket says which of its two players is speaking -- the server still reads the seat off the connection's claims first, so naming one you do not hold buys nothing. Without it a hotseat client could not send a second loadout at all: the server falls back to whoever is to act, and before anybody has acted that is the same seat both times, so the second message silently overwrote the first (which is what SET_BAG did). Refused once anybody has acted, and refused for a Harvester that is not playable or a bag the ENGINE will not take (setup.playable_harvesters, setup.check_bag). Ten is not a convention: new_game shuffles both bags off one seeded generator in player order, so a bag of another size would change the opponent's shuffle and one seed would stop meaning one game.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "type",
+        "harvester",
         "bag"
       ],
       "properties": {
         "type": {
-          "const": "SET_BAG"
+          "const": "SET_LOADOUT"
+        },
+        "harvester": {
+          "$comment": "The card id of a playable Harvester. The transformed forms are Harvesters too, and are refused: dealing one would start a game mid-transformation.",
+          "type": "string"
+        },
+        "seat": {
+          "$comment": "Which of this connection's own seats is speaking. Only meaningful to a hotseat client, which holds both; ignored for a connection that does not hold the seat named, so it grants nothing.",
+          "enum": [
+            0,
+            1
+          ]
         },
         "bag": {
           "$comment": "Card ids, in the order they are to be packed. The order matters and is not cosmetic: it is what the seed shuffles, so two bags holding the same cards in a different order are different games.",
@@ -141,8 +156,35 @@
         }
       }
     },
+    "seats": {
+      "$comment": "Server to client, unprompted: who is sitting where. Sent when a connection opens and again whenever the answer changes -- a seat claimed, a seat freed by a client going away, a seat taken over by a policy. It is what lets a host draw 'waiting for an opponent' and stop drawing it, without the client deducing presence from a board that looks the same either way. Three words rather than a boolean because 'nobody is there yet' and 'the server is playing that seat' are different sentences to a player who is waiting, and a NEW_GAME can turn the second into the first. It is owned by the TABLE and not by the session: a session has no sockets and cannot know a client vanished, which is the same split that keeps every rule out of app.py.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seats"
+      ],
+      "properties": {
+        "type": {
+          "const": "SEATS"
+        },
+        "seats": {
+          "$comment": "One word per seat, indexed by seat number. From the `seat_occupant` vocabulary in keywords.json, so the client reads it off the generated constants rather than from a literal.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "empty",
+              "player",
+              "bot"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
     "new_game": {
-      "$comment": "Client to server: deal a new game with this setup. Added with 2.8, because the client grew a menu and the setup stopped being a server command line. It carries what a game IS before anybody acts -- both Harvesters, who starts, the seed, and whether the other seat is a person or a policy -- and nothing about a rule: the engine still builds the game (`game.new_game`) and still decides every move afterwards. Refused with `error.game_begun` once anybody has acted, exactly as SET_BAG is, so a menu can never pull a game out from under an opponent mid-play. `opponent` is a property of the TABLE rather than of the rules -- the engine cannot tell a bot seat from a person, and that is the point.",
+      "$comment": "Client to server: deal a new game with this setup. Added with 2.8, because the client grew a menu and the setup stopped being a server command line. It carries what a game IS before anybody acts -- both Harvesters, who starts, the seed, and whether the other seat is a person or a policy -- and nothing about a rule: the engine still builds the game (`game.new_game`) and still decides every move afterwards. Refused with `error.game_begun` once anybody has acted, exactly as SET_LOADOUT is, so a menu can never pull a game out from under an opponent mid-play. `opponent` is a property of the TABLE rather than of the rules -- the engine cannot tell a bot seat from a person, and that is the point.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -211,7 +253,7 @@
       }
     },
     "server_info": {
-      "$comment": "Server to client, unprompted on connect: what this server can be asked for. Today that is the policy names, so the menu lists the opponents that EXIST rather than the ones somebody typed into GDScript -- which is what makes the Phase 6 agent appear as an opponent by being registered in `bots.POLICIES` and nothing else changing. It carries no Harvester list: the client already has every card in its generated bundle, and sending them twice is the drift this project keeps paying for.",
+      "$comment": "Server to client, unprompted on connect, alongside SEATS: what this server can be asked for. Today that is the policy names, so the menu lists the opponents that EXIST rather than the ones somebody typed into GDScript -- which is what makes the Phase 6 agent appear as an opponent by being registered in `bots.POLICIES` and nothing else changing. It carries no Harvester list: the client already has every card in its generated bundle, and sending them twice is the drift this project keeps paying for.",
       "type": "object",
       "additionalProperties": false,
       "required": [

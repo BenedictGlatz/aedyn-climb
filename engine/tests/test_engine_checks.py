@@ -134,3 +134,106 @@ def test_a_finished_game_offers_no_actions() -> None:
 
     assert st.player_to_act(state) is None
     assert ac.legal_actions(state) == []
+
+
+# --- Q63: a Harvester at 0 HP stays where it is -------------------------------------------------
+
+
+def _play_to_a_winner(seed: int, harvesters: tuple[str, str]):
+    """A whole greedy game, for the sake of the board it ends on."""
+    from aedyn_climb import game
+    from aedyn_climb.bots import POLICIES
+
+    state = game.new_game(seed, harvesters, 0)
+    bots = (POLICIES["greedy"](seed * 2), POLICIES["greedy"](seed * 2 + 1))
+    steps = 0
+    while state["winner"] is None and steps < 3000:
+        actions = game.legal_actions(state)
+        if not actions:
+            break
+        player = actions[0]["player"]
+        state = game.apply(state, bots[player](game.view(state, player), actions, player),
+                           check=False)
+        steps += 1
+    return state
+
+
+def test_a_dead_harvester_stays_on_the_field() -> None:
+    """Q63. It used to be swept up like a creature and put in the owner's Drained Zone -- a zone
+    that describes itself as "the card is back on the owner's next reshuffle" -- and Conqueror's
+    ON_DRAIN could then upgrade that to a decay. Nothing in the rules ever sent a dead Harvester
+    anywhere, because at a table the game just ends and the board stays as it is.
+
+    This seed is the Tharo mirror that found it: both Harvesters die in one exchange.
+    """
+    state = _play_to_a_winner(144, ("tharo", "tharo"))
+    assert state["winner"] is not None, "the game must still end"
+
+    down = 0
+    for player in (0, 1):
+        harvester = st.harvester(state, player)
+        instance = st.instance(state, harvester)
+        assert instance["zone"] == "field", "a Harvester never leaves the field"
+        assert instance["tile"] is not None
+        assert harvester not in st.pile(state, player, "drained")
+        assert harvester not in st.pile(state, player, "decay")
+        if effective.remaining_hp(state, harvester) <= 0:
+            down += 1
+    assert down, "this fixture is meant to end with at least one Harvester at 0 HP"
+
+
+def test_no_harvester_ever_reaches_a_pile_across_many_games() -> None:
+    """The general form, and the reason it reads the card set rather than the schema: an instance
+    carries a `card_id`, not a type, so `state.json` cannot express "no Harvester in Drained".
+    That is the same division of labour Q20's field-only rule for tokens uses.
+    """
+    from aedyn_climb import setup as game_setup
+
+    harvesters = game_setup.playable_harvesters()
+    pairs = [(a, b) for a in harvesters for b in harvesters]
+    for number in range(24):
+        state = _play_to_a_winner(4000 + number, pairs[number * 7 % len(pairs)])
+        for iid, instance in state["instances"].items():
+            if not cards.is_type(instance["card_id"], "harvester"):
+                continue
+            assert instance["zone"] == "field", (
+                f"{iid} ({instance['card_id']}) ended in {instance['zone']}")
+
+
+# --- Q64: a mutual kill is a loss for the player who swung ---------------------------------------
+
+
+def test_a_mutual_harvester_kill_is_a_loss_for_the_player_who_swung() -> None:
+    """Both Harvesters at 0 HP in one exchange, and the win goes to the player who was NOT active.
+
+    Dan rather than Bronn because retaliation needs the two to be in range of *each other*, and
+    Bronn's pattern has no direction whose opposite it also covers -- two Bronns can never trade.
+    Dan reaches E and W, so a Dan mirror standing side by side is the ordinary shape of this.
+    """
+    state = boards.scenario(harvesters=("dan", "dan"),
+                            harvester_tiles=((2, 3), (3, 3)), active=0)
+    mine, theirs = st.harvester(state, 0), st.harvester(state, 1)
+    for harvester in (mine, theirs):
+        st.instance(state, harvester)["damage"] = effective.stats(state, harvester)["hp"] - 1
+
+    ready = boards.begin(state, "strike")
+    struck = boards.settle(ac.apply(ready, boards.action(ready, type="STRIKE",
+                                                         attacker=mine, target=theirs)))
+
+    assert effective.remaining_hp(struck, mine) <= 0, "the retaliation killed the attacker too"
+    assert effective.remaining_hp(struck, theirs) <= 0
+    assert struck["winner"] == 1, "the aggressor loses the trade they chose to start"
+
+
+def test_the_mutual_kill_tiebreak_reads_the_active_player_not_the_attacker() -> None:
+    """Worded about the active player on purpose (Q64). A defender's `PERMANENT` row can be what
+    takes the last point off the active player's Harvester, and there is no attacker to blame in
+    that case -- but the player whose turn it is still chose to enter the position.
+    """
+    for active in (0, 1):
+        state = boards.scenario(harvesters=("dan", "dan"), active=active)
+        for player in (0, 1):
+            st.instance(state, st.harvester(state, player))["damage"] = 99
+
+        checks.run(state)
+        assert state["winner"] == 1 - active

@@ -65,6 +65,7 @@ class Match:
         if self.tally is not None:
             self.tally.start(self.state)
         self._legal: list[Action] | None = None
+        self._indices: dict[int, Action] | None = None
 
     # --- reading the position ------------------------------------------------------------------
 
@@ -92,10 +93,22 @@ class Match:
         return game.view(self.state, seat)
 
     def mask(self) -> list[bool]:
-        return ai.mask(self.state, self.legal())
+        flags = [False] * ai.space_size()
+        for index in self.indices():
+            flags[index] = True
+        return flags
 
     def indices(self) -> dict[int, Action]:
-        return ai.lookup(self.state, self.legal())
+        """`{index: envelope}`, computed once per position.
+
+        Cached beside `_legal` and invalidated with it. Without this the table is rebuilt at least
+        twice for every step -- once to build the mask and once to decode the chosen index -- and
+        each rebuild re-encodes every offer. It is pure caching: the position has not changed
+        between the two calls, and `_apply` drops both together.
+        """
+        if self._indices is None:
+            self._indices = ai.lookup(self.state, self.legal())
+        return self._indices
 
     # --- moving ------------------------------------------------------------------------------
 
@@ -105,8 +118,11 @@ class Match:
         if not legal:
             raise Stalled("no legal action and no winner")
         player = legal[0]["player"]
-        envelope = ai.decode(self.state, legal, index)  # raises when unoffered
-        return self._apply(envelope, player)
+        table = self.indices()
+        if index not in table:
+            # The mask exists to stop this; reaching it means mask and codec have come apart.
+            raise ai.Unencodable(f"index {index} was not offered in this state")
+        return self._apply(table[index], player)
 
     def step_envelope(self, envelope: Action) -> Step:
         """The same, for a policy that speaks envelopes -- the existing bots do."""
@@ -122,6 +138,7 @@ class Match:
             self.tally.record(before, envelope, after)
         self.state = after
         self._legal = None
+        self._indices = None
         self.log.append(envelope)
         self.actions_taken += 1
         return Step(player=player, reward=self.reward_for(player), done=self.over,

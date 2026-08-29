@@ -67,7 +67,7 @@ def build(args: argparse.Namespace):
     from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
     counts = bag_counts(args.bag)
-    pool = baseline_pool(args.seed)
+    pool = baseline_pool(args.seed, baseline_share=args.baseline_share)
     factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed)
     maker = SubprocVecEnv if args.envs > 1 else DummyVecEnv
     envs = maker([factory for _ in range(max(args.envs, 1))])
@@ -75,6 +75,11 @@ def build(args: argparse.Namespace):
     if args.start_from:
         model = MaskablePPO.load(args.start_from, env=envs, device=args.device)
         model.set_env(envs)
+        # `load` does not carry the logging destination, so every fine-tune ran blind until this
+        # was noticed -- and a fine-tune is exactly the run whose curve you want, because it is
+        # the one that can go DOWN. Re-attached explicitly.
+        model.tensorboard_log = str(RUNS_DIR / args.run / "tb")
+        model._logger = None
     else:
         model = MaskablePPO(
             "MlpPolicy", envs, verbose=1, device=args.device, seed=args.seed,
@@ -95,7 +100,7 @@ def run(args: argparse.Namespace) -> int:
         "steps": args.steps, "envs": args.envs, "bag": args.bag, "seed": args.seed,
         "rollout": args.rollout, "batch": args.batch, "lr": args.lr, "gamma": args.gamma,
         "entropy": args.entropy, "device": args.device,
-        "snapshot_every": args.snapshot_every,
+        "snapshot_every": args.snapshot_every, "baseline_share": args.baseline_share,
         "pool_at_start": pool.names,
         "bag_counts": counts,
     }
@@ -147,6 +152,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--start-from", dest="start_from", default=None,
                         help="a checkpoint to fine-tune, which is how Q26's equal-budget sweep "
                              "stays a comparison rather than three unrelated runs")
+    parser.add_argument("--baseline-share", type=float, default=0.5,
+                        help="fraction of episodes played against random and greedy rather than "
+                             "against frozen checkpoints. A uniform pool dilutes greedy to 1/N "
+                             "and the agent learns to beat its own past selves instead")
     parser.add_argument("--snapshot-every", type=int, default=250_000,
                         help="freeze the policy into the opponent pool this often; 0 disables")
     parser.add_argument("--seed", type=int, default=1)

@@ -1,83 +1,155 @@
-## One seat's Starter Bag on the Play screen: which kept bag, and what is actually in it.
+## One seat's start on the play screen: which deck.
 ##
-## **The contents are the point, not the name.** A dropdown of bag names says nothing about the
-## choice being made -- 7/3 against 5/5 is the whole space today (Q26) and the names a player gave
-## them are their own shorthand, so a row that only printed "Standard Mountain" left them guessing
-## at what they were about to be dealt. The summary spells it out: `3x Chomper · 7x Provisions`.
+## **A Harvester is never picked on its own.** A deck is built for a Harvester and names it, so
+## choosing the deck chooses both. This used to be two controls -- a row of Harvester pills above a
+## list of that landscape's bags -- which made a Harvester look like a thing you could hold without
+## a deck. It is not: the starter creatures and Fruits a Harvester brings are part of what packing
+## a bag for it means, so a Harvester without its deck is half a choice and a deck without its
+## Harvester is the other half.
 ##
-## **Nothing here decides what a bag may hold.** The kept bags come from `BagPresets`, and the
-## "usual" one is `Cards.default_bag`, which the ENGINE computed (`setup.starter_bag`) and shipped
-## in the card bundle -- so the day Q26's ratio is tuned, this row says the new one without being
-## touched. A copy of 7/3 in GDScript is exactly the second answer that would not.
+## The list is therefore flat and spans every landscape. Each Harvester's standard deck comes first,
+## then everything kept, and the biome rule enforces itself -- a deck's cards were packed against
+## its own Harvester's faction, so there is no way left to point a Mountain Harvester at a Valley
+## bag.
+##
+## **Nothing here decides what a deck may hold.** The Harvesters are `Cards.harvesters()`
+## (`setup.playable_harvesters`), the standard cards are `Cards.default_bag`, which the ENGINE
+## computed (`setup.starter_bag`) and shipped in the card bundle, and the kept decks come from
+## `BagPresets` -- so the day Q26's ratio is tuned, this column says the new one without being
+## touched.
 class_name BagChoice
-extends HBoxContainer
+extends VBoxContainer
 
-var _faction: String = ""
-var _kept: OptionButton
-var _summary: Label
+## The deck changed, and with it this seat's Harvester. The play screen listens so its own status
+## line can be brought up to date.
+signal chosen()
+
+const SUBTITLE_SIZE := 15
+
+## Every deck on offer, in the order they are drawn: `[{label, cards, harvester}]`. The standard
+## decks first, one per playable Harvester, then everything kept.
+var _offered: Array[Dictionary] = []
+var _picked: int = 0
+
+var _subtitle: Label
+var _rows: VBoxContainer
 
 
-func _init(gap: int, colour: Color) -> void:
+func _init(gap: int = Palette.GAP) -> void:
 	name = "BagChoice"
 	add_theme_constant_override("separation", gap)
-	_kept = OptionButton.new()
-	_kept.custom_minimum_size.x = 240
-	_kept.item_selected.connect(func(_index: int) -> void: _show_contents())
-	add_child(_kept)
-	_summary = Label.new()
-	_summary.add_theme_font_size_override("font_size", 16)
-	_summary.add_theme_color_override("font_color", colour)
-	add_child(_summary)
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	_subtitle = Label.new()
+	_subtitle.add_theme_font_size_override("font_size", SUBTITLE_SIZE)
+	_subtitle.add_theme_color_override("font_color", Palette.INK_DIM)
+	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_subtitle)
+
+	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override("separation", 8)
+	add_child(_rows)
 
 
-## Offer the bags kept for this faction. Re-read every time the Harvester changes, because a Valley
-## bag cannot be packed by a Mountain Harvester and offering one across would be offering a bag the
-## engine is certain to refuse.
-func show_faction(faction: String) -> void:
-	if faction == _faction and _kept.item_count > 0:
+func _ready() -> void:
+	# Only if nothing has chosen yet: the play screen calls `select_index` while it is still
+	# building, which is before this runs, and reloading here would throw that choice away and
+	# leave both seats on the same deck.
+	if _offered.is_empty():
+		_reload()
+
+
+## Start on the nth deck. Used for a default that gives the two seats different Harvesters rather
+## than a mirror match nobody asked for -- which works because the standard decks lead the list, one
+## per Harvester, in the engine's own order.
+func select_index(index: int) -> void:
+	if _offered.is_empty():
+		_reload()
+	if _offered.is_empty():
 		return
-	_faction = faction
-	_kept.clear()
-	_kept.add_item(tr("ui.play.bag_default"))
-	for label in BagPresets.of_faction(_faction):
-		_kept.add_item(str(label))
-	_kept.selected = 0
-	_show_contents()
+	_pick(clampi(index, 0, _offered.size() - 1))
 
 
-## The bag to send, or empty for "whatever the faction's default is" -- which is what the engine
-## does when no SET_BAG arrives, so the empty case sends nothing at all rather than sending a
-## default this client would have had to know.
+## The Harvester this seat is playing, which is the one its chosen deck was built for.
+func harvester() -> String:
+	if _picked < 0 or _picked >= _offered.size():
+		return ""
+	return str(_offered[_picked]["harvester"])
+
+
+func faction() -> String:
+	return str(Cards.card(harvester()).get("faction", ""))
+
+
+## The ten cards to send. Always the real list, never empty: a deck travels with its Harvester now,
+## so there is no "whatever the default is" case left for the engine to fill in.
 func bag() -> PackedStringArray:
-	if _kept.selected <= 0:
+	if _picked < 0 or _picked >= _offered.size():
 		return PackedStringArray()
-	return PackedStringArray(BagPresets.of_faction(_faction).get(
-		_kept.get_item_text(_kept.selected), []))
+	return PackedStringArray(_offered[_picked]["cards"])
 
 
-## What is in the bag as chosen, counted. The default is shown too -- it is the one every player
-## sees first, and "the usual seven and three" is not a list of cards.
-func _show_contents() -> void:
-	var chosen := bag()
-	if chosen.is_empty():
-		chosen = Cards.default_bag(_faction)
-	_summary.text = _counted(chosen)
+## Read the kept decks again. The store is on disk and the bag screen writes to it, so a player who
+## goes off to build a deck and comes back must find it here.
+func reload() -> void:
+	var held := harvester()
+	var label := "" if _picked >= _offered.size() else str(_offered[_picked].get("label", ""))
+	_reload()
+	# Chosen again by name rather than by index: the list has just been rebuilt and a deck saved
+	# under a name that sorts earlier would otherwise move the selection to somebody else's deck.
+	for at in _offered.size():
+		if str(_offered[at]["label"]) == label and str(_offered[at]["harvester"]) == held:
+			_pick(at)
+			return
 
 
-## `3x Chomper · 7x Provisions`, in pool order so two bags of the same cards read the same way
-## round. Names come from each card's own `name_key`, never from anything written here.
-func _counted(bag_cards: PackedStringArray) -> String:
-	var counts := {}
-	var order := PackedStringArray()
-	for card_id in bag_cards:
-		if not counts.has(card_id):
-			counts[card_id] = 0
-			order.append(card_id)
-		counts[card_id] = int(counts[card_id]) + 1
-	var parts := PackedStringArray()
-	for card_id in order:
-		parts.append(tr("ui.play.bag_entry").format({
-			"count": int(counts[card_id]),
-			"card": tr(str(Cards.card(card_id).get("name_key", card_id))),
-		}))
-	return " · ".join(parts)
+## The decks on offer: every Harvester's standard deck, then everything kept.
+func _reload() -> void:
+	_offered = []
+	for card_id in Cards.harvesters():
+		var faction_of := str(Cards.card(card_id).get("faction", ""))
+		_offered.append({
+			"label": tr("ui.play.deck_standard").format(
+				{"harvester": tr(str(Cards.card(card_id).get("name_key", card_id)))}),
+			"cards": Array(Cards.default_bag(faction_of)),
+			"harvester": str(card_id),
+		})
+	for deck in BagPresets.all_decks():
+		_offered.append({
+			"label": str(deck["label"]),
+			"cards": Array(deck["cards"]),
+			"harvester": str(deck["harvester"]),
+		})
+	_picked = mini(_picked, maxi(0, _offered.size() - 1))
+	_draw_rows()
+	_describe()
+	chosen.emit()
+
+
+func _draw_rows() -> void:
+	for child in _rows.get_children():
+		child.queue_free()
+	for index in _offered.size():
+		var record := _offered[index]
+		var row := BagRow.new(str(record["label"]), PackedStringArray(record["cards"]))
+		row.on = index == _picked
+		row.picked.connect(_pick.bind(index))
+		_rows.add_child(row)
+
+
+func _pick(index: int) -> void:
+	_picked = index
+	for at in _rows.get_child_count():
+		(_rows.get_child(at) as BagRow).on = at == _picked
+	_describe()
+	chosen.emit()
+
+
+## The Harvester's own printed line -- what it does, in one sentence -- so a player choosing between
+## a dozen decks is choosing on something more than a name.
+func _describe() -> void:
+	var card := Cards.card(harvester())
+	var subtitle := str(card.get("subtitle_key", ""))
+	_subtitle.text = ("" if subtitle == "" else "%s — %s"
+		% [tr(str(card.get("name_key", harvester()))), tr(subtitle)])
+	_subtitle.visible = _subtitle.text != ""

@@ -96,7 +96,10 @@ func _header(path: String) -> Dictionary:
 		"policies": policies if not policies.is_empty() else [document.get("bot", "")],
 		"source": document.get("source"),
 		"seed": int(setup.get("seed", 0)),
-		"seat": int(document.get("seat", 0)),
+		# **Null, and left null, for a recording of the whole game.** `--hidden` is what a per-seat
+		# recording opts into, so `seat` is the field that says which of the two kinds this is --
+		# and `int(null)` is not a cast in GDScript, it is a crash that took the row down with it.
+		"seat": document.get("seat"),
 		"outcome": str(document.get("outcome", "")),
 		"winner": document.get("winner"),
 		"frames": (document["frames"] as Array).size(),
@@ -200,7 +203,7 @@ func _matches(replay: Dictionary, query: String) -> bool:
 		" ".join(PackedStringArray(replay["harvesters"])),
 		" ".join(PackedStringArray(replay["policies"])),
 		"seed %d" % int(replay["seed"]),
-		"seat %d" % int(replay["seat"]),
+		_seen_of(replay),
 	]).to_lower()
 	for term in query.strip_edges().to_lower().split(" ", false):
 		if not haystack.contains(term):
@@ -226,9 +229,19 @@ func _row(replay: Dictionary) -> Control:
 		"outcome": _outcome_of(replay),
 		# The viewpoint, because the two views of one game are two files with everything else
 		# identical -- two rows the reader could not tell apart is worse than no rows at all.
-		"seat": replay["seat"],
+		"seen": _seen_of(replay),
 	}), replay_chosen.emit.bind(str(replay["path"])))
 	return chip
+
+
+## Whose view was recorded: one seat's, or the whole game with nothing hidden. The same sentence
+## `ReplayView` prints on the terminal, and it is a sentence rather than a number because a full
+## recording has no seat -- printing "player 0" for one would name a viewpoint it does not have.
+func _seen_of(replay: Dictionary) -> String:
+	var seat: Variant = replay["seat"]
+	if not (seat is float or seat is int):
+		return tr("ui.replays.seen_whole")
+	return tr("ui.replays.seen_seat").format({"seat": int(seat)})
 
 
 ## Which policy played. One name while both seats are the same policy, which is every recording

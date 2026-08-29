@@ -18,11 +18,44 @@ Answers = list[dict[str, Any]]
 
 def gain_root(state: State, atom: dict[str, Any], targets: list[str], answers: Answers,
               context: Context) -> list[str]:
-    """The most common effect in the game. Root goes to the player *resolving*, which is what
-    makes Coral Koi-Dragon firing an enemy card's effect pay you rather than them."""
+    """The most common effect in the game.
+
+    Root goes to the player *resolving*, which is what makes Coral Koi-Dragon firing an enemy
+    card's effect pay you rather than them.
+
+    **A Fruit is the exception (Q67): its effect pays the Consumer's controller.** A Fruit is fed
+    to a card, and a table reads "fed to that card" as the card's side being fed -- so setting
+    your Provisions on the enemy Harvester and collecting the Root yourself was a rule nobody
+    would have played. It was also an unpriced choice: Provisions never mentions its Consumer, so
+    the Consumer was a decision the game asked for and then ignored, and the agents picked
+    whichever the mask happened to favour. Under this rule feeding the enemy is a gift, so the
+    choice prices itself.
+
+    Scoped to the Fruit and NOT to `GAIN_ROOT`, which is the whole point of the ruling: the
+    resolver rule stays intact everywhere else, Koi-Dragon included, because that card is about
+    firing another card's effect rather than about feeding.
+    """
     amount = queries.number(atom["params"]["amount"], context)
-    state["players"][context.resolver]["root"] += amount
+    state["players"][_root_gains(state, atom, context)]["root"] += amount
     return []
+
+
+def _root_gains(state: State, atom: dict[str, Any], context: Context) -> int:
+    """Who the Root goes to. The resolver, unless a Fruit is being eaten off a Consumer.
+
+    `to: resolver` is the "unless the Fruit says otherwise" half of Q67. No card in the First Set
+    needs it; it exists so a later Fruit that genuinely pays its eater can say so on its own face
+    rather than by an exception written out here.
+    """
+    if atom["params"].get("to") == "resolver" or context.source is None:
+        return context.resolver
+    source = st.find(state, context.source)
+    if source is None or cards.card(source["card_id"])["type"] != "fruit":
+        return context.resolver
+    consumer = source.get("attached_to")
+    if consumer is None:
+        return context.resolver
+    return st.instance(state, consumer)["controller"]
 
 
 def draw(state: State, atom: dict[str, Any], targets: list[str], answers: Answers,

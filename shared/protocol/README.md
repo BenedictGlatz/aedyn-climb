@@ -77,6 +77,46 @@ card of the buyer's own faction.**
 
 Derived data on the wire. That was the exception when it was added and 2.5 made it the rule.
 
+## What 2.9 changed
+
+Two messages, both about the moment a game is being **set up with somebody else**: **`SET_LOADOUT`**,
+what a seat is bringing, and **`SEATS`**, who is sitting where.
+
+They exist because "Someone on the network" was a menu entry with nothing behind it. A host could
+start a game but not be reached, and whoever joined played the Harvester the host's own screen had
+defaulted for them.
+
+**`SET_LOADOUT` replaces `SET_BAG`.** A Harvester and a bag are one choice, not two: a bag is
+packed against its Harvester's faction, and the starter creatures and Fruits a Harvester brings are
+part of what packing for it means. Sending them apart made the ORDER matter -- a bag was checked
+against whichever Harvester happened to be seated when it landed -- which is a race no player could
+see. Together, the bag is checked against the Harvester in the same message and there is no window
+in which the two disagree. The guard is unchanged: refused with `error.game_begun` once anybody has
+acted.
+
+Two things about the shape:
+
+- **A seat's own bag survives its opponent changing Harvester**, unlike `NEW_GAME`, which forgets
+  both. `NEW_GAME` re-deals the whole table; a loadout speaks for one seat, and forgetting the
+  other's work because this one changed its mind would be losing something nobody asked to lose.
+- **`seat` is optional and grants nothing.** The server reads the speaking seat off the
+  connection's claims and only falls back to the body for a connection that already holds the seat
+  named -- which is the hotseat case, one socket with two players behind it. Without the field a
+  hotseat client could not send a second loadout at all: the fallback is "whoever is to act", and
+  before anybody has acted that is the same seat both times, so the second message silently
+  overwrote the first. That is what `SET_BAG` did.
+
+**`SEATS` is the second unprompted message**, sent on connect and again whenever the answer
+changes -- a seat claimed, a seat freed by a client going away, a seat taken over by a policy. A
+board looks identical whether the other seat is empty or merely thinking, so a host had no way to
+know anybody had arrived. Three words rather than a flag (`empty`, `player`, `bot`): "nobody is
+there yet" and "the server is playing that seat" are different sentences to a player who is
+waiting, and a `NEW_GAME` can turn the second into the first.
+
+It is owned by the **table**, not the session. A session has no sockets and cannot know a client
+vanished -- `session.joined` is never cleared, so it is not presence -- and that is the same split
+that keeps every rule out of `app.py`.
+
 ## What 2.8 changed (Phase 5, step 18)
 
 Two messages, both about the moment **before** a game rather than during one: **`NEW_GAME`**, a
@@ -86,7 +126,7 @@ They exist because the client grew a menu. Until now every fact about a game -- 
 started, the seed, whether anybody was playing the other seat -- was a server command line, so
 changing one meant restarting a process, and facing the greedy bot was not possible at all.
 
-**`NEW_GAME` is guarded exactly as `SET_BAG` is**, and for the same reason: refused with
+**`NEW_GAME` is guarded exactly as `SET_LOADOUT` is**, and for the same reason: refused with
 `error.game_begun` once anybody has acted, so one seat cannot pull a game out from under the other
 mid-play. Inside that window rebuilding is exact and free, because nothing has happened yet.
 
@@ -105,8 +145,8 @@ Three things about the shape:
   INTO mid-game -- so dealing one would start a game from the middle of a transformation. The
   engine decides which is which by reading the transformations, never by the spelling of an id.
 
-**`SERVER_INFO` is the only unprompted message in the protocol**: it is sent the moment a
-connection opens, before anything is asked for. It carries the policy names from `bots.POLICIES`,
+**`SERVER_INFO` is sent unprompted** the moment a connection opens, before anything is asked for.
+(Since 2.9 it is not alone: `SEATS` follows it.) It carries the policy names from `bots.POLICIES`,
 which is what lets the client's menu offer the opponents that EXIST rather than a list typed into
 GDScript -- so the Phase 6 agent becomes an opponent by being registered and nothing else changing.
 It deliberately carries no Harvester list: the client already has every card in its generated

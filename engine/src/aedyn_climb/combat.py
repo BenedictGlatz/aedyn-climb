@@ -199,8 +199,19 @@ def _resolve_deaths(state: State, exchanges: list[tuple[str, str]]) -> None:
 
     Both halves of the exchange are settled before either card leaves, so a mutual kill takes
     both cards rather than letting the one that resolves first survive.
+
+    **A Harvester is the exception (Q63).** It is not drained, it does not vacate its tile, and
+    neither `ON_DRAIN` nor `ON_KILL` fires for it -- both events are about a card leaving the
+    field and a tile opening up, and neither happens. What happens is that the game ends, which
+    `checks._winner` reads off the Harvester's HP where it stands.
+
+    Before this, a struck Harvester went to its owner's Drained Zone and Conqueror's `ON_DRAIN`
+    could upgrade that to a decay and drag the killer onto a tile nothing had vacated -- a keyword
+    written for killing creatures, firing on the end of the game.
     """
-    dying = [(killer, victim) for killer, victim in exchanges if dmg.is_dead(state, victim)]
+    dying = [(killer, victim) for killer, victim in exchanges
+             if dmg.is_dead(state, victim)
+             and not cards.is_type(st.card_id(state, victim), "harvester")]
     for killer, victim in dying:
         vacated = dict(st.instance(state, victim)["tile"])
         event = {"victim": victim, "attacker": killer, "vacated_tile": vacated}

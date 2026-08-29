@@ -44,14 +44,17 @@ func _ready() -> void:
 		push_error("%s holds no frames" % _path)
 		return
 
-	# What was watched, on the terminal that started it: which seat's view this is, and how it
-	# ended. The board cannot say either -- a replay of a lost game looks like a game in progress
-	# until the last frame.
-	# `int()` on both, because Godot's JSON parses every number as a float and a seat printed as
-	# "0.0" reads like a bug in the recorder rather than a whole number that went through JSON.
+	# What was watched, on the terminal that started it: how much of the game this recording shows,
+	# and how it ended. The board cannot say either -- a replay of a lost game looks like a game in
+	# progress until the last frame.
+	# `int()` on the numbers, because Godot's JSON parses every number as a float and a seat
+	# printed as "0.0" reads like a bug in the recorder rather than a whole number through JSON.
+	# `seat` is null for a recording that hides nothing, which is what `--hidden` opts out of.
 	var winner: Variant = document.get("winner")
-	print("REPLAY: %s, %d frames, seat %d, %s (winner %s)" % [
-		_path, _frames.size(), int(document.get("seat", 0)),
+	var seat: Variant = document.get("seat")
+	print("REPLAY: %s, %d frames, %s, %s (winner %s)" % [
+		_path, _frames.size(),
+		"the whole game" if seat == null else "seat %d only" % int(seat),
 		str(document.get("outcome", "?")),
 		"none" if winner == null else str(int(winner))])
 

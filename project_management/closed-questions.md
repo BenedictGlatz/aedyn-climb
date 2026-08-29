@@ -2101,3 +2101,201 @@ were wrong with it were rules rather than rendering.
       construction, not by omission. What is measurable is the **ratio** (Q26). Per-card starter
       balance waits for Q27 to widen the pool, which is the point at which a bag becomes a choice
       between cards rather than a choice of how many.
+
+---
+
+## Closed in Phase 6 — four rulings the measurements walked into
+
+- [x] **Q63 — A Harvester at 0 HP stays on the field. The game ends; the card does not move.**
+
+      Found by the owner reading the end state of a Tharo mirror: one Harvester in the **Drained
+      Zone**, the other in **Decay**. Neither is a place a Harvester should ever be.
+
+      `checks._deaths` and `combat._resolve_deaths` both swept everything at 0 remaining HP off
+      the field with no exception, and `zones.drain` describes itself as "soft removal: the card
+      is back on the owner's next reshuffle". The asymmetry between the two piles was Conqueror,
+      an `ON_DRAIN` trigger written for creature kills, upgrading the drain to a decay and trying
+      to drag the killer onto a tile nothing had vacated.
+
+      The rules never said a dead Harvester goes anywhere, because at a table it does not. The
+      game simply ends and the board stays as it is.
+
+      **What it cost to fix, and the ordering lesson in it.** Exempting the Harvester from the
+      death sweep broke an invariant nothing had written down: `checks.run` calls `dmg.cap_all`
+      immediately after `_deaths`, and that was only safe *because* the sweep had already removed
+      everything genuinely dead. With the Harvester still standing, the Q9 cap forgave the lethal
+      damage that had just ended the game. Two attempts at fixing that failed before the real
+      answer arrived — which was Q65, below, not a change to the ordering at all.
+
+      Guarded by `test_no_harvester_ever_reaches_a_pile_across_many_games`, which reads
+      `shared/cards/` rather than the schema: an instance carries a `card_id` and not a type, so
+      `state.json` cannot express "no Harvester in Drained". Same division of labour as Q20's
+      field-only rule for tokens.
+
+- [x] **Q65 — Q9's protection is a CREATURE rule. A Harvester can die when a bonus wears off.**
+      *(narrows Q9)*
+
+      The owner's correction, and it goes to Q9's own argument rather than around it. Q9 rests on
+      the End Phase being simultaneous: a creature's damage clearing and its buff expiring are one
+      instant, so there is no lethal gap to die in. **A Harvester never clears damage (Q10)**, so
+      for a Harvester there is no simultaneity to appeal to. The maximum falls, the damage is
+      still marked, and it dies.
+
+      Q9 extended the cap to Harvesters deliberately and named the price: an Adamant Pear on your
+      Harvester could "permanently erase damage above what its base HP could hold… that is the
+      price of *never die from a wearing-off buff*, and it is small". That consequence is what
+      this reverses. It was the ruling's weakest part — a temporary bonus that quietly became a
+      permanent heal on the one card that keeps its damage.
+
+      `damage.cap_to_survive` now returns early for a Harvester, and
+      `test_a_harvester_keeps_the_reduced_damage_after_losing_a_bonus` became
+      `test_a_harvester_dies_when_a_bonus_wears_off_below_its_damage`. The creature half of Q9 is
+      untouched and has a test of its own.
+
+- [x] **Q66 — An `ABSORB` amount is a POOL that depletes, not a per-hit cap.**
+
+      Q65 left Adamant Pear doing the wrong thing for a different reason. It printed *the Consumer
+      gains 0/+3/0 until end of turn*, which is a temporary **maximum**: the damage still lands and
+      is merely ceilinged for a turn. On a creature that is indistinguishable from a barrier
+      because creature damage clears anyway; on a **Harvester** it merely postponed the death by a
+      turn. The owner's intent was a barrier — "three damage is free this turn".
+
+      `ABSORB` was already the right atom, already `v1`, already had an optional `amount`, and
+      already had a handler. What it did not have was a card using the amount, and the
+      implementation read it as a **per-hit cap that never depleted** — so `absorb 3` would have
+      meant *three off every hit, all turn*, which is a far stronger card than the one intended.
+      The bug was latent rather than live: Granite Magora omits the amount and Bulwark Shieldfruit
+      prints `times: 1`, so nothing exercised the path.
+
+      **`times` and `amount` answer different questions**, and keeping them apart is what makes the
+      set's two barrier Fruits distinct rather than one being a worse copy of the other:
+
+      | | shape |
+      |---|---|
+      | Bulwark Shieldfruit | the next **hit**, however big (`times: 1`) |
+      | Adamant Pear | three **damage**, however it arrives (`amount: 3`) |
+
+      The stored `amount` is now what is LEFT — the same kind of running record `used` already is,
+      which is why it needed no new field and no protocol version. A spent shield reads `amount: 0`.
+
+      One latent bug fixed alongside: the atom handed **one shared record to every target**.
+      Harmless while every Absorb was unlimited or single-target; the moment an amount depletes,
+      one card's damage would spend the shield on everybody else's.
+
+      The Pear now reads *"Gain 2 Root. Absorb the next 3 damage taken by the Consumer this
+      turn."* It is also no longer a card whose behaviour depends on an edge-case ruling: with the
+      damage prevented rather than ceilinged, Q65 never comes up for it at all. **A card whose
+      correctness rests on a rules edge case is a fragile card**, and that is worth more than the
+      balance change.
+
+      **Not yet measured.** On a creature this is roughly what the old version did; on a Harvester
+      it is *stronger* than the post-Q65 stat buff, because prevented damage is prevented forever
+      where marked damage never clears. It wants a run before it is called balanced.
+
+- [x] **Q64 — Both Harvesters falling at once is a LOSS for the player whose turn it is. There is
+      no draw.**
+
+      The tiebreak `checks._winner` already had, kept — but kept **on its merits** rather than as
+      the formality it was adopted as. The comment beside it read "nothing in the set can actually
+      produce this today", and that was false by a wide margin: retaliation produces it in **4.2%**
+      of greedy self-play games (60/1,440), **23%** of mirrors, and **97% of the Tharo mirror**
+      (67/69). A rule nobody expected to fire was deciding whole matchups.
+
+      **The owner's reason, and it is the one written on the cards' side of the line:** *there is
+      no honour in killing the other person while also dying.* A player who takes the enemy
+      Harvester down and falls in the same blow has not won the climb; they have thrown themselves
+      at its ending. The fiction and the fairness agree here, which is why this needed no argument
+      about win rates to settle:
+
+      - **Retaliation is not a choice** (`combat._retaliation`). Of the two players in a mutual
+        kill, exactly one chose anything, and it is the one who swung.
+      - **Nobody is surprised by it.** A Harvester never clears damage (Q10) and its marks are
+        public, so walking into a mutual kill is always a decision taken with the numbers face up.
+      - A draw would also have been an *escape hatch*: the player who is behind gains a reason to
+        seek one, which mutes exactly the difference between good and bad play that the Phase 6/7
+        win rates exist to measure. And it is a third outcome the whole pipeline would have to
+        carry — `matches.winner` is documented "NULL when unfinished; **never** 'half a win'", every
+        metric filters on `winner IS NOT NULL`, and the RL reward is sparse ±1 by design.
+
+      **Worded about the ACTIVE PLAYER, not the attacker.** The last point does not have to come
+      from a strike — a defender's `PERMANENT` row can land it during your turn, and there is no
+      attacker to name in that case. The player whose turn it is still chose to be there.
+
+      **The alternative that was considered and rejected: chaining the two damages and resolving
+      them back-to-front**, so the retaliation lands before the attacker's blow. It splits in two
+      and neither half is worth having:
+
+      - If both numbers are still read before either is applied — which is what
+        `combat.resolve_strike` does, and what makes a defender exhausted *by the attack it is
+        defending against* still hit back — then ordering the application changes **nothing**. The
+        attacker's already-computed damage still lands, both Harvesters still fall, and the mutual
+        kill still needs this ruling.
+      - If instead dying between the two applications stops your damage landing, then it is not an
+        ordering rule at all but a new one: *a dead card's computed damage is cancelled*. That
+        makes attacking anything that can kill you back a pure loss rather than a trade, moves the
+        real value of nearly every creature in the set toward defence, and buys the tiebreak at the
+        price of the whole combat game. It also costs the table a second decision point: a Strike is
+        **one link** (Q23), and splitting it opens a Quick Fruit window inside the commonest action
+        in the game.
+
+      One misreading corrected on the way, because it is an easy one to repeat: *"A Strike is
+      cancelled if the striker's HP reached 0 in the same chain"* is the guard at the **top** of
+      `resolve_strike`, about an **earlier link** having killed the striker. It is not about
+      retaliation, which is computed and applied long after that check has passed.
+
+      **Not a fix for the mirror.** A mirror that runs from 4.3% to 71.0% on the diagonal is a
+      statement about the combat maths: if striking an equal defender always loses, the first
+      player is in zugzwang in every symmetric position, and the tiebreak is the messenger. Worth
+      re-measuring when `attack` and retaliation are next looked at. This also corrects a Phase 4
+      reading — "first-player advantage is not visible: 50.1% random, 52.0% greedy" was an
+      **average of very large effects in both directions**, so what it says is "the effects cancel",
+      not "there is no effect".
+
+      Guarded by `test_a_mutual_harvester_kill_is_a_loss_for_the_player_who_swung`, which reaches
+      the position through a real exchange rather than by setting damage — a **Dan** mirror,
+      because retaliation needs the two in range of *each other* and Bronn's pattern covers no
+      direction whose opposite it also covers, so two Bronns can never trade at all. The
+      active-player wording has its own test.
+
+- [x] **Q67 — A Fruit's effect pays the CONSUMER'S CONTROLLER, not the player who ate it.**
+
+      Variant **B**, scoped to the Fruit and deliberately not to `GAIN_ROOT`.
+
+      **What was wrong.** `GAIN_ROOT` credits `context.resolver`, so feeding your own Provisions
+      to the *enemy* Harvester paid **you**. Confirmed on `new_game(4242)`: `EAT_FRUIT p0_bag_01
+      -> p1_harvester` left the Root at `[1, 0]`. The Phase 6 agents did it constantly, and that
+      is the tell — Provisions never mentions its Consumer, so under the old rule the choice of
+      Consumer changed nothing any policy could observe. It was a decision the game asked for and
+      then ignored, and a policy with no reason to prefer one legal target picks whichever the
+      mask happens to favour.
+
+      **Why B and not C.** C — *Provisions may only be set on your own card* — kills the
+      behaviour by legality, at the cost of an exception to "a Fruit may be eaten off any card".
+      B kills it by economics: feeding the enemy is now a gift, so nobody does it unless the
+      board access is worth a Root, which is a real decision. The choice prices itself instead of
+      being legislated away, and the rules text stays one sentence with no special case.
+
+      **Why the scope matters more than the rule.** Crediting the resolver is not an accident —
+      it is what makes Coral Koi-Dragon firing an enemy card's effect pay *you*. So this is a rule
+      about **Fruit**, not about `GAIN_ROOT`: *a Fruit's effect pays the Consumer's controller
+      unless the Fruit says otherwise*. Koi-Dragon is about firing another card's effect rather
+      than about feeding, and it is untouched. `params.to: "resolver"` is the "unless it says
+      otherwise" half; no First Set card needs it, and it exists so a later Fruit that genuinely
+      pays its eater can say so on its own face instead of by an exception in the engine.
+
+      Guarded by `test_feeding_an_enemy_card_pays_the_enemy`, its own-card twin, and
+      `test_the_fruit_rule_does_not_reach_gain_root_in_general` — which asserts the scope, because
+      widening it to every `GAIN_ROOT` is the likeliest way to implement this wrongly.
+
+      **It also found a server bug, which is the part worth remembering.** `session._act` promised
+      that a misshapen action leaves the game standing, and a **float seat** — every number Godot
+      parses out of JSON is a float, and `0.0 == 0` — was caught only because it eventually
+      indexed `state["players"]` and raised, which `_act`'s catch-all turned into a polite error.
+      Rerouting one `GAIN_ROOT` away from that index was enough for a float seat to sail through
+      and mutate the game. A guarantee that depends on which line happens to index a list first is
+      not a guarantee, so `_act` now checks the seat's type outright. The catch-all stays for the
+      shapes nothing enumerates.
+
+      **Worth about a percent, and deliberately taken between runs** rather than during one: it
+      moves the world under every trained agent, so it invalidates the card set hash and every
+      checkpoint measured against it.

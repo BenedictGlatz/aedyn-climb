@@ -86,16 +86,36 @@ class RandomIndexOpponent:
 
 
 class Pool:
-    """The opponents a training run draws from, sampled fresh each episode."""
+    """The opponents a training run draws from, sampled fresh each episode.
 
-    def __init__(self, members: list[Callable[[int], Opponent]], seed: int = 0) -> None:
+    **The baseline members keep a fixed share of episodes**, and that is not a tuning knob -- it
+    is a fix for a measured failure. A pool sampled uniformly dilutes itself: a run that freezes a
+    checkpoint every 500k steps ends with thirteen members, so greedy is 1/13 of episodes and the
+    agent spends 92% of its games against its own past selves. The first 6M-step run did exactly
+    that. It reached a 0.56-0.77 win rate against its pool and only **42% against greedy**, which
+    is the same sentence twice: it had learned to beat weak copies of itself.
+
+    So `baseline_share` of episodes go to the founding members -- random and greedy -- however
+    many checkpoints accumulate. Greedy is the published Phase 4 baseline and the thing the agent
+    has to beat to have learned anything, so it must stay in front of the agent often enough to
+    be learned against rather than drifted away from.
+    """
+
+    def __init__(self, members: list[Callable[[int], Opponent]], seed: int = 0,
+                 baseline_share: float = 0.5) -> None:
         if not members:
             raise ValueError("an empty pool leaves nobody in the other seat")
         self._members = members
+        self._baseline_count = len(members)
+        self._baseline_share = baseline_share
         self._rng = random.Random(seed)
 
     def sample(self) -> Opponent:
-        make = self._members[self._rng.randrange(len(self._members))]
+        checkpoints = self._members[self._baseline_count:]
+        if checkpoints and self._rng.random() >= self._baseline_share:
+            make = checkpoints[self._rng.randrange(len(checkpoints))]
+        else:
+            make = self._members[self._rng.randrange(self._baseline_count)]
         return make(self._rng.randrange(1 << 30))
 
     def add_checkpoint(self, path: Path, loader: Callable[[Path], Any]) -> None:
@@ -114,7 +134,7 @@ class Pool:
         return [member(0).name for member in self._members]
 
 
-def baseline_pool(seed: int = 0) -> Pool:
+def baseline_pool(seed: int = 0, baseline_share: float = 0.5) -> Pool:
     """Where a run starts: the two published Phase 4 bots.
 
     Random finds nothing about play and everything about legality; greedy is the bot
@@ -124,4 +144,4 @@ def baseline_pool(seed: int = 0) -> Pool:
     return Pool([
         lambda s: BotOpponent("random", s),
         lambda s: BotOpponent("greedy", s),
-    ], seed=seed)
+    ], seed=seed, baseline_share=baseline_share)

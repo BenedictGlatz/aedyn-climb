@@ -135,8 +135,14 @@ func _process(delta: float) -> void:
 		if _index >= _total - 1:
 			# Stop AT the end rather than looping: a replay that restarted itself would look like
 			# a game that had begun again, which is a real thing this could be showing.
+			#
+			# Refreshed, because stopping is a state change nothing else reports: without it the
+			# chip that has just stopped playing still says "Pause" and still wears the lit
+			# colour, and a transport that claims to be running when it is not reads as a viewer
+			# that has frozen on the last frame.
 			_playing = false
 			_owed = 0.0
+			_refresh()
 			break
 		_show(_index + 1)
 

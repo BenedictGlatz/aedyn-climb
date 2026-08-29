@@ -636,9 +636,15 @@ valve seven times less often and reaches across the table half as often. Every e
 the random run produced was an artefact of flailing, and would have been believed if the greedy
 bot had never been written.
 
-**First-player advantage is not visible.** 50.1% random, 52.0% greedy — under the 55% the roadmap
-set as the threshold for touching the opening reveal. Held at ~1,500 games per Harvester and with
-mirrors included, so the number is not thin. It is still only true of one-ply play.
+**First-player advantage is not visible in the aggregate.** 50.1% random, 52.0% greedy — under
+the 55% the roadmap set as the threshold for touching the opening reveal. Held at ~1,500 games per
+Harvester and with mirrors included, so the number is not thin. It is still only true of one-ply
+play.
+
+> **Corrected while closing Q64.** This is an **average of very large effects in both directions**,
+> not an absence of one: the mirror diagonal runs from 4.3% to 71.0%. What the aggregate says is
+> "the effects cancel". The mechanism is the mutual-kill tiebreak — in a symmetric position where
+> striking an equal defender loses the exchange, the whole matchup turns on who moves first.
 
 **One result pointing the opposite way from the question that raised it: Ricon.** Q34 kept him as
 printed on the worry that his Root-Induced form summons twice a turn with no drawback. Random
@@ -1808,11 +1814,235 @@ what the numbers say.
       is zero for both, never half a win.
 - [x] `MaskablePPO` self-play against a **pool of frozen checkpoints**, seeded with random and
       greedy: an agent that cannot beat the published Phase 4 baseline has not learned anything.
-- [ ] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs, until
-      `eval_agent.py` shows the checkpoint beating the greedy bot. Nothing downstream is
-      trustworthy until that number clears.
-- [ ] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
-      not balance results.**
+- [~] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs. Five attempts,
+      11.3M steps and a behaviour clone: **92-95% against random and 37-46% against greedy**, so
+      the gate has NOT cleared and nothing downstream has been drawn from the agent. The best-supported cause is that the
+      observation carries no card identity and no threat geometry -- see below. Testing it costs a
+      retrain, because the observation size is part of every checkpoint. **Corrected below**:
+      the match data points at an economic gap rather than a geometric one -- the agent buys 10.1
+      cards a game against greedy's 19.2.
+- [x] **The missed-lethal probe** (`analysis/lethal.py`, on by default in `eval_agent.py`), because
+      "the agent plays badly" is not a number you can watch across a run. It counts the positions
+      where a single legal strike ends the game, and whether the policy took it. **Declining a win
+      is not always wrong** -- the opponent may hold a quick `ABSORB` they bought and have not
+      played -- so a line is classified by whether the ENGINE ever offered them anything but PASS
+      while it resolved, and the contested ones are reported beside the unanswerable ones rather
+      than mixed in. Found in `eery_vs_frost_seed88`: seat 0 was offered **two unanswerable
+      one-strike wins on turn 33 and took neither**, feeding a Warperry that teleported its own
+      4-attack creature out of range instead; the greedy bot takes that kill with a score of 1012
+      against 12. The same checkpoint in seat 1 took its win the moment it appeared, so this is
+      undertraining rather than blindness. Costs ~3.5% of evaluation wall time.
+- [x] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
+      not balance results.** **None appeared, and the honest reading is that none could have.**
+      Across 11.3M training steps and ~19k evaluation games nothing degenerate surfaced: the only
+      recurring pathology was the *opposite* of exploitation -- the agent under-buying, missing
+      unanswerable lethals, and feeding Fruit to the enemy for no reason (Q67). A policy that
+      never cleared 46% against a one-ply bot was never strong enough to find a loop worth
+      abusing, so this box is closed as **not observed**, not as *does not exist*. The 12
+      `engine/data/incidents/` files are action-space encoding gaps, which are a different bug
+      class and were handled where they happened. Mill farming stays open under Phase 7, where
+      it is listed against an agent that can actually play.
+
+---
+
+### Phase 6: the gate failed first, and it was the pool's own arithmetic
+
+The first real run was 6,000,000 steps of masked self-play, 7/3 held fixed across all 144 ordered
+Harvester pairs, 24 parallel environments, ~420 steps/s on a 4080 SUPER. It finished cleanly. Then
+it scored **42% against the greedy bot**, and everything downstream stopped there.
+
+That is the gate doing exactly what step 16 built it for. `greedy_bot.py` has described itself as
+"the baseline the Phase 6 policy has to beat to have learned anything" since Phase 4, and the
+number was measured **before** a single Harvester matrix was drawn from the agent. A 42% agent
+would have produced a beautiful twelve-by-twelve table of numbers about nothing.
+
+**The cause was in the pool, and the two numbers name it between them.** Late in training the
+agent was winning **0.56 - 0.77 against its own pool** and 0.42 against greedy. Both are true at
+once because the pool freezes a checkpoint every 500k steps: a 6M-step run ends holding thirteen
+members, so greedy was **1 in 13 of episodes** and the agent spent 92% of its games against its
+own past selves. It had learned to beat weak copies of itself.
+
+This is worth writing down carefully, because it is strategy collapse arriving **through the
+mechanism meant to prevent it**. The roadmap has said since Phase 6 was sketched that self-play
+needs "a pool of frozen checkpoints to avoid strategy collapse", and that is right -- but a pool
+sampled uniformly dilutes its own anchor. Every checkpoint added makes the opponent that actually
+matters rarer. The fix is one line of policy and is not a tuning knob: `baseline_share` keeps
+random and greedy at a fixed fraction of episodes however many checkpoints accumulate.
+
+**What it cost to find: nothing that was not already budgeted.** The run had to happen anyway, the
+gate is a twenty-minute evaluation, and the diagnosis came out of two numbers that were already
+being logged.
+
+### Phase 6: the pool was not the problem, and the numbers say what is
+
+The fix worked and the result did not move. With `baseline_share` holding greedy at ~26% of
+episodes, a 2M-step fine-tune off the 6M baseline scored **40.9% against greedy** over 2,880
+games -- against 42.0% before it. **The pool dilution was real and was not the cause**, and that
+correction belongs here rather than being quietly dropped, because the first diagnosis was
+confident and wrong.
+
+What the third measurement changed is the shape of the question:
+
+| opponent | games | agent win rate |
+|---|---|---|
+| random | 432 | **95.4%** |
+| greedy | 2,880 | **40.9%** |
+| its own frozen pool | -- | 0.56 - 0.77 |
+
+**The agent has learned a great deal.** 95% against random is not a policy that failed to train;
+it is a competent general player. It also finishes its games -- 0 unfinished in 3,312 evaluated
+matches, where random play hit the 200-turn cap 11% of the time. What it cannot do is beat a
+one-ply heuristic that walks at the enemy Harvester and attacks when profitable.
+
+**The first explanation reached for was the observation's geometry, and the match data does not
+support it.** The board planes carry occupancy, effective stats, damage, status and one plane per
+keyword, and they carry neither card identity nor threatened tiles -- `covered_tiles` and
+`attack_pattern` exist, are exactly what `combat.legal_targets` reads, and none of it reaches the
+policy. That is a real gap and it should still be closed. It is just not what these games lost to,
+and the check that says so is cheap: **the agent is not being rushed.** Games it loses are the
+same length as games it wins -- median 16 against 17 -- where a player dying to threats it could
+not see would lose the short ones.
+
+**What the match data actually shows is an economic gap, and it is close to a factor of two.**
+
+| | buys per game |
+|---|---|
+| greedy | **19.2** |
+| the agent | **10.1** |
+
+Greedy's entire economic policy is *buy the dearest card you can afford, every turn*. The agent
+buys half as much, and its games run longer for it -- median 17 turns against greedy self-play's
+12. It is not losing a race; it is losing an investment.
+
+That is the sparse-reward problem in its most ordinary form. Buying is an action whose payoff is
+several turns away and never directly rewarded, in a game whose only reward is +-1 at the end, and
+the Root economy is deliberately the tightest constraint in the design -- Root resets to 0 every
+turn, so a purchase is always paid for out of a turn's whole income. A policy that has not learned
+to value a delayed, indirect benefit will under-invest, which is exactly what 10.1 against 19.2
+looks like.
+
+**What it does not license is reward shaping.** `CLAUDE.md` forbids HP-differential shaping
+because it biases toward aggro and corrupts the balance conclusions the exercise exists to
+produce, and a "reward for buying" term would corrupt them in the same way and more directly --
+it would be the balance question (is the economy correctly priced?) written into the agent as an
+assumption. The honest routes are longer horizons, a curriculum, or behaviour cloning from greedy
+as a starting point, and choosing between them is the owner's call rather than a third confident
+guess.
+
+**Two diagnoses were offered here and the first was wrong**, which is the reason the second is
+stated with its evidence attached and acted on by nobody yet.
+
+**What is trustworthy from these runs, and what is not.**
+
+- **Trustworthy:** the harness. 8.3M training steps and 3,312 evaluated games with no crash, no
+  unresolvable state, and seven encoding incidents that each cost one episode. The action space,
+  the mask, the observation, the store and the report all did their jobs.
+- **Trustworthy:** the **greedy** baseline, 10,000 games on the current card set, which is a
+  measurement of the same kind Phase 4 published and is directly comparable to it.
+- **NOT a balance result:** anything drawn from the agent. A 40.9% player's Harvester matrix
+  describes the agent, not the Harvesters. The rows are in `results.db` under
+  `agent-v2-vs-greedy` and should stay unread as balance until the gate clears.
+
+The gate is what kept the second category out of the first, twice, and that is the whole reason
+step 16 insisted on it before there was an agent to be tempted by.
+
+### Phase 6: what the whole night actually established, and what it did not
+
+Every evaluated agent, deterministic, against the published baselines:
+
+| checkpoint | opponent | win rate | 95% interval | n |
+|---|---|---|---|---|
+| clone (actor only) | greedy | 45.6% | 41-50% | 432 |
+| clone (actor + critic) | greedy | 43.1% | 38-48% | 432 |
+| PPO, 8.3M steps | greedy | 42.8% | 40-46% | 864 |
+| PPO on clone, 3M | greedy | 40.2% | 37-43% | 864 |
+| PPO on clone, 500k | greedy | 38.4% | 34-43% | 432 |
+| PPO on clone+critic, 500k | greedy | 37.7% | 33-42% | 432 |
+| PPO, 8.3M steps | random | 95.4% | 93-97% | 432 |
+| PPO on clone+critic | random | 92.1% | 88-95% | 216 |
+
+**The robust findings, and there are only three.**
+
+1. **No agent beats greedy.** Everything sits between 37% and 46% where greedy against itself is
+   50% by construction. The gate has not cleared and nothing has been drawn from an agent.
+2. **Every agent crushes random**, 92-95%. These are competent policies, not failed training runs.
+3. **The agent under-invests**: 10.1 buys a game against greedy's 19.2, and it loses games of the
+   same length it wins. It is not being out-tempoed; it is being out-spent.
+
+**What was NOT established, and this is the correction that matters.** Four separate causes were
+proposed during the night -- pool dilution, missing threat geometry, a random critic, and PPO drift
+-- and each was argued from a difference between two 432-game evaluations. **At that sample size
+the interval is about five points either way**, and most of these numbers overlap. The
+"catastrophic collapse from cloning to PPO" is 45.6% [41-50] against 37.7% [33-42]: the intervals
+very nearly touch, which is a much weaker claim than the story built on it.
+
+Two of the four were falsified outright by later measurement -- fixing the pool moved nothing,
+and cloning the critic prevented nothing. The honest reading of the other two is that they are
+**unconfirmed**, not established.
+
+That is a methodological failure worth writing down properly, because it is the same failure the
+project has legislated against everywhere else. Phase 4 refused to call a 29-84% Harvester spread
+a conclusion because a one-ply bot measures its own scoring table. `metrics.Rate` was given a
+Wilson interval specifically so a thin sample could not be mistaken for a result. And then four
+causal stories were built on differences the sample could not carry. **The evaluation harness was
+telling the truth in its own output the whole time; the intervals were printed and not read.**
+
+**Where that leaves Phase 6.** The infrastructure is sound and measured: 11.3M training steps and
+roughly 7,000 evaluated games with no crashes and no unresolvable states. What is not established
+is that masked PPO self-play, as configured, can beat a one-ply heuristic at this game. It may
+need far more compute, a different algorithm, or a shorter credit path -- and it is also possible
+that greedy's aggression is simply strong here, which would itself be a finding about the game
+rather than about the agent.
+
+The next measurement should be **bigger before it is cleverer**. A 2,880-game evaluation has an
+interval of about two points; at that width the differences argued over here would either be real
+or would visibly vanish, and either answer is worth more than a fifth hypothesis.
+
+### Phase 6: what the action space met that fifty games had not
+
+Six `Unencodable` incidents in 6,000,000 steps -- about one per million -- each abandoning one
+episode and writing the seed, the log and the pile sizes to `engine/data/incidents/`. The run
+survived all six, which is the recovery behaving as designed after the first 4M-step run died on
+one.
+
+Both causes are the **two exceptions the schema already admits to**, rather than new surprises:
+
+- **Four are Apex Ibex**, whose multi-target answer is the one non-positional index in the space.
+  With a 22-to-25 card hand the answer set is C(25, 4) = 12,650 combinations, and the ordinal was
+  bounded at 64. No cap fixes this: the segment is combinatorial by construction. The real fix is
+  sequential target selection -- the engine offering an answer one pick at a time, the way the
+  client's `Chain.extendable` already reasons about `up_to` -- and that is an engine change rather
+  than a bound.
+- **Two are five simultaneous triggers**, against an `order_max` of 4. A cheap raise, but n! is
+  the cost: order_max 6 is 874 slots against the current 34.
+
+Neither was changed while a run was in flight, and that is the point worth keeping: **raising a
+bound resizes the action space and invalidates every checkpoint trained against it.** A one-in-a-
+million recovery is not worth throwing away a finished agent for, so it is recorded here and paid
+for at the next retrain rather than the moment it was noticed.
+
+### Phase 6: throughput is engine-bound, and where that leaves the GPU
+
+Recorded because it decides where effort goes and the intuition points the wrong way.
+
+The GPU sits at 20-30%. That is correct rather than wasteful: the policy is a 2,499 -> 512 -> 512
+-> 10,509 MLP, which is trivial for a 4080 SUPER, and it only runs during the update phase --
+roughly a second or two out of a twenty-six second collect-then-learn cycle. Rollout collection is
+CPU-bound in the Python engine, where `apply`'s deep copy is hard rule 4 being paid for on every
+step.
+
+Doubling the workers from 12 to 24 moved throughput from 230 to 420 steps/s, which is real but
+sub-linear. The remaining ceiling is the single main process, which pickles an observation and a
+10,509-element mask per environment per step -- and does it **twice**, because `sb3-contrib`
+fetches the mask through a separate `env_method` round trip rather than alongside the step.
+
+One inefficiency was ours and is fixed: `lookup()` re-encoded every offered action and ran at least
+twice per step. It is now computed once per position and dropped with the legal list.
+
+The rest is **not** being chased. Making `apply` faster means touching rules code, which trades a
+correct engine for a quick one, and the engine is the source of truth for a physical game whose
+data has to keep transferring back. Evaluation, by contrast, runs on the **CPU** deliberately:
+batch-of-one inference in sixteen worker processes beats one GPU doing a round trip per action.
 
 ---
 
@@ -1829,6 +2059,14 @@ what the numbers say.
       whether a flag is real.
 - [ ] Card cost sweeps: vary one card's cost, measure win-rate delta. Note that a cost change
       moves the card's PEER GROUP as well as its win rate, which is the comparison to make.
+- [x] **Q67 — a Fruit's effect now pays the CONSUMER'S CONTROLLER.** Taken first in Phase 7,
+      between runs rather than during one, because it moves the world under every trained agent.
+      Variant B, scoped to the Fruit and deliberately not to `GAIN_ROOT`, so Coral Koi-Dragon is
+      untouched. It prices a choice the game used to ask for and then ignore. Reasoning in
+      [closed-questions.md](closed-questions.md); it also turned up a server bug, because a float
+      seat was only ever caught by accidentally indexing `state["players"]` — see **Q68**.
+      **Every measurement before this commit is now on a different game**, and the goldens were
+      re-recorded with it.
 - [ ] Feed results back into `shared/cards/` -- each balance change is a commit with a reason.
       **A card change invalidates every agent trained before it**; `manifest.card_set_hash` refuses
       the comparison rather than letting it be made quietly, so expect to retrain

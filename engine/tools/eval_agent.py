@@ -36,7 +36,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
 from aedyn_climb import cards, setup as game_setup  # noqa: E402
-from aedyn_climb.analysis import results_db  # noqa: E402
+from aedyn_climb.analysis import lethal as lethal_probe, results_db  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
 from aedyn_climb.rl import manifest as manifest_lib  # noqa: E402
 from aedyn_climb.rl.env import Match  # noqa: E402
@@ -46,6 +46,13 @@ DEFAULT_DB = REPO_ROOT / "engine" / "data" / "results.db"
 
 #: Loaded once per worker process. A model reloaded per game would dominate the run time.
 _WORKER: dict[str, object] = {}
+
+
+def _model_name(path) -> str:
+    """`run/checkpoint`, not just the checkpoint. Every run saves a `final.zip`, so the stem alone
+    labelled every evaluation `final` and made the listing useless for telling runs apart."""
+    path = Path(path)
+    return f"{path.parent.name}/{path.stem}"
 
 
 def ordered_pairs() -> list[tuple[str, str]]:
@@ -79,19 +86,39 @@ def make_opponent(spec: str, seed: int, device: str):
     return BotOpponent(spec, seed)
 
 
-def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str) -> dict:
-    """One match: the agent in `agent_seat`, the opponent in the other."""
+def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
+             deterministic: bool = True, watch_lethal: bool = True) -> dict:
+    """One match: the agent in `agent_seat`, the opponent in the other.
+
+    **Deterministic by default, and it has to match how the opponent plays.** `ModelOpponent`
+    takes its argmax, so evaluating the subject by SAMPLING made the same checkpoint play two
+    different strengths depending on which side of the table it sat -- an unfair comparison that
+    cost the subject whatever the sampling noise was worth. Greedy is near-deterministic too, up
+    to its tie-breaking.
+
+    `watch_lethal` counts the one-strike wins the AGENT was offered and whether it took them --
+    the subject is what is being evaluated, and the opponent's blunders are not this run's
+    question. See `analysis/lethal.py` for what counts as one and why the contested ones are kept
+    apart. It costs an `apply` per strike-at-a-Harvester offer, which is nothing until the
+    position is one where it matters.
+    """
     import numpy as np
 
     from aedyn_climb.rl import observation as obs
 
     match = Match(setup, telemetry=True)
+    probe = lethal_probe.LethalProbe() if watch_lethal else None
     while not match.over:
         player = match.player_to_act()
         if player == agent_seat:
             vector = obs.encode(match.view(player))
             mask = np.array(match.mask(), dtype=bool)
-            index, _ = model.predict(vector, action_masks=mask, deterministic=False)
+            index, _ = model.predict(vector, action_masks=mask,
+                                     deterministic=deterministic)
+            if probe is not None:
+                # Before stepping, and against the same cached offer table the mask was built
+                # from -- so what the probe reads is exactly what the policy was choosing among.
+                probe.watch(match.state, match.legal(), match.indices()[int(index)])
             match.step(int(index))
         else:
             opponent.act(match)
@@ -102,6 +129,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str) -
         "winner": match.winner,
         "turns": match.state["turn"],
         "agent_seat": agent_seat,
+        "lethal": None if probe is None else probe.summary(),
         **match.tally.summary(),
     }
     return record
@@ -117,12 +145,14 @@ def _init_worker(model_path: str, device: str) -> None:
 def _play_job(job: tuple) -> dict:
     """One match in a worker. Returns a plain dict either way: an exception here would lose the
     reproduction, so a failure is packed up and returned like any other result."""
-    number, pair, seat, seed, bags, opponent_spec, opponent_seed = job
+    (number, pair, seat, seed, bags, opponent_spec, opponent_seed, deterministic,
+     watch_lethal) = job
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
                        bags=None if bags is None else tuple(list(b) for b in bags))
     opponent = make_opponent(opponent_spec, opponent_seed, str(_WORKER["device"]))
     try:
-        record = play_one(_WORKER["model"], opponent, setup, seat, str(_WORKER["device"]))
+        record = play_one(_WORKER["model"], opponent, setup, seat, str(_WORKER["device"]),
+                          deterministic=deterministic, watch_lethal=watch_lethal)
     except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
         return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
                 "agent_seat": seat, "match_id": number,
@@ -144,11 +174,12 @@ def run(args: argparse.Namespace) -> int:
     connection = results_db.connect(args.db)
     results_db.start_run(
         connection, run_id=args.run_id, kind="eval",
-        policies=(Path(args.model).stem, args.opponent), bag=args.bag or None,
+        policies=(_model_name(args.model), args.opponent), bag=args.bag or None,
         manifest=manifest, train_steps=(manifest.get("config") or {}).get("steps"),
         notes=args.notes,
         config={"games": args.games, "model": str(args.model), "opponent": args.opponent,
-                "swap_seats": args.swap_seats, "parent_run": manifest.get("run_id")})
+                "swap_seats": args.swap_seats, "deterministic": args.deterministic,
+                "parent_run": manifest.get("run_id")})
 
     jobs = []
     for number in range(args.games):
@@ -157,7 +188,7 @@ def run(args: argparse.Namespace) -> int:
         bags = bags_for(pair, counts)
         jobs.append((number, list(pair), seat, args.seed + number,
                      None if bags is None else [list(b) for b in bags],
-                     args.opponent, args.seed + number))
+                     args.opponent, args.seed + number, args.deterministic, args.lethal))
 
     wins = losses = unfinished = crashes = 0
     records = []
@@ -183,6 +214,10 @@ def run(args: argparse.Namespace) -> int:
     rate = f"{100 * wins / decided:.1f}%" if decided else "n/a"
     print(f"\nagent vs {args.opponent}: {wins}-{losses}, win rate {rate} of {decided} decided")
     print(f"unfinished {unfinished} ({100 * unfinished / max(args.games, 1):.1f}%)")
+    if args.lethal:
+        # Printed rather than stored: `results.db` has fixed columns, and a schema migration for a
+        # diagnostic is a bigger commitment than the diagnostic has earned. Read it off the run.
+        print(lethal_probe.report(lethal_probe.merge(r.get("lethal") for r in records)))
     print(f"card set {manifest.get('card_set_hash', '?')}")
     print(f"wrote {args.db} as run '{args.run_id}'")
     if crashes:
@@ -232,6 +267,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="worker processes; 0 means one per core, 1 disables multiprocessing")
     parser.add_argument("--gate", type=float, default=None,
                         help="fail with a non-zero exit below this win rate, e.g. 0.55")
+    parser.add_argument("--deterministic", action="store_true", default=True,
+                        help="take the argmax, matching how a checkpoint plays as OPPONENT")
+    parser.add_argument("--sample", dest="deterministic", action="store_false",
+                        help="sample from the policy instead")
+    parser.add_argument("--lethal", action="store_true", default=True,
+                        help="count the one-strike wins the agent was offered and declined")
+    parser.add_argument("--no-lethal", dest="lethal", action="store_false")
     parser.add_argument("--progress-every", type=int, default=50)
     args = parser.parse_args(argv)
     if args.jobs <= 0:

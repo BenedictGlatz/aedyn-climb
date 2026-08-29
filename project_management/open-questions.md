@@ -21,6 +21,7 @@ numbers ascend within a group but not across the file.
 | D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 | F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
+| G. Engine rules, from Phase 6 | Q68 | Nothing. Q63 – Q67 are all closed. Q68 is the hole Q67 fell through: `card_set_hash` covers the cards and not the rules, so a rules change leaves two incomparable runs looking comparable. |
 
 ---
 
@@ -205,3 +206,48 @@ derivation must not be written a second time in GDScript without a test pinning 
 one, and the locale files need a generator into Godot's own translation format.
 
 **Group E is now empty.**
+
+---
+
+## G. Engine rules, raised in Phase 6
+
+**Q63 is closed and implemented** — a Harvester at 0 HP stays on the field — and answering it
+raised two more, both also closed: **Q65** narrowed Q9's protection to creatures, and **Q66** made
+an `ABSORB` amount a depleting pool, which turned Adamant Pear into the barrier it was meant to be.
+**Q64 is now closed too**: both Harvesters falling at once is a loss for the player whose turn it
+is, and there is no draw. The reasoning for all four is in
+[`closed-questions.md`](closed-questions.md).
+
+**Q63 – Q67 are all answered.** Q67 was held until the 10M-step run finished and then taken, so
+a Fruit's effect now pays the Consumer's controller — the reasoning is in
+[`closed-questions.md`](closed-questions.md) with the other four. One thing they hand forward: the mirror
+matchups run from 4.3% to 71.0% on the diagonal, which is a question about the combat maths rather
+than about the tiebreak that reports it, and wants re-measuring when `attack` and retaliation are
+next looked at.
+
+### Q68 — `card_set_hash` does not cover the rules, so it lets two different games be pooled
+
+**Raised by Q67, which is exactly the case it misses.** Q67 changed no card file. Every card's
+JSON is byte-identical, so `manifest.card_set_hash` is **unchanged** — and yet the game is
+different: a Fruit now pays the other player. `balance_report.py` refuses to compare two runs with
+different card set hashes, and that refusal is the guarantee Phase 7 leans on. It would happily
+pool a pre-Q67 run with a post-Q67 one and average two different games into one table.
+
+The hash is documented as "two runs with different hashes were playing different games", which is
+true. The converse is what fails, and the converse is what the comparison actually relies on.
+
+| | Option | Consequence |
+|---|---|---|
+| **A** | leave it, and rely on `git_sha` by eye | Free. The guard stays wrong, and the failure is silent, which is the property that makes it worth fixing. |
+| **B** | add a **rules hash** over `engine/src/aedyn_climb/` and refuse on it too | Catches this exactly. Also refuses on a comment or a rename, so it will cry wolf — every refactor invalidates every comparison. |
+| **C** | hash the **behaviour**, not the source: a fixed battery of seeded games, digest the resulting states | Refuses when and only when play changed. Costs a few seconds per manifest, and needs the battery to be broad enough to notice a narrow rule. |
+
+**Leaning C**, with B as the cheap stopgap — the thing being compared is how the game *plays*, and
+that is what should be hashed. The golden replay fixtures are most of a battery already: they
+exist to detect precisely this, and Q67 changed both of them.
+
+**What it blocks:** nothing today, because Q67 is the boundary and it is known. It gets urgent the
+moment a rules change lands quietly enough not to be remembered.
+
+---
+

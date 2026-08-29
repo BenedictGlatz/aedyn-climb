@@ -192,3 +192,38 @@ def test_pool_members_take_their_turn_without_the_god_state() -> None:
 def test_an_empty_pool_is_refused() -> None:
     with pytest.raises(ValueError):
         Pool([])
+
+
+def test_the_baseline_opponents_keep_their_share_however_many_checkpoints_join() -> None:
+    """The fix for a measured failure, not a tuning knob.
+
+    A uniformly sampled pool dilutes itself: freezing a checkpoint every 500k steps ends a 6M-step
+    run with thirteen members, so greedy is 1/13 of episodes. The first run did exactly that --
+    it reached 0.56-0.77 against its own pool and scored 42% against greedy, which is the same
+    sentence twice: it had learned to beat weak copies of itself. Greedy is the baseline the agent
+    must beat, so it has to stay in front of the agent often enough to be learned against.
+    """
+
+    class Marked:
+        """Named so the draw can be counted. It is never asked to play."""
+
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def act(self, match) -> None:
+            raise AssertionError("this opponent exists to be counted, not played")
+
+    pool = Pool([lambda s: Marked("base")], seed=3, baseline_share=0.5)
+    for _ in range(8):
+        pool._members.append(lambda s: Marked("ckpt"))
+
+    drawn = [pool.sample().name for _ in range(4000)]
+    share = drawn.count("base") / len(drawn)
+    assert 0.45 < share < 0.55, (
+        f"the founding members took {share:.0%} of episodes, not the ~50% asked for; with eight "
+        f"checkpoints a uniform pool would give them 11%")
+
+
+def test_the_founding_members_are_the_published_baselines() -> None:
+    pool = baseline_pool(1)
+    assert set(pool.names) == {"random", "greedy"}

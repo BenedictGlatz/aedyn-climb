@@ -63,20 +63,28 @@ def table() -> app.Table:
 
 
 def test_a_client_is_told_what_the_server_offers_before_it_asks(table: app.Table) -> None:
-    """SERVER_INFO is the first frame down every connection and the only unprompted one. The
-    client's menu is built from it, so a client that had to ask would have to draw the menu
-    twice."""
+    """SERVER_INFO is the first frame down every connection. The client's menu is built from it, so
+    a client that had to ask would have to draw the menu twice."""
     client = FakeConnection([])
     run(app.handle_connection(client, table))
     assert client.sent[0]["message"] == {"type": "SERVER_INFO", "policies": ["greedy", "random"]}
 
 
+def test_a_client_is_told_where_everybody_is_sitting_before_it_asks(table: app.Table) -> None:
+    """The second unprompted frame, added with 2.9. Addressed to this connection rather than
+    announced: nothing has changed yet, so an announcement would correctly say nothing, and a host
+    opening onto an empty table would have no answer to draw its waiting screen from."""
+    client = FakeConnection([])
+    run(app.handle_connection(client, table))
+    assert client.sent[1]["message"] == {"type": "SEATS", "seats": ["empty", "empty"]}
+
+
 def test_a_join_claims_the_seat_for_that_connection(table: app.Table) -> None:
     client = FakeConnection([join(0)])
     run(app.handle_connection(client, table))
-    # Released on the way out, but it held seat 0 while it was there. The first frame is
-    # SERVER_INFO, which every connection is sent before it says anything.
-    assert client.sent[1]["message"]["type"] == "STATE"
+    # Released on the way out, but it held seat 0 while it was there. The first two frames are
+    # SERVER_INFO and SEATS, which every connection is sent before it says anything.
+    assert client.sent[2]["message"]["type"] == "STATE"
 
 
 def test_a_seat_is_freed_when_its_client_leaves(table: app.Table) -> None:
@@ -119,3 +127,57 @@ def test_a_connection_may_not_hold_more_than_two_seats(table: app.Table) -> None
     client = FakeConnection([join(0), join(1), join(0)])
     run(app.handle_connection(client, table))
     assert app.MAX_SEATS_PER_CONNECTION == 2
+
+
+# --- who is sitting where -------------------------------------------------------------------
+
+def test_a_seat_filling_is_news_to_the_seat_already_there(table: app.Table) -> None:
+    """The test this feature exists for: a host waiting on the lobby learns that somebody arrived,
+    without deducing it from a board that looks the same either way."""
+    host = FakeConnection([])
+    table.claim(0, host)
+    joiner = FakeConnection([join(1)])
+    run(app.handle_connection(joiner, table))
+
+    presence = [f["message"] for f in host.sent if f["message"]["type"] == "SEATS"]
+    assert {"type": "SEATS", "seats": ["player", "player"]} in presence
+
+
+def test_a_seat_going_empty_is_announced_to_whoever_is_left(table: app.Table) -> None:
+    """Driven by a client that vanishes, so this exercises the `finally:` path -- the only place
+    that learns a seat was freed."""
+    host = FakeConnection([])
+    table.claim(0, host)
+    joiner = FakeConnection([join(1)], vanish=True)
+    run(app.handle_connection(joiner, table))
+
+    said = [f["message"]["seats"] for f in host.sent if f["message"]["type"] == "SEATS"]
+    assert said[-1] == ["player", "empty"], said
+
+
+def test_a_seat_the_server_plays_reads_as_a_bot_and_not_as_empty() -> None:
+    """"Nobody is there yet" and "the server is playing that seat" are different sentences to a
+    player who is waiting, which is why this is three words and not a flag."""
+    from server.bot_seat import seats_for
+
+    table = app.Table(Session(31, ("ember", "tharo")),
+                      seats_for({"kind": "bot", "policy": "greedy", "seat": 1}, None, 31))
+    assert table.seat_map() == ["empty", "bot"]
+
+
+def test_a_hotseat_connection_is_told_once(table: app.Table) -> None:
+    """One socket holding both seats must not be told twice about itself."""
+    client = FakeConnection([])
+    table.claim(0, client)
+    table.claim(1, client)
+    run(table.announce_seats())
+    assert [f["message"]["type"] for f in client.sent] == ["SEATS"]
+
+
+def test_an_answer_that_did_not_change_is_not_repeated(table: app.Table) -> None:
+    """A client re-JOINing a seat it already holds is a resync, not news."""
+    client = FakeConnection([])
+    table.claim(0, client)
+    run(table.announce_seats())
+    run(table.announce_seats())
+    assert len(client.sent) == 1

@@ -17,8 +17,16 @@ extends Node
 var seats: PackedInt32Array = PackedInt32Array([0])
 
 var _board: Board
+## The JOINs for this client's seats have gone out. **Awaited rather than assumed**: `Net._send`
+## drops anything sent before the socket is open, so anything that has to speak after being seated
+## -- a joiner's own loadout -- would otherwise be relying on its signal handler happening to be
+## connected second.
+signal seated()
+
 var _hud: CanvasLayer
 var _hand: HandBar = null
+## The other seat's hand -- empty at a real table, drawn in a replay. See `_build`.
+var _other_hand: HandBar = null
 var _steps: StepsBar = null
 var _root_meter: RootMeter = null
 var _inspector: Inspector = null
@@ -128,6 +136,13 @@ func _build() -> void:
 
 	_hand = HandBar.new()
 	_hud.add_child(_hand)
+	# The other seat's hand, along the top. It draws something only when the document carries that
+	# hand -- which a replay does and a live game never does (`view.py` redacts it to a count), so
+	# this is one strip that is simply empty at the table. Driven by the socket rather than by the
+	# targeting layer: nothing about somebody else's hand depends on what this player selected.
+	_other_hand = HandBar.new(true)
+	_hud.add_child(_other_hand)
+	Net.state_received.connect(_other_hand.watch)
 	# **The order these are added is the order they draw in, and the pile browser dims everything
 	# added before it.** So the hand goes under -- it is behind the modal and should read that way
 	# -- and the things that stay TRUE while a pile is open go over it: your Root, the card you are
@@ -230,10 +245,16 @@ func _wire(source: Object) -> void:
 ##
 ## One shot, on the FIRST state: a gesture that fired on every state would act, be told the new
 ## board, and act again.
-func _on_first_state(_state: Dictionary, _legal: Array, _blocked: Array) -> void:
+func _on_first_state(state: Dictionary, legal: Array, blocked: Array) -> void:
 	# `--bag` alongside `--shot`, the same dev handle as `--select` and `--press`: a screen opened
 	# by a key press is one no screenshot can reach.
+	#
+	# Told the state before being opened on it. This handler is connected long before the bag
+	# screen exists, so on the FIRST state it runs before `_bag.remember` does -- and a bag screen
+	# opened before it knows which Harvester it is packing for warns and shows nothing, which is
+	# what `--bag` did over a fixture.
 	if _bag != null and Cli.flag("--bag"):
+		_bag.remember(state, legal, blocked)
 		_bag.open()
 	Gestures.drive(_board, _hand)
 
@@ -242,6 +263,7 @@ func _on_opened() -> void:
 	for seat in seats:
 		print("net: connected, joining as seat %d" % seat)
 		Net.join(seat)
+	seated.emit()
 
 
 func _on_closed(code: int, reason: String) -> void:
