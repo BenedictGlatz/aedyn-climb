@@ -22,7 +22,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS matches (
     reshuffles      INTEGER NOT NULL DEFAULT 0,
     refreshes0      INTEGER NOT NULL DEFAULT 0,
     refreshes1      INTEGER NOT NULL DEFAULT 0,
+    agent_seat      INTEGER,                -- which seat the SUBJECT of an eval sat in; NULL in
+                                            -- a self-play run, where both seats are the subject
     PRIMARY KEY (run_id, match_id)
 );
 
@@ -106,6 +108,9 @@ def _migrate(connection: sqlite3.Connection) -> None:
     have = {row["name"] for row in connection.execute("PRAGMA table_info(runs)")}
     if "rules_hash" not in have:
         connection.execute("ALTER TABLE runs ADD COLUMN rules_hash TEXT")
+    have = {row["name"] for row in connection.execute("PRAGMA table_info(matches)")}
+    if "agent_seat" not in have:
+        connection.execute("ALTER TABLE matches ADD COLUMN agent_seat INTEGER")
     connection.commit()
 
 
@@ -164,12 +169,13 @@ def add_matches(connection: sqlite3.Connection, run_id: str,
         refreshes = record.get("refreshes") or [0, 0]
         connection.execute(
             "INSERT OR REPLACE INTO matches (run_id, match_id, seed, harvester0, harvester1,"
-            " starting_player, winner, outcome, turns, reshuffles, refreshes0, refreshes1)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            " starting_player, winner, outcome, turns, reshuffles, refreshes0, refreshes1,"
+            " agent_seat)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (run_id, match_id, setup["seed"], setup["harvesters"][0], setup["harvesters"][1],
              setup.get("starting_player", 0), record.get("winner"), record["outcome"],
              record.get("turns", 0), record.get("reshuffles", 0),
-             refreshes[0], refreshes[1]))
+             refreshes[0], refreshes[1], record.get("agent_seat")))
         connection.executemany(
             "INSERT INTO buys (run_id, match_id, card_id, player, cross, cost, turn)"
             " VALUES (?,?,?,?,?,?,?)",
@@ -210,6 +216,33 @@ def card_sets_in(connection: sqlite3.Connection, run_ids: list[str]) -> set[str]
     rows = connection.execute(
         f"SELECT DISTINCT card_set_hash FROM runs WHERE run_id IN ({marks})", run_ids).fetchall()
     return {row["card_set_hash"] for row in rows}
+
+
+def subject_record(connection: sqlite3.Connection, run_id: str) -> dict[str, Any] | None:
+    """An eval run's own headline: how the SUBJECT did, not how seat 0 did.
+
+    Every other number in this schema is per seat, which is right for a balance question and wrong
+    for "did the agent beat greedy". An eval alternates the subject between seats deliberately --
+    a policy measured only as player 0 carries first-player advantage -- so seat 0's win rate is
+    an average of the two policies and says nothing about either.
+
+    It used to be unrecoverable: `eval_agent` printed the record once when the run finished and
+    the seat was never stored, so a finished run could not answer its own question. Reconstructing
+    it meant recomputing the seat schedule from `match_id`, which only works if you know how the
+    schedule was built. Returns None for a run with no seat recorded -- a self-play run, where
+    both seats are the subject, or one that predates the column.
+    """
+    rows = connection.execute(
+        "SELECT winner, agent_seat FROM matches WHERE run_id = ? AND agent_seat IS NOT NULL",
+        (run_id,)).fetchall()
+    if not rows:
+        return None
+    wins = sum(1 for row in rows if row["winner"] == row["agent_seat"])
+    losses = sum(1 for row in rows
+                 if row["winner"] is not None and row["winner"] != row["agent_seat"])
+    decided = wins + losses
+    return {"wins": wins, "losses": losses, "decided": decided,
+            "rate": wins / decided if decided else None}
 
 
 def rule_sets_in(connection: sqlite3.Connection, run_ids: list[str]) -> set[str]:

@@ -299,3 +299,28 @@ def test_a_legacy_run_says_so_on_the_page(db, tmp_path) -> None:
              card_set_hash="legacy-unrecoverable")
     page = report_html.write_html(tmp_path / "old.html", db, "old", "").read_text(encoding="utf-8")
     assert "Legacy run" in page
+
+
+def test_an_evals_own_win_rate_is_readable_back_off_the_run(db) -> None:
+    """The gap this closes: `eval_agent` printed the agent's record once when the run finished and
+    never stored which seat it played, so a finished run could not answer its own question.
+    Recovering it meant recomputing the seat schedule from `match_id`.
+
+    Seat 0's rate is NOT the answer -- an eval alternates the subject between seats on purpose, so
+    seat 0 averages the two policies. Here the subject wins both its games and seat 0 wins one."""
+    records = [a_match(0, "marco", "ricon", 0), a_match(1, "marco", "ricon", 1)]
+    records[0]["agent_seat"] = 0
+    records[1]["agent_seat"] = 1
+    seed_run(db, "eval", records)
+
+    subject = results_db.subject_record(db, "eval")
+    assert subject["wins"] == 2 and subject["losses"] == 0
+    assert subject["rate"] == 1.0
+    assert metrics.harvester_overall(db, "eval")["marco"].rate == 0.5, "seat 0 is a different sum"
+
+
+def test_a_run_with_no_subject_says_so_rather_than_guessing(db) -> None:
+    """A self-play run has no subject -- both seats are -- and a run predating the column has one
+    nobody recorded. Both must come back as None rather than as a plausible-looking number."""
+    seed_run(db, "selfplay", [a_match(0, "marco", "ricon", 0)])
+    assert results_db.subject_record(db, "selfplay") is None

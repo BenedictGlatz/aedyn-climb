@@ -50,12 +50,21 @@ def _header(connection: sqlite3.Connection, run_id: str) -> list[str]:
     if row is None:
         raise SystemExit(f"no run '{run_id}' in the database")
     summary = metrics.match_summary(connection, run_id)
+    # The subject's own record, when there is a subject. Every other number here is per SEAT,
+    # which is right for a balance question and useless for "did the agent beat greedy" -- an eval
+    # alternates the subject between seats, so seat 0's rate averages the two policies.
+    subject = results_db.subject_record(connection, run_id)
     out = [
         f"# Balance report — `{run_id}`",
         "",
         f"| | |",
         f"|---|---|",
-        f"| players | {row['policy0']} vs {row['policy1']} |",
+        f"| players | {row['policy0']} vs {row['policy1']} |",]
+    if subject:
+        rate = "-" if subject["rate"] is None else f"{100 * subject['rate']:.1f}%"
+        out.append(f"| **{row['policy0']} vs {row['policy1']}** | **{rate}** "
+                   f"({subject['wins']}-{subject['losses']} of {subject['decided']} decided) |")
+    out += [
         f"| bag | {row['bag'] or 'engine default'} |",
         f"| games | {summary['games']} ({summary['unfinished']} unfinished) |",
         f"| median turns | {summary['median_turns']} |",
