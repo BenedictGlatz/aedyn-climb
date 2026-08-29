@@ -58,6 +58,77 @@ def test_card_sets_are_reported_so_two_runs_are_never_pooled_blindly(db) -> None
     assert len(results_db.card_sets_in(db, ["now"])) == 1
 
 
+# --- Q68: the cards are not the whole game -------------------------------------------------------
+
+
+def test_the_rules_fingerprint_is_stable_across_calls() -> None:
+    """It has to be reproducible or it is noise, and a hash used to REFUSE a comparison that
+    changes on its own would make every comparison a coin toss."""
+    from aedyn_climb.rl import manifest
+
+    manifest.rules_hash.cache_clear()
+    first = manifest.rules_hash()
+    manifest.rules_hash.cache_clear()
+    assert manifest.rules_hash() == first
+    assert len(first) == 16
+
+
+def test_a_rules_change_moves_the_fingerprint_when_the_cards_do_not(monkeypatch) -> None:
+    """Q68's whole point, exercised on Q67's own rule.
+
+    `card_set_hash` reads `shared/cards/`, which this test never touches -- so it is constant
+    across the two halves by construction. The fingerprint must move anyway, because who a Fruit
+    pays is part of the game even though it is not part of a card file.
+    """
+    from aedyn_climb import effects as effects_pkg
+    from aedyn_climb.rl import manifest
+
+    cards_before = manifest.card_set_hash()
+    manifest.rules_hash.cache_clear()
+    before = manifest.rules_hash()
+
+    def pay_the_other_side(state, atom, targets, answers, context):
+        state["players"][1 - context.resolver]["root"] += atom["params"]["amount"]
+        return []
+
+    # The registry holds the function itself, so this is the binding that has to move -- patching
+    # `cardflow.gain_root` alone would leave `HANDLERS` pointing at the original.
+    monkeypatch.setitem(effects_pkg.HANDLERS, "GAIN_ROOT", pay_the_other_side)
+    manifest.rules_hash.cache_clear()
+    after = manifest.rules_hash()
+    manifest.rules_hash.cache_clear()
+
+    assert manifest.card_set_hash() == cards_before, "no card file was touched"
+    assert after != before, "the same cards under different rules must not look comparable"
+
+
+def test_an_unrecorded_rules_hash_is_one_shared_unknown(db) -> None:
+    """An absence of evidence, not a fact. One bucket per run would refuse every comparison
+    between runs that predate the column -- a guard that fires on everything is one nobody
+    reads -- so the report warns on `unknown` and refuses only on two different KNOWN hashes."""
+    seed_run(db, "a", [a_match(0, "marco", "ricon", 0)])
+    seed_run(db, "b", [a_match(0, "marco", "ricon", 1)])
+    db.execute("UPDATE runs SET rules_hash = NULL WHERE run_id IN ('a', 'b')")
+
+    assert results_db.rule_sets_in(db, ["a", "b"]) == {"unknown"}
+
+    db.execute("UPDATE runs SET rules_hash = 'deadbeef' WHERE run_id = 'a'")
+    assert results_db.rule_sets_in(db, ["a", "b"]) == {"deadbeef", "unknown"}
+
+
+def test_the_report_refuses_two_runs_played_under_different_rules(db) -> None:
+    import balance_report
+
+    seed_run(db, "now", [a_match(0, "marco", "ricon", 0)])
+    seed_run(db, "then", [a_match(0, "marco", "ricon", 1)])
+    db.execute("UPDATE runs SET rules_hash = 'aaaaaaaa' WHERE run_id = 'now'")
+    db.execute("UPDATE runs SET rules_hash = 'bbbbbbbb' WHERE run_id = 'then'")
+
+    text = "\n".join(balance_report.comparison(db, "now", "then"))
+    assert "REFUSED" in text and "DIFFERENT RULES" in text
+    assert "delta" not in text, "a refusal must not also print the table it refused"
+
+
 # --- the matrix --------------------------------------------------------------------------------
 
 

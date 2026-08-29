@@ -22,7 +22,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS runs (
     policy1         TEXT NOT NULL,
     bag             TEXT,                   -- '7/3', or NULL for the engine default
     card_set_hash   TEXT NOT NULL,
+    rules_hash      TEXT,                   -- Q68: the CARDS are not the whole game
     protocol_hash   TEXT,
     git_sha         TEXT,
     git_dirty       INTEGER NOT NULL DEFAULT 0,
@@ -87,10 +88,25 @@ def connect(path: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     connection.executescript(SCHEMA)
+    _migrate(connection)
     if not connection.execute("SELECT 1 FROM schema_version").fetchone():
         connection.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
     connection.commit()
     return connection
+
+
+def _migrate(connection: sqlite3.Connection) -> None:
+    """Add columns an older database is missing.
+
+    `CREATE TABLE IF NOT EXISTS` does nothing to a table that already exists, so a schema addition
+    reaches an existing file only through here. The rows that predate a column keep NULL, which is
+    the truthful value -- "nobody recorded this" -- and the report treats an unknown hash as
+    incomparable rather than as a match.
+    """
+    have = {row["name"] for row in connection.execute("PRAGMA table_info(runs)")}
+    if "rules_hash" not in have:
+        connection.execute("ALTER TABLE runs ADD COLUMN rules_hash TEXT")
+    connection.commit()
 
 
 def start_run(connection: sqlite3.Connection, *, run_id: str, kind: str,
@@ -113,11 +129,14 @@ def start_run(connection: sqlite3.Connection, *, run_id: str, kind: str,
     delete_run(connection, run_id)
     connection.execute(
         "INSERT INTO runs (run_id, created, kind, policy0, policy1, bag, card_set_hash,"
-        " protocol_hash, git_sha, git_dirty, train_steps, notes, config)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " rules_hash, protocol_hash, git_sha, git_dirty, train_steps, notes, config)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (run_id, datetime.now(timezone.utc).isoformat(timespec="seconds"), kind,
          policies[0], policies[1], bag,
          card_set_hash or record.get("card_set_hash") or manifest_lib.card_set_hash(),
+         # A legacy import overrides the card hash to say "unrecoverable"; the rules it was played
+         # under are just as unrecoverable, so it gets no rules hash either rather than today's.
+         None if card_set_hash else (record.get("rules_hash") or manifest_lib.rules_hash()),
          record.get("protocol_hash") or manifest_lib.protocol_hash(),
          record.get("git_sha") or manifest_lib.git_sha(),
          int(record.get("git_dirty", manifest_lib.git_dirty())),
@@ -191,3 +210,22 @@ def card_sets_in(connection: sqlite3.Connection, run_ids: list[str]) -> set[str]
     rows = connection.execute(
         f"SELECT DISTINCT card_set_hash FROM runs WHERE run_id IN ({marks})", run_ids).fetchall()
     return {row["card_set_hash"] for row in rows}
+
+
+def rule_sets_in(connection: sqlite3.Connection, run_ids: list[str]) -> set[str]:
+    """Which RULES a set of runs was played under (Q68). The cards being identical is not the same
+    claim: Q67 changed no card file and changed the game.
+
+    A NULL -- a run recorded before this column existed, or a legacy import -- comes back as
+    `unknown`, in ONE shared bucket rather than one bucket each.
+
+    That is a deliberate middle. One bucket each would refuse every comparison between two runs
+    predating Q68, including the ones already made and known to be sound, and a guard that fires
+    on everything is a guard nobody reads. A shared bucket lets the report say what it can defend:
+    two DIFFERENT known hashes is a fact and refuses; an unknown is an absence of evidence and
+    warns. The caller is what draws that line -- see `balance_report.comparison`.
+    """
+    marks = ",".join("?" for _ in run_ids)
+    rows = connection.execute(
+        f"SELECT run_id, rules_hash FROM runs WHERE run_id IN ({marks})", run_ids).fetchall()
+    return {row["rules_hash"] or "unknown" for row in rows}

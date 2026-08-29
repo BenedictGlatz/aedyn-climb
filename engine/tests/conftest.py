@@ -16,6 +16,11 @@ from jsonschema import Draft202012Validator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
+# `engine/tools/` too, because several tests drive a tool directly rather than re-implementing
+# what it prints. It used to work only because `test_replay_tool.py` inserted this at import time,
+# so running one of the other files ALONE failed -- a test that passes only in company is not a
+# test you can debug with.
+sys.path.insert(0, str(REPO_ROOT / "engine" / "tools"))
 
 
 @pytest.fixture(scope="session")

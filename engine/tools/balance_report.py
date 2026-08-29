@@ -197,7 +197,7 @@ def _card_line(card_id: str, card: dict, peer: float | None) -> str:
 
 
 def comparison(connection, run_id: str, against: str) -> list[str]:
-    """Two runs side by side, refusing to compare across card sets."""
+    """Two runs side by side, refusing to compare across card sets OR across rules (Q68)."""
     sets = results_db.card_sets_in(connection, [run_id, against])
     lines = ["", f"AGAINST {against}"]
     if len(sets) > 1:
@@ -207,6 +207,26 @@ def comparison(connection, run_id: str, against: str) -> list[str]:
             f"  {sorted(sets)}",
         ]
         return lines
+
+    # Q68. The cards being identical is a weaker claim than the game being identical: Q67 changed
+    # no card file and changed who a Fruit pays. Two different KNOWN hashes is a fact and refuses;
+    # an unknown is an absence of evidence and warns, because refusing on it would block every
+    # comparison between runs that predate the column.
+    rules = results_db.rule_sets_in(connection, [run_id, against])
+    known = rules - {"unknown"}
+    if len(known) > 1:
+        lines += [
+            "  REFUSED: same cards, DIFFERENT RULES. A rules change moves the game under both",
+            "  runs without touching a card file, so card_set_hash cannot see it and this can.",
+            f"  {sorted(known)}",
+        ]
+        return lines
+    if "unknown" in rules:
+        lines += [
+            "  WARNING: at least one of these runs predates the rules fingerprint, so whether",
+            "  they were played under the same rules is unrecorded rather than confirmed. Check",
+            "  the git shas by hand before drawing anything from a small difference.",
+        ]
     mine = metrics.harvester_overall(connection, run_id)
     theirs = metrics.harvester_overall(connection, against)
     lines.append(f"  {'harvester':<16}{'this':>8}{'that':>8}{'delta':>9}")

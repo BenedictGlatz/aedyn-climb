@@ -2057,6 +2057,12 @@ batch-of-one inference in sixteen worker processes beats one GPU doing a round t
       not built and should not be**: the honest version is `vs peers`, a card against the median of
       its own cost bucket, and a letter grade would throw away the confidence interval that decides
       whether a flag is real.
+- [x] **Q68 — a run records a fingerprint of the RULES, not just of the cards.** Q67 changed no
+      card file and changed the game, so `card_set_hash` could not see it and the report would
+      have pooled two different games. `manifest.rules_hash()` plays a fixed battery of seeded
+      games and digests the states, so it moves when play moves and stays quiet on a refactor.
+      An unrecorded hash warns; two recorded-and-different hashes refuse. Reasoning in
+      [closed-questions.md](closed-questions.md).
 - [ ] Card cost sweeps: vary one card's cost, measure win-rate delta. Note that a cost change
       moves the card's PEER GROUP as well as its win rate, which is the comparison to make.
 - [x] **Q67 — a Fruit's effect now pays the CONSUMER'S CONTROLLER.** Taken first in Phase 7,

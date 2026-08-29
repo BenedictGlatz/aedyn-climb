@@ -2299,3 +2299,38 @@ were wrong with it were rules rather than rendering.
       **Worth about a percent, and deliberately taken between runs** rather than during one: it
       moves the world under every trained agent, so it invalidates the card set hash and every
       checkpoint measured against it.
+
+---
+
+## Closed in Phase 7 — making the measurements trustworthy
+
+- [x] **Q68 — a run now records a fingerprint of the RULES, not just of the cards.** Option C:
+      hash behaviour, not source.
+
+      **The hole.** `card_set_hash` digests `shared/cards/`. Q67 edited no card file, so the hash
+      was byte-identical either side of a change to who a Fruit pays — and `balance_report`'s
+      refusal to compare across card sets is the guarantee the whole phase leans on. It would have
+      averaged a pre-Q67 run and a post-Q67 one into one table and said nothing.
+
+      **Why behaviour and not source.** Hashing `engine/src/` catches it, and catches a renamed
+      variable and a reworded comment with it. A guard that fires on every refactor is a guard
+      that gets ignored inside a week, and an ignored guard is worse than none because it is
+      still quoted in the docs. `rules_hash` instead plays a fixed battery — three seeded games,
+      mixed Harvesters, 120 actions each, driven by "always take the engine's first offer" — and
+      digests the states it reaches. It moves when play moves. It cost 0.4s, cached for the
+      process, and it changes under Q67 while `card_set_hash` does not, which is the test.
+
+      The driver is deliberately a *bad* player. It does not need to be good, it needs to be
+      reproducible and to touch enough rules to notice a change — and `legal_actions`' ordering is
+      itself part of what gets fingerprinted, which is worth having.
+
+      **An unknown warns; two known-and-different refuse.** Every run recorded before this column
+      existed has NULL, and they all share ONE `unknown` bucket rather than one bucket each. One
+      each would refuse every comparison between two pre-Q68 runs, including the sound ones
+      already drawn — and a guard that fires on everything is the failure mode above, arriving by
+      the other door. So an absence of evidence warns and says to check the git shas by hand; a
+      difference between two recorded hashes is a fact and refuses.
+
+      Guarded by four tests: the fingerprint is stable across calls, it moves when `GAIN_ROOT` is
+      monkeypatched while `card_set_hash` holds still, an unrecorded hash lands in the shared
+      unknown bucket, and the report refuses rather than printing the table it refused.
