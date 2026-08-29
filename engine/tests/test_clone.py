@@ -16,11 +16,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import clone_greedy
 from aedyn_climb import setup as game_setup
 from aedyn_climb.bots.greedy_bot import GreedyBot
 from aedyn_climb.bots.match import MatchSetup
-from aedyn_climb.rl import action_index as ai, agreement
+from aedyn_climb.rl import action_index as ai, agreement, teacher
 from aedyn_climb.rl.env import Match
 
 
@@ -75,7 +74,7 @@ def test_the_holdout_splits_whole_games_and_never_one_game_in_half() -> None:
     Two nearly identical positions with the same answer, and the score reports memorisation."""
     game_of = np.repeat(np.arange(20), 10)
 
-    train, held = clone_greedy._split(game_of, 0.25, seed=3)
+    train, held = teacher.split(game_of, 0.25, seed=3)
 
     assert len(train) + len(held) == len(game_of)
     assert not set(game_of[train]) & set(game_of[held]), "a game landed on both sides"
@@ -85,7 +84,7 @@ def test_the_holdout_splits_whole_games_and_never_one_game_in_half() -> None:
 def test_a_tiny_collection_still_holds_something_out() -> None:
     """Rounding to zero would report a gate score over an empty set, which is worse than a small
     one: it would pass silently."""
-    train, held = clone_greedy._split(np.repeat(np.arange(3), 4), 0.05, seed=1)
+    train, held = teacher.split(np.repeat(np.arange(3), 4), 0.05, seed=1)
     assert len(held) > 0 and len(train) > 0
 
 
@@ -104,7 +103,7 @@ def test_agreement_separates_the_exact_action_from_the_kind_of_action() -> None:
     eat = ai.layout()["EAT_FRUIT"][0]
 
     # Three decisions: agrees exactly; picks a different MOVE; picks an EAT_FRUIT instead.
-    teacher = np.array([move, move + 1, move + 2], dtype=np.int64)
+    taught = np.array([move, move + 1, move + 2], dtype=np.int64)
     student = np.array([move, move + 5, eat], dtype=np.int64)
 
     class Stub:
@@ -120,7 +119,7 @@ def test_agreement_separates_the_exact_action_from_the_kind_of_action() -> None:
             return type("D", (), {"distribution": type("L", (), {"logits": rows})()})()
 
     masks = np.packbits(np.ones((3, width), dtype=bool), axis=1)
-    scored = agreement.score(Stub(), np.zeros((3, 4), dtype=np.float32), teacher, masks,
+    scored = agreement.score(Stub(), np.zeros((3, 4), dtype=np.float32), taught, masks,
                              device="cpu", batch=8)
 
     assert scored["n"] == 3
@@ -137,3 +136,36 @@ def test_every_index_in_the_space_names_a_segment() -> None:
         assert ai.segment_of(index)
     with pytest.raises(ai.Unencodable):
         ai.segment_of(ai.space_size())
+
+
+# --- the margin, and why it is the weight ----------------------------------------------------
+
+
+def test_the_margin_is_zero_on_a_tie_and_large_on_a_kill() -> None:
+    """Greedy's own opinion of what is at stake, computed anyway on the way to a decision. It is
+    the natural weight for an imitation loss, and the only one available without inventing a
+    second scoring function to sit beside the bot's."""
+    match = _match()
+    player = match.player_to_act()
+    bot = GreedyBot(3, "first")
+
+    _, margin = bot.choose(match.view(player), match.legal(), player)
+    assert margin >= 0.0
+
+    tied_only = [envelope for envelope in match.legal()
+                 if bot.score(match.view(player), envelope["action"], player)
+                 == max(bot.score(match.view(player), e["action"], player)
+                        for e in match.legal())]
+    _, tie_margin = bot.choose(match.view(player), tied_only, player)
+    assert tie_margin == 0.0, "nothing to choose between means nothing is at stake"
+
+
+def test_the_weight_compresses_a_thousand_point_margin_to_single_digits() -> None:
+    """The failure this avoids: weighting by the raw margin makes one lethal worth a thousand
+    ordinary decisions, and the gradient becomes that decision instead of including it."""
+    ordinary, kill = teacher.weights(np.array([0.0, 6.0, 1000.0], dtype=np.float32), 1.0)[[0, 2]]
+
+    assert ordinary == pytest.approx(1.0), "a tie still counts, it just does not count extra"
+    assert 5.0 < kill < 10.0, "a lethal is worth several ordinary choices, not a thousand"
+    assert (teacher.weights(np.array([0.0, 1000.0], dtype=np.float32), 0.0) == 1.0).all(), \
+        "strength 0 is plain cross-entropy"

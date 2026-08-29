@@ -103,12 +103,21 @@ def _segment_table(width: int) -> np.ndarray:
 
 
 def report(scored: dict[str, Any]) -> str:
-    """The block `clone_greedy` prints and a human reads."""
+    """The block `clone_greedy` prints and a human reads.
+
+    The decisive line is the one to read. The two above it average over every decision as though
+    they weighed the same, and the measurement that forced this whole function to exist is that
+    they do not: a clone at 94.4% by type declined 47.5% of the unanswerable wins it was offered.
+    """
     lines = [
         f"  held out       {scored['n']} decisions the network never saw",
         f"  exact          {100 * scored['exact']:.1f}%  (same action as the teacher)",
         f"  by type        {100 * scored['type']:.1f}%  (same KIND of action)",
     ]
+    decisive = scored.get("decisive")
+    if decisive:
+        lines.append(f"  DECISIVE       {100 * decisive['exact']:.1f}%  exact on the "
+                     f"{decisive['n']} decisions the teacher's margin says mattered")
     if scored["worst"]:
         lines.append("  what it does instead, most common first:")
         for swap in scored["worst"]:

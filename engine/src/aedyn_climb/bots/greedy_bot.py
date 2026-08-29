@@ -64,15 +64,36 @@ class GreedyBot:
         self._rng = random.Random(seed)
 
     def __call__(self, view: State, actions: list[Action], player: int) -> Action:
+        return self.choose(view, actions, player)[0]
+
+    def choose(self, view: State, actions: list[Action],
+               player: int) -> tuple[Action, float]:
+        """The chosen action, and **how much the choice mattered**.
+
+        The margin is `best - best of the rest`: zero when several actions tie, and about a
+        thousand when one of them ends the game, because `KILL_HARVESTER` is scored at 1000
+        against a normal action's handful of points.
+
+        It is returned because an imitation loss badly needs it. Agreement with a teacher averages
+        over every decision as though they weighed the same, and they do not: a game is ~200
+        decisions, one missed lethal loses it, and a thousand arbitrary Provisions choices lose
+        nothing. A clone at 94.4% agreement still declined 47.5% of the unanswerable wins it was
+        offered, because those were 0.16% of its decisions and the average could not see them.
+
+        The margin is this bot's own opinion of what is at stake, computed anyway on the way to a
+        decision, and it is the natural weight for the loss.
+        """
         scored = [(self.score(view, envelope["action"], player), envelope) for envelope in actions]
         best = max(score for score, _ in scored)
         # A tie is common -- five identical Provisions in hand produce five identical actions --
         # so the choice among equals is random rather than "whatever the engine listed first",
         # which would make the bot's play an artefact of `legal_actions`' ordering.
         tied = [envelope for score, envelope in scored if score == best]
+        rest = [score for score, _ in scored if score != best]
+        margin = float(best - max(rest)) if rest else 0.0
         if self.tie_break == "first":
-            return tied[0]
-        return tied[self._rng.randrange(len(tied))]
+            return tied[0], margin
+        return tied[self._rng.randrange(len(tied))], margin
 
     def score(self, state: State, action: Action, player: int) -> float:
         kind = action["type"]
