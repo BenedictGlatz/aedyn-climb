@@ -2119,6 +2119,28 @@ an evaluation costs.
 55.3%, and a flawless copy of it scores 59.8%. Cloning tops out there by construction, so the 60%
 gate is exactly the point at which PPO has to start doing real work rather than catching up.
 
+**A quarter of the target was never a question.** 27.4% of decisions are TIES -- greedy scores
+several actions exactly equal -- and `CHOOSE_TARGET` is tied 100% of the time, `END_TURN` 84%,
+`BEGIN_STEP` 53%. Which one greedy names is decided by `legal_actions`' ordering, which is
+deliberately not in the observation. Cross-entropy against that name asked the network to predict
+the ordering on a quarter of its target; the loss now maximises the probability of the whole
+acceptable set instead. It also means the measurements were pessimistic: `dagger2`'s error on its
+own trajectories was 21.7%, not the 29.9% first reported.
+
+**There is no encoding gap, and that was checked three times before it was believed.** Collisions
+-- one observation carrying two different greedy answers -- looked like 5.02% of decisions. Split
+by margin, 358 of those 810 were ties, leaving 2.80% in `ACTIVATE`, which is never tied. Every one
+of those 226 groups differs in `effect_uses`, which the view carries and `observation.encode` does
+not read, so an encoding fix looked obvious. It is not needed: **keyed on (observation + legal
+mask) the ambiguity is 0.00%**, because the policy is handed the mask and a spent ability is
+removed from the choice whether or not the observation mentions it. Nothing about the
+representation needs changing, and no checkpoint needs invalidating.
+
+So what remains between the clone and its teacher is capacity, optimisation and data -- not
+information. One nuance worth keeping: logits are computed from the observation alone and masked
+afterwards, so the network must hold ONE preference ordering that answers correctly under every
+mask it meets. That is learnable, and it is a harder ask than predicting a label.
+
 ---
 
 ### Handed up from Phase 4, because they need a player rather than a bot
