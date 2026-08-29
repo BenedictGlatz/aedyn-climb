@@ -98,16 +98,16 @@ def test_the_consumer_may_be_the_opponents_card() -> None:
     assert boards.has_action(state, type="EAT_FRUIT", consumer=theirs)
 
 
-def test_feeding_an_enemy_card_pays_the_player_who_ate_it() -> None:
-    """The half of the rule above that makes it safe rather than merely legal.
+def test_feeding_an_enemy_card_pays_the_enemy() -> None:
+    """Q67: **a Fruit's effect pays the Consumer's controller**, not the player who ate it.
 
-    Root goes to the player *resolving*, never to the Consumer's controller -- so setting a Fruit
-    on an opponent's card never hands them the payout. That is what makes "the Consumer may be
-    your opponent's card" a targeting choice about Whirl and Teleport rather than a gift, and it
-    is the same rule that makes Coral Koi-Dragon firing an enemy card's effect pay you.
+    This is what makes "the Consumer may be your opponent's card" a priced choice rather than a
+    free one. Provisions never mentions its Consumer, so under the old rule -- Root to the
+    resolver, always -- setting it on the enemy Harvester changed nothing anyone could observe,
+    and the Phase 6 agents did it constantly because the mask offered it and nothing argued
+    against. Now it is a gift, so a player only does it to reach a tile, which is a decision.
 
     It also cannot be banked: Root resets to 0 in Preparation, tested in `test_engine_turn.py`.
-    Both halves have to hold, because either one alone would let a Fruit fund the wrong player.
     """
     state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[(TAUNT, (2, 3))], root=(0, 0))
     (fruit,) = boards.put_in_hand(state, 0, PROVISIONS)
@@ -115,8 +115,41 @@ def test_feeding_an_enemy_card_pays_the_player_who_ate_it() -> None:
 
     after = _eat(state, fruit, theirs)
 
-    assert st.root(after, 0) == 1, "the player who ate it gains the Root"
-    assert st.root(after, 1) == 0, "the Consumer's controller gains nothing"
+    assert st.root(after, 1) == 1, "the Consumer's controller gains the Root"
+    assert st.root(after, 0) == 0, "the player who ate it gains nothing"
+
+
+def test_feeding_your_own_card_still_pays_you() -> None:
+    """The other half of Q67, and the case that has to keep working: the ordinary line, where a
+    Fruit is set on your own card, is unchanged. Every starting economy depends on it."""
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[(TAUNT, (2, 3))], root=(0, 0))
+    (fruit,) = boards.put_in_hand(state, 0, PROVISIONS)
+    mine = boards.find(state, TAUNT, owner=0)
+
+    after = _eat(state, fruit, mine)
+
+    assert st.root(after, 0) == 1, "the Consumer is yours, so the Root is yours"
+    assert st.root(after, 1) == 0
+
+
+def test_the_fruit_rule_does_not_reach_gain_root_in_general() -> None:
+    """Q67 is scoped to the Fruit, deliberately. A GAIN_ROOT resolved from a card that is not a
+    Fruit -- a creature's activated ability -- still pays the resolver, which is the rule Coral
+    Koi-Dragon depends on. Breaking that scope is the likeliest way to implement Q67 wrongly, so
+    it is asserted rather than assumed."""
+    from aedyn_climb import cards
+    from aedyn_climb.context import Context
+    from aedyn_climb.effects import cardflow
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[(TAUNT, (2, 3))], root=(0, 0))
+    theirs = boards.find(state, TAUNT, owner=1)
+    assert cards.card(st.instance(state, theirs)["card_id"])["type"] != "fruit"
+
+    atom = {"effect": "GAIN_ROOT", "params": {"amount": 2}}
+    cardflow.gain_root(state, atom, [], [], Context(state=state, source=theirs, resolver=0))
+
+    assert st.root(state, 0) == 2, "an enemy card fired by you still pays you"
+    assert st.root(state, 1) == 0
 
 
 def test_a_spent_fruit_drains_as_soon_as_its_effect_has_resolved() -> None:

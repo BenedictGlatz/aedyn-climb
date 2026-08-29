@@ -636,9 +636,15 @@ valve seven times less often and reaches across the table half as often. Every e
 the random run produced was an artefact of flailing, and would have been believed if the greedy
 bot had never been written.
 
-**First-player advantage is not visible.** 50.1% random, 52.0% greedy — under the 55% the roadmap
-set as the threshold for touching the opening reveal. Held at ~1,500 games per Harvester and with
-mirrors included, so the number is not thin. It is still only true of one-ply play.
+**First-player advantage is not visible in the aggregate.** 50.1% random, 52.0% greedy — under
+the 55% the roadmap set as the threshold for touching the opening reveal. Held at ~1,500 games per
+Harvester and with mirrors included, so the number is not thin. It is still only true of one-ply
+play.
+
+> **Corrected while closing Q64.** This is an **average of very large effects in both directions**,
+> not an absence of one: the mirror diagonal runs from 4.3% to 71.0%. What the aggregate says is
+> "the effects cancel". The mechanism is the mutual-kill tiebreak — in a symmetric position where
+> striking an equal defender loses the exchange, the whole matchup turns on who moves first.
 
 **One result pointing the opposite way from the question that raised it: Ricon.** Q34 kept him as
 printed on the worry that his Root-Induced form summons twice a turn with no drawback. Random
@@ -1815,8 +1821,27 @@ what the numbers say.
       retrain, because the observation size is part of every checkpoint. **Corrected below**:
       the match data points at an economic gap rather than a geometric one -- the agent buys 10.1
       cards a game against greedy's 19.2.
-- [ ] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
-      not balance results.**
+- [x] **The missed-lethal probe** (`analysis/lethal.py`, on by default in `eval_agent.py`), because
+      "the agent plays badly" is not a number you can watch across a run. It counts the positions
+      where a single legal strike ends the game, and whether the policy took it. **Declining a win
+      is not always wrong** -- the opponent may hold a quick `ABSORB` they bought and have not
+      played -- so a line is classified by whether the ENGINE ever offered them anything but PASS
+      while it resolved, and the contested ones are reported beside the unanswerable ones rather
+      than mixed in. Found in `eery_vs_frost_seed88`: seat 0 was offered **two unanswerable
+      one-strike wins on turn 33 and took neither**, feeding a Warperry that teleported its own
+      4-attack creature out of range instead; the greedy bot takes that kill with a score of 1012
+      against 12. The same checkpoint in seat 1 took its win the moment it appeared, so this is
+      undertraining rather than blindness. Costs ~3.5% of evaluation wall time.
+- [x] Expect degenerate strategies (mill-to-stall, Jump/Swap loops). These are **bug reports,
+      not balance results.** **None appeared, and the honest reading is that none could have.**
+      Across 11.3M training steps and ~19k evaluation games nothing degenerate surfaced: the only
+      recurring pathology was the *opposite* of exploitation -- the agent under-buying, missing
+      unanswerable lethals, and feeding Fruit to the enemy for no reason (Q67). A policy that
+      never cleared 46% against a one-ply bot was never strong enough to find a loop worth
+      abusing, so this box is closed as **not observed**, not as *does not exist*. The 12
+      `engine/data/incidents/` files are action-space encoding gaps, which are a different bug
+      class and were handled where they happened. Mill farming stays open under Phase 7, where
+      it is listed against an agent that can actually play.
 
 ---
 
@@ -2034,6 +2059,14 @@ batch-of-one inference in sixteen worker processes beats one GPU doing a round t
       whether a flag is real.
 - [ ] Card cost sweeps: vary one card's cost, measure win-rate delta. Note that a cost change
       moves the card's PEER GROUP as well as its win rate, which is the comparison to make.
+- [x] **Q67 — a Fruit's effect now pays the CONSUMER'S CONTROLLER.** Taken first in Phase 7,
+      between runs rather than during one, because it moves the world under every trained agent.
+      Variant B, scoped to the Fruit and deliberately not to `GAIN_ROOT`, so Coral Koi-Dragon is
+      untouched. It prices a choice the game used to ask for and then ignore. Reasoning in
+      [closed-questions.md](closed-questions.md); it also turned up a server bug, because a float
+      seat was only ever caught by accidentally indexing `state["players"]` — see **Q68**.
+      **Every measurement before this commit is now on a different game**, and the goldens were
+      re-recorded with it.
 - [ ] Feed results back into `shared/cards/` -- each balance change is a commit with a reason.
       **A card change invalidates every agent trained before it**; `manifest.card_set_hash` refuses
       the comparison rather than letting it be made quietly, so expect to retrain

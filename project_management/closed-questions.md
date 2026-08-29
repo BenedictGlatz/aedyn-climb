@@ -2104,7 +2104,7 @@ were wrong with it were rules rather than rendering.
 
 ---
 
-## Closed in Phase 6 — three rulings the measurements walked into
+## Closed in Phase 6 — four rulings the measurements walked into
 
 - [x] **Q63 — A Harvester at 0 HP stays on the field. The game ends; the card does not move.**
 
@@ -2191,3 +2191,111 @@ were wrong with it were rules rather than rendering.
       **Not yet measured.** On a creature this is roughly what the old version did; on a Harvester
       it is *stronger* than the post-Q65 stat buff, because prevented damage is prevented forever
       where marked damage never clears. It wants a run before it is called balanced.
+
+- [x] **Q64 — Both Harvesters falling at once is a LOSS for the player whose turn it is. There is
+      no draw.**
+
+      The tiebreak `checks._winner` already had, kept — but kept **on its merits** rather than as
+      the formality it was adopted as. The comment beside it read "nothing in the set can actually
+      produce this today", and that was false by a wide margin: retaliation produces it in **4.2%**
+      of greedy self-play games (60/1,440), **23%** of mirrors, and **97% of the Tharo mirror**
+      (67/69). A rule nobody expected to fire was deciding whole matchups.
+
+      **The owner's reason, and it is the one written on the cards' side of the line:** *there is
+      no honour in killing the other person while also dying.* A player who takes the enemy
+      Harvester down and falls in the same blow has not won the climb; they have thrown themselves
+      at its ending. The fiction and the fairness agree here, which is why this needed no argument
+      about win rates to settle:
+
+      - **Retaliation is not a choice** (`combat._retaliation`). Of the two players in a mutual
+        kill, exactly one chose anything, and it is the one who swung.
+      - **Nobody is surprised by it.** A Harvester never clears damage (Q10) and its marks are
+        public, so walking into a mutual kill is always a decision taken with the numbers face up.
+      - A draw would also have been an *escape hatch*: the player who is behind gains a reason to
+        seek one, which mutes exactly the difference between good and bad play that the Phase 6/7
+        win rates exist to measure. And it is a third outcome the whole pipeline would have to
+        carry — `matches.winner` is documented "NULL when unfinished; **never** 'half a win'", every
+        metric filters on `winner IS NOT NULL`, and the RL reward is sparse ±1 by design.
+
+      **Worded about the ACTIVE PLAYER, not the attacker.** The last point does not have to come
+      from a strike — a defender's `PERMANENT` row can land it during your turn, and there is no
+      attacker to name in that case. The player whose turn it is still chose to be there.
+
+      **The alternative that was considered and rejected: chaining the two damages and resolving
+      them back-to-front**, so the retaliation lands before the attacker's blow. It splits in two
+      and neither half is worth having:
+
+      - If both numbers are still read before either is applied — which is what
+        `combat.resolve_strike` does, and what makes a defender exhausted *by the attack it is
+        defending against* still hit back — then ordering the application changes **nothing**. The
+        attacker's already-computed damage still lands, both Harvesters still fall, and the mutual
+        kill still needs this ruling.
+      - If instead dying between the two applications stops your damage landing, then it is not an
+        ordering rule at all but a new one: *a dead card's computed damage is cancelled*. That
+        makes attacking anything that can kill you back a pure loss rather than a trade, moves the
+        real value of nearly every creature in the set toward defence, and buys the tiebreak at the
+        price of the whole combat game. It also costs the table a second decision point: a Strike is
+        **one link** (Q23), and splitting it opens a Quick Fruit window inside the commonest action
+        in the game.
+
+      One misreading corrected on the way, because it is an easy one to repeat: *"A Strike is
+      cancelled if the striker's HP reached 0 in the same chain"* is the guard at the **top** of
+      `resolve_strike`, about an **earlier link** having killed the striker. It is not about
+      retaliation, which is computed and applied long after that check has passed.
+
+      **Not a fix for the mirror.** A mirror that runs from 4.3% to 71.0% on the diagonal is a
+      statement about the combat maths: if striking an equal defender always loses, the first
+      player is in zugzwang in every symmetric position, and the tiebreak is the messenger. Worth
+      re-measuring when `attack` and retaliation are next looked at. This also corrects a Phase 4
+      reading — "first-player advantage is not visible: 50.1% random, 52.0% greedy" was an
+      **average of very large effects in both directions**, so what it says is "the effects cancel",
+      not "there is no effect".
+
+      Guarded by `test_a_mutual_harvester_kill_is_a_loss_for_the_player_who_swung`, which reaches
+      the position through a real exchange rather than by setting damage — a **Dan** mirror,
+      because retaliation needs the two in range of *each other* and Bronn's pattern covers no
+      direction whose opposite it also covers, so two Bronns can never trade at all. The
+      active-player wording has its own test.
+
+- [x] **Q67 — A Fruit's effect pays the CONSUMER'S CONTROLLER, not the player who ate it.**
+
+      Variant **B**, scoped to the Fruit and deliberately not to `GAIN_ROOT`.
+
+      **What was wrong.** `GAIN_ROOT` credits `context.resolver`, so feeding your own Provisions
+      to the *enemy* Harvester paid **you**. Confirmed on `new_game(4242)`: `EAT_FRUIT p0_bag_01
+      -> p1_harvester` left the Root at `[1, 0]`. The Phase 6 agents did it constantly, and that
+      is the tell — Provisions never mentions its Consumer, so under the old rule the choice of
+      Consumer changed nothing any policy could observe. It was a decision the game asked for and
+      then ignored, and a policy with no reason to prefer one legal target picks whichever the
+      mask happens to favour.
+
+      **Why B and not C.** C — *Provisions may only be set on your own card* — kills the
+      behaviour by legality, at the cost of an exception to "a Fruit may be eaten off any card".
+      B kills it by economics: feeding the enemy is now a gift, so nobody does it unless the
+      board access is worth a Root, which is a real decision. The choice prices itself instead of
+      being legislated away, and the rules text stays one sentence with no special case.
+
+      **Why the scope matters more than the rule.** Crediting the resolver is not an accident —
+      it is what makes Coral Koi-Dragon firing an enemy card's effect pay *you*. So this is a rule
+      about **Fruit**, not about `GAIN_ROOT`: *a Fruit's effect pays the Consumer's controller
+      unless the Fruit says otherwise*. Koi-Dragon is about firing another card's effect rather
+      than about feeding, and it is untouched. `params.to: "resolver"` is the "unless it says
+      otherwise" half; no First Set card needs it, and it exists so a later Fruit that genuinely
+      pays its eater can say so on its own face instead of by an exception in the engine.
+
+      Guarded by `test_feeding_an_enemy_card_pays_the_enemy`, its own-card twin, and
+      `test_the_fruit_rule_does_not_reach_gain_root_in_general` — which asserts the scope, because
+      widening it to every `GAIN_ROOT` is the likeliest way to implement this wrongly.
+
+      **It also found a server bug, which is the part worth remembering.** `session._act` promised
+      that a misshapen action leaves the game standing, and a **float seat** — every number Godot
+      parses out of JSON is a float, and `0.0 == 0` — was caught only because it eventually
+      indexed `state["players"]` and raised, which `_act`'s catch-all turned into a polite error.
+      Rerouting one `GAIN_ROOT` away from that index was enough for a float seat to sail through
+      and mutate the game. A guarantee that depends on which line happens to index a list first is
+      not a guarantee, so `_act` now checks the seat's type outright. The catch-all stays for the
+      shapes nothing enumerates.
+
+      **Worth about a percent, and deliberately taken between runs** rather than during one: it
+      moves the world under every trained agent, so it invalidates the card set hash and every
+      checkpoint measured against it.

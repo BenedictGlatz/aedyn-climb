@@ -73,7 +73,11 @@ card is printed twice for the two sides; you turn the card, not the rules.
 
 ## Winning
 
-The opponent's Harvester reaches 0 HP.
+The opponent's Harvester reaches 0 HP. It stays on its tile — the game ends around it.
+
+If **both** Harvesters fall in the same exchange there is no draw: the player whose turn it is
+loses. There is no honour in killing the other Harvester while dying with it, and retaliation
+cannot be declined, so only the active player chose anything.
 
 ---
 
@@ -170,6 +174,9 @@ effect has resolved: it goes to its owner's Drained Zone and comes back on the n
   set on a card. On turn one the only legal Consumer is your own Harvester.
 - Unless the Fruit says otherwise, its effect refers to the Consumer.
 - The Consumer may be **your opponent's** card.
+- **A Fruit's effect pays the Consumer's controller**, unless the Fruit says otherwise. Feed a
+  Provisions to an enemy card and *they* get the Root — so setting a Fruit on their side is a way
+  to buy board access, never a free choice.
 - Any card can eat multiple Fruits per turn.
 - **"Once per turn" is per card, not per player.** You may eat every Provisions in your hand in
   the same turn, each for its 1 Root.

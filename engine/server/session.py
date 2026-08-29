@@ -8,45 +8,35 @@ adapter that reads frames off a socket and hands them here.
 The engine is not wrapped so much as *guarded*. Three things happen here and nothing else:
 
 * a seat is checked against who the engine says may act;
-* a new game is dealt from a setup the client chose, before anybody has acted;
-* a Starter Bag is offered to the engine's own `check_bag`, before anybody has acted;
 * an action is offered to `apply`, which is the only thing that decides whether it is legal;
 * every seat is sent its own view.
 
 Hard rule 1 is the reason the last one is a rule rather than a convenience: a client is never
 handed a state it could compute an illegal move from, because it is never handed anything but its
 own view and the list the engine produced.
+
+**Setting a game up lives in `pregame.py`**, not here. Dealing a game and packing a bag are guarded
+by the same clock -- nothing has happened yet -- rather than by a rule, and that guard is a
+property of the session's lifetime rather than of the game.
 """
 
 from __future__ import annotations
 
 import logging
-import random
 from typing import Any
 
-from aedyn_climb import cards, game, setup, state as st
+from aedyn_climb import game, state as st
 from aedyn_climb.apply import IllegalAction
+
+from . import pregame
+# Re-exported rather than merely imported: `app.py`, the tests and the protocol checks have always
+# reached for these here, and moving a file is not a reason to make every caller learn a new one.
+from .wire import PROTOCOL_VERSION, SEATS, envelope, error  # noqa: F401  (re-export)
 
 State = dict[str, Any]
 Message = dict[str, Any]
 
 log = logging.getLogger("aedyn.server")
-
-PROTOCOL_VERSION = "2.8"
-
-SEATS = (0, 1)
-
-
-def envelope(message: Message) -> Message:
-    """Wrap one message for the wire. The version rides on every frame rather than being agreed
-    once at connect: a reconnect against a redeployed server is exactly when a mismatch matters,
-    and a handshake would have been over long before."""
-    return {"protocol_version": PROTOCOL_VERSION, "message": message}
-
-
-def error(reason: str) -> Message:
-    """A refusal, as a locale key. The server never writes a sentence -- see `message.json`."""
-    return envelope({"type": "ERROR", "reason": reason})
 
 
 class Session:
@@ -126,10 +116,10 @@ class Session:
             return []
         if kind == "ACT":
             return self._act(seat, message)
-        if kind == "SET_BAG":
-            return self._set_bag(seat, message)
+        if kind == "SET_LOADOUT":
+            return pregame.set_loadout(self, seat, message)
         if kind == "NEW_GAME":
-            return self._new_game(seat, message)
+            return pregame.new_game(self, seat, message)
         # STATE and ERROR are server-to-client. A client sending one is confused, not malicious,
         # and gets told so rather than being disconnected.
         return [(seat, error("error.bad_message"))]
@@ -141,97 +131,20 @@ class Session:
         self.joined.add(seat)
         return [(seat, self.state_message(seat))]
 
-    def _new_game(self, seat: int, message: Message) -> list[tuple[int, Message]]:
-        """Deal a new game with a setup the client chose.
-
-        **Added with 2.8, because the client grew a menu.** Everything here used to be a server
-        command line, which is why the only way to face a different Harvester was to restart the
-        process. Nothing about a rule moved: `game.new_game` builds the game exactly as `__init__`
-        does, and the guard is the same one `_set_bag` has -- refused once anybody has acted, so
-        one seat cannot pull a game out from under the other mid-play.
-
-        `opponent` is deliberately NOT read here. Whether the empty seat is a person or a policy
-        is a property of the table rather than of the game, the engine cannot tell the difference,
-        and `app.py` is the file that knows a seat can have somebody behind it.
-        """
-        if self.log:
-            return [(seat, error("error.game_begun"))]
-        harvesters = message.get("harvesters")
-        if (not isinstance(harvesters, list) or len(harvesters) != len(SEATS)
-                or not all(isinstance(one, str) for one in harvesters)):
-            return [(seat, error("error.bad_message"))]
-        # Checked before anything is rebuilt: a Harvester that does not exist would otherwise
-        # raise out of `new_game` and take the connection with it, ending a game for a seat that
-        # did nothing wrong. `playable_harvesters` rather than "is a Harvester card", because the
-        # transformed forms are Harvesters and dealing one would start a game mid-transformation.
-        playable = setup.playable_harvesters()
-        if any(one not in playable for one in harvesters):
-            return [(seat, error("error.unknown_harvester"))]
-        starting_player = message.get("starting_player", 0)
-        if starting_player not in SEATS:
-            return [(seat, error("error.bad_message"))]
-        seed = message.get("seed")
-        if seed is None:
-            # A client that does not name a seed is not made to invent randomness, and the number
-            # is kept rather than discarded: `reproduction()` is what turns a game somebody was
-            # playing into a bug report, and it is worthless if the seed was never written down.
-            seed = random.randrange(1, 2 ** 31)
-        if not isinstance(seed, int) or isinstance(seed, bool):
-            return [(seat, error("error.bad_message"))]
-
-        self.seed = seed
-        self.harvesters = (harvesters[0], harvesters[1])
-        self.starting_player = starting_player
-        # Both bags forgotten rather than carried over: a bag is checked against the faction of
-        # the Harvester it was packed for, and the Harvesters have just changed.
-        self.bags = [None, None]
-        self.state = game.new_game(self.seed, self.harvesters, self.starting_player, None)
-        return self.broadcast()
-
-    def _set_bag(self, seat: int, message: Message) -> list[tuple[int, Message]]:
-        """Pack a seat's Starter Bag and deal the game again.
-
-        **Rebuilt rather than edited.** A bag is shuffled during setup, so changing one after the
-        fact would mean reaching into a shuffled pile and putting cards back -- and the seed would
-        no longer describe the game. `new_game` from the same seed with the new bags is exact, and
-        it is only free because nothing has happened yet, which is precisely the condition below.
-
-        The engine decides whether the bag is allowed (`setup.check_bag`); this method decides
-        only *when* one may be sent, which is a property of the session rather than of the rules.
-        """
-        if self.log:
-            # A bag is what you bring to the table. Refused rather than queued for a next game,
-            # because there is no next game in a session and a queue would be a promise this
-            # cannot keep.
-            return [(seat, error("error.game_begun"))]
-        bag = message.get("bag")
-        faction = cards.card(self.harvesters[seat])["faction"]
-        # Handed over as it arrived, malformed or not: `check_bag` tells a bag of the wrong SHAPE
-        # from a bag of the wrong SIZE, and flattening one into the other here would report a
-        # client bug as a rules refusal.
-        refusal = setup.check_bag(faction, bag)
-        if refusal is not None:
-            return [(seat, error(refusal))]
-
-        self.bags[seat] = list(bag)
-        self.state = game.new_game(self.seed, self.harvesters, self.starting_player,
-                                   self._both_bags())
-        # Both seats, because the deal changed for both: the bags are shuffled off one generator
-        # in player order, so seat 1's opening hand is not what it was before seat 0 repacked.
-        return self.broadcast()
-
-    def _both_bags(self) -> tuple[list[str], list[str]]:
-        """Both bags with the defaults filled in, which is the shape `new_game` wants. A seat that
-        never packed one gets its faction's 7/3, so one player customising does not silently move
-        the other."""
-        return tuple(  # type: ignore[return-value]
-            bag if bag is not None
-            else setup.starter_bag(cards.card(self.harvesters[seat])["faction"])
-            for seat, bag in enumerate(self.bags))
-
     def _act(self, seat: int, message: Message) -> list[tuple[int, Message]]:
         action = message.get("action")
         if not isinstance(action, dict):
+            return [(seat, error("error.bad_message"))]
+        # A seat has to be an INT, and it is checked here rather than left to the engine to
+        # stumble over. Every number Godot parses out of JSON is a float, `0.0 == 0` in Python, so
+        # a float seat passes the legality comparison and then indexes `state["players"]` with a
+        # float. That used to raise, and the catch-all below turned the raise into a polite error
+        # -- but a guarantee that depends on which line happens to index a list first is not a
+        # guarantee. Q67 proved it: rerouting one GAIN_ROOT away from `players[resolver]` was
+        # enough to make a float seat sail through and mutate the game. `bool` is excluded
+        # because it is an `int` subclass and `True` is not a seat.
+        player = action.get("player")
+        if not isinstance(player, int) or isinstance(player, bool):
             return [(seat, error("error.bad_message"))]
         if st.player_to_act(self.state) != seat:
             return [(seat, error("error.not_your_turn"))]
@@ -267,6 +180,6 @@ class Session:
             "starting_player": self.starting_player,
             # Since SET_BAG, the seed alone no longer describes the deal (Q26 said as much of
             # `replay`), so a reproduction that left the bags out would rebuild a different game.
-            "bags": [list(bag) for bag in self._both_bags()],
+            "bags": [list(bag) for bag in pregame.both_bags(self)],
             "actions": list(self.log),
         }

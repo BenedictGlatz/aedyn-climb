@@ -55,6 +55,42 @@ anyway; it exists for Harvesters, which keep theirs.
 
 ---
 
+## Winning
+
+### A Harvester at 0 HP stays where it is (Q63)
+
+It is not drained, it does not vacate its tile, and it goes to no pile. At a table the game simply
+ends and the board stays as it is, so the win is read off the **HP where the Harvester stands**
+rather than off it having been moved anywhere. This matters beyond tidiness: while a dead Harvester
+was swept up like a creature, Conqueror's `ON_DRAIN` could fire on the end of the game.
+
+### Both Harvesters falling at once: the player whose turn it is LOSES (Q64)
+
+**There is no draw.** If an exchange leaves both Harvesters at 0 HP, the game is won by the player
+who was **not** active.
+
+*There is no honour in killing the other Harvester while dying with it.* A player who takes the
+enemy down and falls in the same blow has not won — they have thrown themselves at the ending.
+The rule follows the fiction, and the fiction here is also the fairer reading: **retaliation cannot
+be declined**, so of the two players only the active one chose anything at all. Both Harvesters'
+damage marks are public and never clear, so nobody is ever surprised by this — walking into a
+mutual kill is a decision made with the numbers face up.
+
+**This is a common outcome, not a formality.** Retaliation makes it 4.2% of measured greedy
+self-play games, 23% of mirrors, and 97% of the Tharo mirror. In a mirror it means the whole
+matchup can turn on who strikes first.
+
+Worded about the **active player** rather than the attacker, because the last point of damage does
+not have to come from a strike — a defender's `PERMANENT` row can land it during your turn, and
+there is no attacker to name in that case. The player whose turn it is still chose to be there.
+
+> **A mirror decided by who moves first is a statement about the combat maths, not about this
+> rule.** If striking an equal defender always loses, the first player is in zugzwang in every
+> symmetric position. That is worth re-measuring when `attack` and retaliation are next looked at;
+> it is not a reason to award the trade differently.
+
+---
+
 ## Striking — who you may hit, and what spills over
 
 ### Work out legal targets first, then apply Taunt (Q38)
@@ -515,6 +551,24 @@ here with the reason (Q11):
   rule plus a list.
 - **"Once per turn" is scoped to the card instance, not the player.** A per-player counter would
   cap a seven-Provisions bag at 1 Root a turn and delete the starting economy outright.
+
+### A Fruit's effect pays the Consumer's controller (Q67)
+
+Feed a Fruit to your opponent's card and the Fruit's effect pays **them**. It is what a table
+reads off "the Fruit is fed to that card", and it is the only thing that makes the Consumer of a
+Provisions a real choice: Provisions never mentions its Consumer, so under the older rule —
+everything pays the player *resolving* — setting it on the enemy Harvester changed nothing at all,
+and the Phase 6 agents did it constantly for no reason beyond the mask offering it. Now it is a
+gift, so you only do it when reaching that tile is worth the Root.
+
+**This is a rule about Fruit, not about gaining Root.** Everything else still pays the player
+resolving, which is what makes Coral Koi-Dragon firing an enemy card's effect pay *you*: that card
+is about firing another card's effect, not about feeding. Keeping the two apart is the whole
+ruling — widening it to every gain would rewrite Koi-Dragon by accident.
+
+The rejected alternative was to forbid setting a Provisions on an enemy card outright. It works,
+and it costs an exception to "a Fruit may be eaten off any card" — a special case bought to
+legislate away a choice that prices itself perfectly well.
 
 ### A Fruit may restrict who eats it (Q41)
 

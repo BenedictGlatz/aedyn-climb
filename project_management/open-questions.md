@@ -21,7 +21,7 @@ numbers ascend within a group but not across the file.
 | D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 | F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
-| G. Engine rules, from Phase 6 | Q64 | **A balance pass.** Q63 is answered and implemented, and took Q65 and Q66 with it; Q64 is a rules choice that more data cannot settle. |
+| G. Engine rules, from Phase 6 | Q68 | Nothing. Q63 – Q67 are all closed. Q68 is the hole Q67 fell through: `card_set_hash` covers the cards and not the rules, so a rules change leaves two incomparable runs looking comparable. |
 
 ---
 
@@ -214,45 +214,40 @@ one, and the locale files need a generator into Godot's own translation format.
 **Q63 is closed and implemented** — a Harvester at 0 HP stays on the field — and answering it
 raised two more, both also closed: **Q65** narrowed Q9's protection to creatures, and **Q66** made
 an `ABSORB` amount a depleting pool, which turned Adamant Pear into the barrier it was meant to be.
-The reasoning for all three is in [`closed-questions.md`](closed-questions.md).
+**Q64 is now closed too**: both Harvesters falling at once is a loss for the player whose turn it
+is, and there is no draw. The reasoning for all four is in
+[`closed-questions.md`](closed-questions.md).
 
-- [ ] **Q64 — Both Harvesters dying at once is common, and the tiebreak was written for a case
-      believed impossible.**
+**Q63 – Q67 are all answered.** Q67 was held until the 10M-step run finished and then taken, so
+a Fruit's effect now pays the Consumer's controller — the reasoning is in
+[`closed-questions.md`](closed-questions.md) with the other four. One thing they hand forward: the mirror
+matchups run from 4.3% to 71.0% on the diagonal, which is a question about the combat maths rather
+than about the tiebreak that reports it, and wants re-measuring when `attack` and retaliation are
+next looked at.
 
-      `checks._winner` awards a mutual kill to the player who was **not** active, on the reasoning
-      that "the player whose turn it is loses, since they chose the action that did it". The
-      comment beside it says "nothing in the set can actually produce this today". That is false,
-      and by a wide margin.
+### Q68 — `card_set_hash` does not cover the rules, so it lets two different games be pooled
 
-      Measured over greedy self-play on the current card set:
+**Raised by Q67, which is exactly the case it misses.** Q67 changed no card file. Every card's
+JSON is byte-identical, so `manifest.card_set_hash` is **unchanged** — and yet the game is
+different: a Fruit now pays the other player. `balance_report.py` refuses to compare two runs with
+different card set hashes, and that refusal is the guarantee Phase 7 leans on. It would happily
+pool a pre-Q67 run with a post-Q67 one and average two different games into one table.
 
-      | | mutual Harvester kills |
-      |---|---|
-      | all games | 60 / 1,440 (**4.2%**) |
-      | mirrors | 28 / 120 (23%) |
-      | the Tharo mirror alone | **67 / 69 (97%)** |
+The hash is documented as "two runs with different hashes were playing different games", which is
+true. The converse is what fails, and the converse is what the comparison actually relies on.
 
-      The mechanism is retaliation. The greedy bot walks its Harvester at the enemy and strikes;
-      the exchange kills both; the tiebreak hands the win to the defender. In a mirror the two
-      sides are identical, so **the entire matchup is decided by who attacks first** -- which is
-      why the Tharo and Marco mirrors sit at 4.3% for seat 0 while the slow mirrors sit near 50%.
+| | Option | Consequence |
+|---|---|---|
+| **A** | leave it, and rely on `git_sha` by eye | Free. The guard stays wrong, and the failure is silent, which is the property that makes it worth fixing. |
+| **B** | add a **rules hash** over `engine/src/aedyn_climb/` and refuse on it too | Catches this exactly. Also refuses on a comment or a rename, so it will cry wolf — every refactor invalidates every comparison. |
+| **C** | hash the **behaviour**, not the source: a fixed battery of seeded games, digest the resulting states | Refuses when and only when play changed. Costs a few seconds per manifest, and needs the battery to be broad enough to notice a narrow rule. |
 
-      This also corrects a Phase 4 conclusion. "First-player advantage is not visible: 50.1%
-      random, 52.0% greedy" is an **average of very large effects in both directions** -- the
-      mirror diagonal runs from 4.3% to 71.0%. The aggregate was not wrong, but it was read as
-      "there is no first-player effect" when what it actually says is "the effects cancel".
+**Leaning C**, with B as the cheap stopgap — the thing being compared is how the game *plays*, and
+that is what should be hashed. The golden replay fixtures are most of a battery already: they
+exist to detect precisely this, and Q67 changed both of them.
 
-      **The reason this is a rules question and not a bug.** The tiebreak may well be the right
-      rule -- punishing the aggressor for a trade they initiated is defensible, and it is what
-      most games do. What is not defensible is that it was adopted as a formality for a case
-      nobody expected, and is now deciding matchups. It deserves to be chosen on its merits.
-
-      > **Recommendation:** keep the rule and write down that it is real, but re-measure once
-      > `attack` and retaliation are looked at. A mirror decided 95/5 by who moves first is a
-      > statement about the combat maths rather than about the tiebreak: if striking an equal
-      > defender is always losing, then the first player is in zugzwang in every symmetric
-      > position, which is a deeper problem than the tiebreak that reports it. Note that both
-      > numbers come from the greedy bot, which walks its Harvester into combat; a player who
-      > would not do that may never reach the situation at all.
+**What it blocks:** nothing today, because Q67 is the boundary and it is known. It gets urgent the
+moment a rules change lands quietly enough not to be remembered.
 
 ---
+
