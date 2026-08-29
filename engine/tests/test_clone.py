@@ -169,3 +169,65 @@ def test_the_weight_compresses_a_thousand_point_margin_to_single_digits() -> Non
     assert 5.0 < kill < 10.0, "a lethal is worth several ordinary choices, not a thousand"
     assert (teacher.weights(np.array([0.0, 1000.0], dtype=np.float32), 0.0) == 1.0).all(), \
         "strength 0 is plain cross-entropy"
+
+
+# --- DAgger ------------------------------------------------------------------------------------
+
+
+def _rows(n: int):
+    """One round's worth of arrays, in the shapes `Aggregate.add` expects."""
+    from aedyn_climb.rl import observation
+
+    return (np.ones((n, observation.size()), np.float32), np.arange(n, dtype=np.int64),
+            np.zeros((n, (ai.space_size() + 7) // 8), np.uint8), np.zeros(n, np.float32),
+            np.zeros(n, np.int32), np.zeros(n, np.float32))
+
+
+def test_the_aggregate_grows_in_place_rather_than_by_concatenation() -> None:
+    """Arithmetic, not taste. An observation is 8,259 float32, so a thousand games is ~7 GB and
+    `np.concatenate` needs both copies alive at once -- which caps aggregation at about one round
+    on a 34 GB machine. Sized once and filled, the peak is the buffer plus the round."""
+    store = teacher.Aggregate(capacity=10)
+
+    assert store.add(*_rows(4)) == 4
+    assert store.add(*_rows(4)) == 4
+    assert store.filled == 8
+    observations, actions = store.views()[0], store.views()[1]
+    assert len(observations) == 8 and len(actions) == 8, "views must not expose spare capacity"
+
+
+def test_an_overflowing_round_is_truncated_rather_than_lost() -> None:
+    """A round that does not fit still leaves a usable dataset. Raising here would throw away
+    every round already collected, which costs far more than the tail does."""
+    store = teacher.Aggregate(capacity=3)
+
+    assert store.add(*_rows(5)) == 3, "takes what fits"
+    assert store.add(*_rows(5)) == 0, "and says so when nothing does"
+    assert store.filled == 3
+
+
+def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None:
+    """The whole of DAgger in one test.
+
+    A driver that deliberately plays something else takes the game off greedy's line -- which is
+    the point, those are the positions a plain clone never sees. What must NOT change is the
+    answer recorded there: it stays greedy's. Recording the student's own move would have it
+    imitating itself, learning nothing and setting its mistake in stone.
+    """
+    pair = tuple(game_setup.playable_harvesters()[:2])
+    job = (0, list(pair), 4242, None, 0.99, "first", None)
+    _obs, taught, _mask, _ret, _margin = teacher.one_game(job)
+
+    class Contrarian:
+        """Takes the LAST legal action, which greedy's scoring almost never nominates."""
+
+        def predict(self, observation, action_masks=None, deterministic=True):
+            return int(np.nonzero(action_masks)[0][-1]), None
+
+    monkeypatch.setitem(teacher._DRIVER, "model", Contrarian())
+    driven_job = (0, list(pair), 4242, None, 0.99, "first", 0)
+    _obs2, driven, _mask2, _ret2, _margin2 = teacher.one_game(driven_job)
+
+    assert driven[0] == taught[0], "same opening position, so the same teacher label"
+    assert not np.array_equal(driven[:min(len(driven), len(taught))],
+                              taught[:min(len(driven), len(taught))]),         "the student took the game somewhere greedy would not have gone"

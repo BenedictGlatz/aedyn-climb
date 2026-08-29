@@ -1,6 +1,6 @@
 """Teach a fresh policy to imitate the greedy bot, before PPO ever runs.
 
-    python engine/tools/clone_greedy.py --games 3000 --epochs 12 --run cloned
+    python engine/tools/clone_greedy.py --games 600 --rounds 4 --run cloned
 
 **Why this and not a reward for buying.** Two runs totalling 8.3M steps reached 95.4% against
 random and 40.9% against greedy, and the match data says why: the agent buys 10.1 cards a game
@@ -18,8 +18,17 @@ reward stays sparse and terminal, so PPO afterwards is free to discover that gre
 wrong. It just does not have to discover spending itself from a +-1 signal at the end of a
 seventeen-turn game.
 
-The ceiling is greedy, by construction, and that is the point. Greedy is the gate; a clone that
-matches it starts the search at the bar instead of forty points below it.
+**Plain cloning was not enough, and the measurement that says so is the reason for `--rounds`.**
+Fitting greedy's own games reached 94.4% agreement by type and moved play not at all: 44.6%
+against greedy, where the previous clone scored 44.7%. It was declining 47.5% of the unanswerable
+wins it was offered. Scored on the states each side reaches, the gap is plain -- 79.4% exact on
+greedy's positions against 70.2% on its own, and 69.0% against 51.5% on the decisive ones -- and
+it produced 2.4x as many high-stakes positions per game as greedy did. **It plays itself into
+trouble greedy avoids, and it was never taught what to do there.**
+
+So the rounds are **DAgger**: after each fit, the student plays and greedy is asked what it would
+have done, and those positions join the training set. More of the teacher's own games cannot close
+a gap that only exists off the teacher's path.
 
 **The critic is cloned too, and the first attempt proved why it has to be.** Cloning only the
 actor produced a 45.6% policy that PPO then made WORSE -- 38.4% after half a million steps, 40.2%
@@ -29,8 +38,7 @@ first updates into large gradients in arbitrary directions, and the cloned polic
 before the critic catches up to it.
 
 So the value head is fitted here as well, on the discounted outcome of the game each decision came
-from, from the ACTING seat's point of view. It costs one more pass over data already collected,
-and it is what makes the hand-off to PPO a continuation rather than a restart.
+from, from the ACTING seat's point of view.
 """
 
 from __future__ import annotations
@@ -48,44 +56,24 @@ from aedyn_climb.rl import action_index as ai, agreement, manifest, teacher  # n
 
 RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
 
+#: Rows reserved per game in the aggregate buffer. A game averages ~210 decisions; the headroom
+#: costs memory that is allocated either way and saves a round being truncated by a long game.
+ROWS_PER_GAME = 260
 
-def train(args: argparse.Namespace) -> int:
+
+def _fit(policy, optimiser, data, rows, args, epochs: int, device) -> None:
+    """One stretch of supervised fitting over `rows` of `data`."""
     import torch
     from torch import nn
-    from sb3_contrib import MaskablePPO
-    from stable_baselines3.common.vec_env import DummyVecEnv
 
-    from aedyn_climb.rl.gym_env import make_env
-    from aedyn_climb.rl.policies import baseline_pool
-
-    counts = None if args.bag in ("default", "") else {
-        "fruit": int(args.bag.split("/")[0]), "creature": int(args.bag.split("/")[1])}
-
-    print(f"collecting {args.games} greedy games (tie-break: {args.tie_break}) ...")
-    observations, actions, masks, returns, game_of, margins = teacher.collect(
-        args.games, args.jobs, counts, args.seed, args.gamma, args.tie_break)
+    observations, actions, masks, returns, _game_of, margins = data
     weights = teacher.weights(margins, args.margin_weight)
-    print(f"{len(actions)} decisions from {args.games} games")
-
-    train_rows, test_rows = teacher.split(game_of, args.holdout, args.seed)
-    print(f"{len(train_rows)} to train on, {len(test_rows)} held out "
-          f"({100 * args.holdout:.0f}% of games)")
-
-    envs = DummyVecEnv([make_env(teacher.ordered_pairs(), pool=baseline_pool(args.seed),
-                                 bag_counts=counts, seed=args.seed)])
-    model = MaskablePPO("MlpPolicy", envs, device=args.device, seed=args.seed,
-                        n_steps=args.rollout, batch_size=args.batch, learning_rate=args.lr,
-                        gamma=args.gamma, ent_coef=args.entropy,
-                        policy_kwargs={"net_arch": [512, 512]})
-    policy = model.policy
-    device = model.device
-    optimiser = torch.optim.Adam(policy.parameters(), lr=args.bc_lr)
     loss_fn = nn.CrossEntropyLoss(reduction="none")
     value_loss_fn = nn.MSELoss()
     width = ai.space_size()
-
-    order = train_rows.copy()
-    for epoch in range(args.epochs):
+    order = rows.copy()
+    policy.set_training_mode(True)
+    for epoch in range(epochs):
         np.random.default_rng(epoch).shuffle(order)
         total, correct, seen, value_total = 0.0, 0, 0, 0.0
         for start in range(0, len(order), args.bc_batch):
@@ -107,14 +95,12 @@ def train(args: argparse.Namespace) -> int:
             logits = torch.where(m, logits, torch.full_like(logits, -1e8))
             value_loss = value_loss_fn(values, g)
             # **Weighted by how much the decision mattered.** Plain cross-entropy treats every
-            # decision as equally worth getting right, and they are nothing like equal: a clone at
-            # 94.4% agreement still declined 47.5% of its unanswerable wins, because those were
-            # 0.16% of its decisions and an average cannot see 0.16%. The weight is greedy's own
-            # score margin, so a lethal outweighs a choice between interchangeable Provisions
-            # rather than being drowned by a hundred thousand of them.
+            # decision as equally worth getting right, and they are nothing like equal: a game is
+            # ~200 decisions, one missed lethal loses it, and a thousand arbitrary choices between
+            # interchangeable Provisions lose nothing. The weight is greedy's own score margin.
             actor_loss = (loss_fn(logits, y) * w).sum() / w.sum()
-            # One optimiser over both heads: the critic has to arrive WITH the
-            # actor, or PPO's first updates destroy what was just cloned.
+            # One optimiser over both heads: the critic has to arrive WITH the actor, or PPO's
+            # first updates destroy what was just cloned.
             loss = actor_loss + args.value_weight * value_loss
             optimiser.zero_grad()
             loss.backward()
@@ -125,35 +111,89 @@ def train(args: argparse.Namespace) -> int:
             with torch.no_grad():
                 correct += int((logits.argmax(dim=1) == y).sum())
             seen += len(batch)
-        print(f"  epoch {epoch + 1}/{args.epochs}  loss {total / seen:.4f}  "
-              f"value {value_total / seen:.4f}  "
-              f"train agreement {100 * correct / seen:.1f}%")
+        print(f"    epoch {epoch + 1}/{epochs}  loss {total / seen:.4f}  "
+              f"value {value_total / seen:.4f}  train agreement {100 * correct / seen:.1f}%")
 
-    # The number that counts, on games the network has never seen. The per-epoch figure above is
-    # measured on the batches it just fitted, so it is always the optimistic one.
+
+def _score(policy, data, test_rows, args, device) -> dict:
+    """Held-out agreement, overall and on the decisions that decide games.
+
+    The decisive line is the gate. The aggregate one passed a clone that then declined 47.5% of
+    its unanswerable wins, because those positions were 0.16% of its decisions and an average
+    cannot see 0.16%.
+    """
+    observations, actions, masks, _returns, _game_of, margins = data
     scored = agreement.score(policy, observations[test_rows], actions[test_rows],
                              masks[test_rows], device=device, batch=args.bc_batch)
-    # The decisions that DECIDE games, scored on their own. This is the gate that matters: the
-    # aggregate one passed a clone which then declined 47.5% of the unanswerable wins it was
-    # offered, because those positions were 0.16% of its decisions.
     decisive = test_rows[margins[test_rows] >= args.decisive]
     scored["decisive"] = agreement.score(
         policy, observations[decisive], actions[decisive], masks[decisive],
         device=device, batch=args.bc_batch) if len(decisive) else None
-    print("\nHELD OUT -- the gate:")
-    print(agreement.report(scored))
-    reading = (scored["decisive"] or scored)["exact"]
+    return scored
+
+
+def train(args: argparse.Namespace) -> int:
+    import torch
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    from aedyn_climb.rl.gym_env import make_env
+    from aedyn_climb.rl.policies import baseline_pool
+
+    counts = None if args.bag in ("default", "") else {
+        "fruit": int(args.bag.split("/")[0]), "creature": int(args.bag.split("/")[1])}
+    out = RUNS_DIR / args.run
+    out.mkdir(parents=True, exist_ok=True)
+    checkpoint = out / "final.zip"
+
+    envs = DummyVecEnv([make_env(teacher.ordered_pairs(), pool=baseline_pool(args.seed),
+                                 bag_counts=counts, seed=args.seed)])
+    model = MaskablePPO("MlpPolicy", envs, device=args.device, seed=args.seed,
+                        n_steps=args.rollout, batch_size=args.batch, learning_rate=args.lr,
+                        gamma=args.gamma, ent_coef=args.entropy,
+                        policy_kwargs={"net_arch": [512, 512]})
+    policy, device = model.policy, model.device
+    optimiser = torch.optim.Adam(policy.parameters(), lr=args.bc_lr)
+
+    total_games = args.games + args.dagger_games * max(args.rounds - 1, 0)
+    aggregate = teacher.Aggregate(total_games * ROWS_PER_GAME)
+    scored: dict = {}
+    collected = 0
+
+    for round_number in range(args.rounds):
+        later = round_number > 0
+        games = args.dagger_games if later else args.games
+        driver = str(checkpoint) if later else None
+        who = "the STUDENT, labelled by greedy" if later else f"greedy ({args.tie_break} ties)"
+        print(f"\nROUND {round_number + 1}/{args.rounds} -- {games} games driven by {who}")
+        added = aggregate.add(*teacher.collect(
+            games, args.jobs, counts, args.seed + 100_000 * round_number, args.gamma,
+            args.tie_break, driver=driver, first_game=collected))
+        collected += games
+        print(f"  +{added} decisions, {aggregate.filled} in the set")
+        if added == 0:
+            print("  the buffer is full; stopping rather than fitting the same set twice",
+                  file=sys.stderr)
+            break
+
+        data = aggregate.views()
+        train_rows, test_rows = teacher.split(data[4], args.holdout, args.seed)
+        _fit(policy, optimiser, data, train_rows, args, args.epochs, device)
+        scored = _score(policy, data, test_rows, args, device)
+        print(agreement.report(scored))
+        # Saved every round, because the NEXT round is driven by it.
+        model.save(checkpoint)
+
+    reading = (scored.get("decisive") or scored or {"exact": 0.0})["exact"]
     if reading < args.gate:
         print(f"\n  BELOW THE GATE ({100 * args.gate:.0f}% exact where the margin says it"
               " mattered).\n  A clone that misses the moves which decide games starts PPO below"
               " the bar\n  instead of at it, and no training budget fixes a bad starting point."
               "\n  Saved anyway, so it can be inspected.", file=sys.stderr)
 
-    out = RUNS_DIR / args.run
-    out.mkdir(parents=True, exist_ok=True)
-    model.save(out / "final.zip")
     record = manifest.build(run_id=args.run, kind="behaviour_clone", config={
-        "games": args.games, "decisions": int(len(actions)), "epochs": args.epochs,
+        "games": args.games, "rounds": args.rounds, "dagger_games": args.dagger_games,
+        "decisions": int(aggregate.filled), "epochs": args.epochs,
         "bc_lr": args.bc_lr, "bc_batch": args.bc_batch, "bag": args.bag, "seed": args.seed,
         "teacher": "greedy", "tie_break": args.tie_break, "value_weight": args.value_weight,
         "holdout": args.holdout, "margin_weight": args.margin_weight,
@@ -164,16 +204,26 @@ def train(args: argparse.Namespace) -> int:
     })
     manifest.write(out / "manifest.json", record)
     envs.close()
-    print(f"\nwrote {out / 'final.zip'}")
+    print(f"\nwrote {checkpoint}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", default="cloned")
-    parser.add_argument("--games", type=int, default=3000)
+    parser.add_argument("--games", type=int, default=600,
+                        help="games in round 1, the ones greedy drives")
+    parser.add_argument("--rounds", type=int, default=4,
+                        help="DAgger rounds. Round 1 is greedy's own games; every round after "
+                             "collects the positions the STUDENT reaches and asks greedy for the "
+                             "answer there. Round 1 alone gets high agreement on the teacher's "
+                             "path and does not improve play")
+    parser.add_argument("--dagger-games", type=int, default=200,
+                        help="games per round after the first. Smaller than round 1 because the "
+                             "whole set lives in RAM: budget ~7 GB per thousand games")
     parser.add_argument("--jobs", type=int, default=0)
-    parser.add_argument("--epochs", type=int, default=12)
+    parser.add_argument("--epochs", type=int, default=6,
+                        help="fitting passes per ROUND, not for the whole run")
     parser.add_argument("--bc-lr", type=float, default=3e-4)
     parser.add_argument("--bc-batch", type=int, default=1024)
     parser.add_argument("--value-weight", type=float, default=0.5,

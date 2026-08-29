@@ -48,17 +48,46 @@ def bags_for(pair: tuple[str, str], counts: dict[str, int] | None):
     return tuple(game_setup.starter_bag(cards.card(h)["faction"], counts) for h in pair)
 
 
-def one_game(job: tuple) -> tuple[np.ndarray, ...]:
-    """One teacher-vs-teacher game, as (observations, chosen index, mask, return, margin).
+#: Set once per worker process by `_init_driver`. A torch model cannot be handed to a worker as a
+#: job argument, so it is loaded there from a path -- the same arrangement `eval_agent` uses.
+_DRIVER: dict[str, Any] = {}
 
-    A plain tuple argument rather than keywords because this is what `ProcessPoolExecutor.map`
-    hands a worker.
+
+def _init_driver(model_path: str | None) -> None:
+    if model_path:
+        from sb3_contrib import MaskablePPO
+
+        _DRIVER["model"] = MaskablePPO.load(model_path, device="cpu")
+
+
+def one_game(job: tuple) -> tuple[np.ndarray, ...]:
+    """One game, as (observations, teacher's index, mask, return, margin) per decision.
+
+    **The label is always greedy's answer. Who MOVES is a separate question**, and that separation
+    is the whole of DAgger.
+
+    With no driver, greedy also moves, and the states collected are the ones greedy visits. That
+    is ordinary behaviour cloning, and it has a failure that measurement caught: a clone trained
+    only there agreed with greedy on 79.4% of the teacher's positions and 70.2% of its own, with
+    the decisive ones falling from 69.0% to 51.5%. The moment it errs it is somewhere greedy never
+    went, it has no training signal there, and the errors compound. It also generated 2.4x as many
+    high-stakes positions per game as greedy did -- it plays itself into trouble greedy avoids.
+
+    With a driver, the model moves and greedy is asked what it *would have* done. The states are
+    then the student's own, labelled with the right answer, which is the only way to teach it how
+    to get out of the trouble it uniquely gets into.
+
+    `student_seat` is which seat the model plays; greedy plays the other, because that is the
+    matchup every evaluation runs and therefore the distribution worth collecting. Decisions are
+    recorded for BOTH seats: a position reached in a student-vs-greedy game is on-distribution
+    whoever is to act in it.
     """
-    number, pair, seed, bags, gamma, tie_break = job
+    number, pair, seed, bags, gamma, tie_break, student_seat = job
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
                        bags=None if bags is None else tuple(list(b) for b in bags))
     match = Match(setup)
     bots = (GreedyBot(seed * 2, tie_break), GreedyBot(seed * 2 + 1, tie_break))
+    driver = _DRIVER.get("model") if student_seat is not None else None
     rows_obs, rows_act, rows_mask, rows_player, rows_margin = [], [], [], [], []
     while not match.over and match.actions_taken < ACTION_LIMIT:
         player = match.player_to_act()
@@ -74,12 +103,17 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
         mask = np.zeros(ai.space_size(), dtype=bool)
         for offered in table:
             mask[offered] = True
-        rows_obs.append(obs.encode(view).astype(np.float32))
+        encoded = obs.encode(view).astype(np.float32)
+        rows_obs.append(encoded)
         rows_act.append(index)
         rows_mask.append(np.packbits(mask))
         rows_player.append(player)
         rows_margin.append(margin)
-        match.step_envelope(envelope)
+        if driver is not None and player == student_seat:
+            took, _ = driver.predict(encoded, action_masks=mask, deterministic=True)
+            match.step(int(took))
+        else:
+            match.step_envelope(envelope)
     if not rows_obs:
         return _empty()
 
@@ -112,31 +146,39 @@ def _returns(players: list[int], winner: int | None, gamma: float) -> np.ndarray
 
 
 def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
-            gamma: float, tie_break: str = "first",
-            log: Any = sys.stderr) -> tuple[np.ndarray, ...]:
-    """Every decision from `games` teacher games, as one array each.
+            gamma: float, tie_break: str = "first", log: Any = sys.stderr,
+            driver: str | None = None, first_game: int = 0) -> tuple[np.ndarray, ...]:
+    """Every decision from `games` games, as one array each.
 
     Returns `(observations, actions, masks, returns, game_of, margins)`. All of it is held in RAM,
     which is the binding constraint on this machine rather than time: an observation is 8,259
     floats and a game is ~210 decisions, so a thousand games is about 7 GB and the concatenation
     briefly needs twice that. Raise the game count with that arithmetic in hand.
+
+    `driver` is a checkpoint path. With one, the model plays one seat and greedy the other, and
+    the seat alternates by game number so neither side of the board is over-represented -- the
+    same reason `eval_agent` swaps seats. Without one, greedy plays both.
+
+    `first_game` offsets the game numbering so a later DAgger round does not reuse ids the first
+    round already spent; the held-out split keys on them.
     """
     from concurrent.futures import ProcessPoolExecutor
 
     pairs = ordered_pairs()
     work = [(n, list(pairs[n % len(pairs)]), seed + n,
              None if counts is None else [list(b) for b in bags_for(pairs[n % len(pairs)], counts)],
-             gamma, tie_break)
+             gamma, tie_break, (n % 2) if driver else None)
             for n in range(games)]
     kept: list[list[np.ndarray]] = [[] for _ in range(6)]
     started = time.time()
     done = 0
-    with ProcessPoolExecutor(max_workers=jobs) as pool:
+    with ProcessPoolExecutor(max_workers=jobs, initializer=_init_driver,
+                             initargs=(driver,)) as pool:
         for number, result in enumerate(pool.map(one_game, work, chunksize=4)):
             if len(result[1]):
                 for slot, array in enumerate(result):
                     kept[slot].append(array)
-                kept[5].append(np.full(len(result[1]), number, dtype=np.int32))
+                kept[5].append(np.full(len(result[1]), first_game + number, dtype=np.int32))
             done += 1
             if done % 200 == 0 and log is not None:
                 rows = sum(len(c) for c in kept[1])
@@ -145,6 +187,52 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
     observations, actions, masks, returns, margins, game_of = (
         np.concatenate(chunk) if chunk else np.zeros(0) for chunk in kept)
     return observations, actions, masks, returns, game_of, margins
+
+
+class Aggregate:
+    """The growing DAgger dataset, in a buffer big enough for every round from the start.
+
+    Not a list of arrays and not repeated `np.concatenate`, and the reason is arithmetic rather
+    than taste. An observation is 8,259 float32 -- 33 KB -- so a thousand games is 7 GB, and
+    concatenating a new round onto an existing set needs BOTH copies alive at once. On a machine
+    with 17 GB free that caps aggregation at about one round. Sized once and filled in place, the
+    peak is the buffer plus the round being added.
+
+    Rows past `filled` are untouched memory; every accessor returns a view of the used part, so
+    nothing downstream sees the spare capacity.
+    """
+
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        self.filled = 0
+        self.observations = np.empty((capacity, obs.size()), dtype=np.float32)
+        self.actions = np.empty(capacity, dtype=np.int64)
+        self.masks = np.empty((capacity, (ai.space_size() + 7) // 8), dtype=np.uint8)
+        self.returns = np.empty(capacity, dtype=np.float32)
+        self.game_of = np.empty(capacity, dtype=np.int32)
+        self.margins = np.empty(capacity, dtype=np.float32)
+
+    def add(self, observations, actions, masks, returns, game_of, margins) -> int:
+        """Copy one round in. Returns how many rows were taken -- fewer than offered when the
+        buffer is full, which is reported rather than raised: a round that overflows still leaves
+        a usable dataset, and losing the tail of it is better than losing the run."""
+        room = min(len(actions), self.capacity - self.filled)
+        if room <= 0:
+            return 0
+        end = self.filled + room
+        self.observations[self.filled:end] = observations[:room]
+        self.actions[self.filled:end] = actions[:room]
+        self.masks[self.filled:end] = masks[:room]
+        self.returns[self.filled:end] = returns[:room]
+        self.game_of[self.filled:end] = game_of[:room]
+        self.margins[self.filled:end] = margins[:room]
+        self.filled = end
+        return room
+
+    def views(self) -> tuple[np.ndarray, ...]:
+        n = self.filled
+        return (self.observations[:n], self.actions[:n], self.masks[:n],
+                self.returns[:n], self.game_of[:n], self.margins[:n])
 
 
 def weights(margins: np.ndarray, strength: float) -> np.ndarray:
