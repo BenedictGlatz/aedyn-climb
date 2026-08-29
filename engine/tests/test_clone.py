@@ -19,7 +19,7 @@ import pytest
 from aedyn_climb import setup as game_setup
 from aedyn_climb.bots.greedy_bot import GreedyBot
 from aedyn_climb.bots.match import MatchSetup
-from aedyn_climb.rl import action_index as ai, agreement, teacher
+from aedyn_climb.rl import action_index as ai, agreement, dataset, teacher
 from aedyn_climb.rl.env import Match
 
 
@@ -206,7 +206,7 @@ def test_the_aggregate_grows_in_place_rather_than_by_concatenation() -> None:
     """Arithmetic, not taste. An observation is 8,259 float32, so a thousand games is ~7 GB and
     `np.concatenate` needs both copies alive at once -- which caps aggregation at about one round
     on a 34 GB machine. Sized once and filled, the peak is the buffer plus the round."""
-    store = teacher.Aggregate(capacity=10)
+    store = dataset.Aggregate(capacity=10)
 
     assert store.add(*_rows(4)) == 4
     assert store.add(*_rows(4)) == 4
@@ -218,7 +218,7 @@ def test_the_aggregate_grows_in_place_rather_than_by_concatenation() -> None:
 def test_an_overflowing_round_is_truncated_rather_than_lost() -> None:
     """A round that does not fit still leaves a usable dataset. Raising here would throw away
     every round already collected, which costs far more than the tail does."""
-    store = teacher.Aggregate(capacity=3)
+    store = dataset.Aggregate(capacity=3)
 
     assert store.add(*_rows(5)) == 3, "takes what fits"
     assert store.add(*_rows(5)) == 0, "and says so when nothing does"
@@ -256,7 +256,7 @@ def test_a_disk_backed_aggregate_reads_back_what_was_written(tmp_path) -> None:
     """The memmap path exists to lift the ceiling from ~1,100 games to whatever the disk holds, so
     the thing worth asserting is that it is still the same dataset afterwards -- a buffer that
     silently loses rows would be worse than the RAM cap it replaces."""
-    store = teacher.Aggregate(capacity=6, path=tmp_path / "obs.f32")
+    store = dataset.Aggregate(capacity=6, path=tmp_path / "obs.f32")
 
     assert store.add(*_rows(4)) == 4
     observations, actions = store.views()[0], store.views()[1]

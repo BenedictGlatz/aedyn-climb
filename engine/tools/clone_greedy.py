@@ -52,7 +52,9 @@ sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
 import numpy as np  # noqa: E402
 
-from aedyn_climb.rl import action_index as ai, agreement, manifest, teacher  # noqa: E402
+from aedyn_climb.rl import (  # noqa: E402
+    action_index as ai, agreement, dataset, manifest, teacher,
+)
 
 RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
 
@@ -160,7 +162,7 @@ def train(args: argparse.Namespace) -> int:
     total_games = args.games + args.dagger_games * max(args.rounds - 1, 0)
     scratch = (RUNS_DIR / args.run / "observations.raw") if args.memmap else None
     store = np.float16 if args.half else np.float32
-    aggregate = teacher.Aggregate(total_games * ROWS_PER_GAME, path=scratch, dtype=store)
+    aggregate = dataset.Aggregate(total_games * ROWS_PER_GAME, path=scratch, dtype=store)
     gigabytes = total_games * ROWS_PER_GAME * 8259 * np.dtype(store).itemsize / 1e9
     print(f"observations: {'disk ' + str(scratch) if scratch else 'RAM'}, "
           f"{np.dtype(store).name}, {gigabytes:.1f} GB")

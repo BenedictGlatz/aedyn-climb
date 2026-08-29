@@ -37,6 +37,10 @@ from .env import Match
 #: takes, so it only ever fires on a loop.
 ACTION_LIMIT = 3000
 
+#: Worker cap while a model is driving. Each worker holds its own copy of the checkpoint, so this
+#: is a memory bound rather than a throughput one -- see the note in `collect`.
+DRIVEN_WORKERS = 6
+
 
 def ordered_pairs() -> list[tuple[str, str]]:
     harvesters = game_setup.playable_harvesters()
@@ -168,7 +172,13 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
     kept: list[list[np.ndarray]] = [[] for _ in range(6)]
     started = time.time()
     done = 0
-    with ProcessPoolExecutor(max_workers=jobs, initializer=_init_driver,
+    # **Fewer workers when there is a driver**, because each one loads its own copy of the
+    # checkpoint. Sixteen of those alongside a ten-gigabyte aggregate is what killed the dagger2
+    # run at round five with a BrokenProcessPool -- a worker was OOM-killed and took the pool with
+    # it, four rounds in. The collection is engine-bound anyway, so the workers given up here cost
+    # little; a run that dies costs everything before it.
+    workers = min(jobs, DRIVEN_WORKERS) if driver else jobs
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init_driver,
                              initargs=(driver,)) as pool:
         for number, result in enumerate(pool.map(one_game, work, chunksize=4)):
             if len(result[1]):
@@ -183,80 +193,6 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
     observations, actions, masks, returns, margins, game_of = (
         np.concatenate(chunk) if chunk else np.zeros(0) for chunk in kept)
     return observations, actions, masks, returns, game_of, margins
-
-
-class Aggregate:
-    """The growing DAgger dataset, in a buffer big enough for every round from the start.
-
-    Not a list of arrays and not repeated `np.concatenate`, and the reason is arithmetic rather
-    than taste. An observation is 8,259 float32 -- 33 KB -- so a thousand games is 7 GB, and
-    concatenating a new round onto an existing set needs BOTH copies alive at once. On a machine
-    with 17 GB free that caps aggregation at about one round. Sized once and filled in place, the
-    peak is the buffer plus the round being added.
-
-    **`dtype=np.float16` is the cheap way to raise the cap**, and it is the one to reach for first.
-    Every plane the encoder produces is scaled to roughly 0..1 on purpose, and half precision
-    carries about three decimal digits there -- far more than a feature like `damage / 10` means.
-    It halves the row to 16.5 KB and so doubles the games that fit, for a rounding error nothing
-    downstream can detect.
-
-    **`path` puts the observations in a file instead**, lifting the cap to whatever the disk holds.
-    That one is NOT cheap: fitting reads shuffled batches, so an epoch becomes a pass of random
-    33 KB reads across the whole file. At 2,500 games that is 20 GB of random reads per epoch, and
-    it is the wrong lever unless half precision has already run out.
-
-    Rows past `filled` are untouched; every accessor returns a view of the used part, so nothing
-    downstream sees the spare capacity.
-    """
-
-    def __init__(self, capacity: int, path: Path | None = None,
-                 dtype: Any = np.float32) -> None:
-        self.capacity = capacity
-        self.filled = 0
-        self.path = path
-        self.dtype = dtype
-        # Only the observations are worth putting on disk: at 8,259 float32 they are 33 KB a row
-        # and everything else here is tens of bytes. A thousand games is 7 GB of observations and
-        # under 300 MB of everything else, so backing the rest would buy nothing and cost the
-        # speed of having it resident.
-        if path is not None:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            self.observations = np.memmap(path, dtype=dtype, mode="w+",
-                                          shape=(capacity, obs.size()))
-        else:
-            self.observations = np.empty((capacity, obs.size()), dtype=dtype)
-        self.actions = np.empty(capacity, dtype=np.int64)
-        self.masks = np.empty((capacity, (ai.space_size() + 7) // 8), dtype=np.uint8)
-        self.returns = np.empty(capacity, dtype=np.float32)
-        self.game_of = np.empty(capacity, dtype=np.int32)
-        self.margins = np.empty(capacity, dtype=np.float32)
-
-    def add(self, observations, actions, masks, returns, game_of, margins) -> int:
-        """Copy one round in. Returns how many rows were taken -- fewer than offered when the
-        buffer is full, which is reported rather than raised: a round that overflows still leaves
-        a usable dataset, and losing the tail of it is better than losing the run."""
-        room = min(len(actions), self.capacity - self.filled)
-        if room <= 0:
-            return 0
-        end = self.filled + room
-        self.observations[self.filled:end] = observations[:room]
-        self.actions[self.filled:end] = actions[:room]
-        self.masks[self.filled:end] = masks[:room]
-        self.returns[self.filled:end] = returns[:room]
-        self.game_of[self.filled:end] = game_of[:room]
-        self.margins[self.filled:end] = margins[:room]
-        self.filled = end
-        return room
-
-    def views(self) -> tuple[np.ndarray, ...]:
-        n = self.filled
-        return (self.observations[:n], self.actions[:n], self.masks[:n],
-                self.returns[:n], self.game_of[:n], self.margins[:n])
-
-    def close(self) -> None:
-        """Flush a disk-backed buffer and let go of the file. A no-op in memory."""
-        if self.path is not None:
-            self.observations.flush()
 
 
 def weights(margins: np.ndarray, strength: float) -> np.ndarray:
