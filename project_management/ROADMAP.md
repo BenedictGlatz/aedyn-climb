@@ -2082,6 +2082,45 @@ batch-of-one inference in sixteen worker processes beats one GPU doing a round t
       and its measurement says the set is short of *interaction* rather than of synergy: 41% of
       cards are on the engine rung and only 10% can act on the opponent's turn.
 
+### Phase 7: four clones, one win rate, and the measurement that explained it
+
+The gate has still not cleared, and the reason turned out to be a measurement error rather than a
+training one. Four behaviour clones were built on the way:
+
+| clone | held-out agreement | missed lethals | vs greedy |
+|---|---|---|---|
+| `cloned3` plain | 49.9% exact | -- | 44.7% |
+| `cloned4` deterministic teacher | 84.4% exact, 94.4% type | 47.5% | 44.6% |
+| `cloned5` margin-weighted loss | 83.5% exact | 44.0% | 43.9% |
+| `dagger1` five DAgger rounds | ~90% exact | 38.8% | 44.4% |
+
+Imitation roughly doubled, missed lethals fell by a fifth, and buying went from **10.1 cards a
+game to 11.8 against greedy's 11.4** -- the economic gap that motivated cloning at all is closed.
+The win rate did not move once.
+
+**The flat line is the finding.** Every gate scored agreement on GREEDY's positions, and a clone is
+not played there. Measured under both drivers, the same checkpoint reads 79.4% exact on the
+teacher's positions and 70.2% on its own, decisive falling 69.0% to 51.5% -- and it reaches 2.4x
+as many high-stakes positions per game as greedy does. It plays itself into trouble greedy avoids
+and was never taught what to do there. That is distribution shift, and it is why three successive
+fixes each improved the number being watched and none improved the play.
+
+**Calibrated, so the reading is quantitative.** Corrupting greedy with a known error rate, against
+ordinary greedy, over 432 games a point: 0% error wins 59.8%, 2% 52.9%, 5% 55.3%, 10% 55.3%, 20%
+**44.4%**. Level to 10%, then a cliff. `dagger1` plays a non-greedy move 19% of the time on its own
+trajectories and scores 44.4% -- exactly on the curve. All four clones were sitting on the same
+shelf and no aggregate agreement score could tell them apart.
+
+So the target is no longer "higher agreement". It is **student-driven error below 10%**, worth
+about eleven points, and `engine/tools/measure_clone.py` reports it in minutes rather than the hour
+an evaluation costs.
+
+**And the ceiling is now known.** greedy with a deterministic tie-break beats ordinary greedy
+55.3%, and a flawless copy of it scores 59.8%. Cloning tops out there by construction, so the 60%
+gate is exactly the point at which PPO has to start doing real work rather than catching up.
+
+---
+
 ### Handed up from Phase 4, because they need a player rather than a bot
 
 Phase 4 could not answer these and said so rather than answering them badly. Each needs an agent
