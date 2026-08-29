@@ -198,3 +198,42 @@ def test_no_harvester_ever_reaches_a_pile_across_many_games() -> None:
                 continue
             assert instance["zone"] == "field", (
                 f"{iid} ({instance['card_id']}) ended in {instance['zone']}")
+
+
+# --- Q64: a mutual kill is a loss for the player who swung ---------------------------------------
+
+
+def test_a_mutual_harvester_kill_is_a_loss_for_the_player_who_swung() -> None:
+    """Both Harvesters at 0 HP in one exchange, and the win goes to the player who was NOT active.
+
+    Dan rather than Bronn because retaliation needs the two to be in range of *each other*, and
+    Bronn's pattern has no direction whose opposite it also covers -- two Bronns can never trade.
+    Dan reaches E and W, so a Dan mirror standing side by side is the ordinary shape of this.
+    """
+    state = boards.scenario(harvesters=("dan", "dan"),
+                            harvester_tiles=((2, 3), (3, 3)), active=0)
+    mine, theirs = st.harvester(state, 0), st.harvester(state, 1)
+    for harvester in (mine, theirs):
+        st.instance(state, harvester)["damage"] = effective.stats(state, harvester)["hp"] - 1
+
+    ready = boards.begin(state, "strike")
+    struck = boards.settle(ac.apply(ready, boards.action(ready, type="STRIKE",
+                                                         attacker=mine, target=theirs)))
+
+    assert effective.remaining_hp(struck, mine) <= 0, "the retaliation killed the attacker too"
+    assert effective.remaining_hp(struck, theirs) <= 0
+    assert struck["winner"] == 1, "the aggressor loses the trade they chose to start"
+
+
+def test_the_mutual_kill_tiebreak_reads_the_active_player_not_the_attacker() -> None:
+    """Worded about the active player on purpose (Q64). A defender's `PERMANENT` row can be what
+    takes the last point off the active player's Harvester, and there is no attacker to blame in
+    that case -- but the player whose turn it is still chose to enter the position.
+    """
+    for active in (0, 1):
+        state = boards.scenario(harvesters=("dan", "dan"), active=active)
+        for player in (0, 1):
+            st.instance(state, st.harvester(state, player))["damage"] = 99
+
+        checks.run(state)
+        assert state["winner"] == 1 - active

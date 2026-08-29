@@ -29,6 +29,7 @@ import json
 import logging
 from typing import Any
 
+from . import presence
 from .bot_seat import BotSeat, policy_names, seats_for
 from .session import SEATS, Session, envelope, error
 
@@ -62,16 +63,34 @@ class Table:
         #: without being told to -- the only things this dict is consulted for are refusing a
         #: JOIN and asking whether anybody owes a move.
         self.bots: dict[int, BotSeat] = dict(bots or {})
+        #: What was last announced, so an answer that has not changed is not sent again. A client
+        #: re-JOINing a seat it already holds is a resync, not news. Read and written by
+        #: `presence.py`, which is why it is not underscored.
+        self.announced: list[str] | None = None
 
     def seats_of(self, connection: Any) -> list[int]:
         return [seat for seat, held in self.watchers.items() if held is connection]
+
+    # --- who is sitting where -------------------------------------------------------------
+    #
+    # Thin wrappers over `presence.py`, which owns the words and the sending. Kept as methods
+    # because a table is what everything else here holds a reference to.
+
+    def seat_map(self) -> list[str]:
+        return presence.seat_map(self)
+
+    def presence_message(self) -> Message:
+        return presence.message(self)
+
+    async def announce_seats(self, force: bool = False) -> None:
+        await presence.announce(self, force)
 
     async def run_bots(self, sender: Any) -> None:
         """Let every bot seat that has the move take it, and tell the humans where that leaves
         things.
 
         Called after every frame, because any frame can hand a bot the move -- an ACT that ends a
-        turn, a NEW_GAME that starts one with the bot going first, or a SET_BAG that re-deals
+        turn, a NEW_GAME that starts one with the bot going first, or a SET_LOADOUT that re-deals
         into either.
         """
         for bot in list(self.bots.values()):
@@ -114,6 +133,10 @@ async def handle_connection(connection: Any, table: Table) -> None:
     # registered in Phase 6 an opponent without a line of the client changing.
     await connection.send(json.dumps(envelope({"type": "SERVER_INFO",
                                                "policies": policy_names()})))
+    # And where everybody is sitting, addressed to this connection alone rather than announced --
+    # nothing has changed yet, so `announce_seats` would correctly say nothing, and a host that
+    # opened onto an empty table would have no answer to draw its waiting screen from.
+    await connection.send(json.dumps(table.presence_message()))
     try:
         async for raw in connection:
             try:
@@ -131,11 +154,19 @@ async def handle_connection(connection: Any, table: Table) -> None:
             _claim_joins(connection, table, frame, outgoing)
             _reseat_bots(table, seat, frame, outgoing)
             await table.deliver(connection, outgoing)
+            # After the seats may have moved -- a JOIN that filled one, or a NEW_GAME that handed
+            # one to a policy -- and after the STATE, so a client that is about to be told the game
+            # changed hears who it changed for second rather than first.
+            await table.announce_seats()
             await table.run_bots(connection)
     except ConnectionClosed:
         log.info("client left without a close frame; freeing its seats")
     finally:
         table.release(connection)
+        # A seat going empty is news to whoever is left, and this is the only place that learns it.
+        # `finally` in an `async def` may await; the leaving connection has just been released, so
+        # it is skipped rather than written to.
+        await table.announce_seats()
 
 
 def _refuse(table: Table, seat: int | None, frame: Message) -> Message | None:

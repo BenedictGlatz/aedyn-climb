@@ -42,6 +42,10 @@ VOCABULARIES: list[tuple[str, str, str]] = [
     # Added with Phase 5. The client speaks the wire protocol, so it needs the four words that
     # can appear on a frame -- and needs them from the registry rather than typed out twice.
     ("message_type", "MessageType", "MESSAGE_TYPE_NAMES"),
+    # Added with protocol 2.9. The client draws a lobby now, so "who is sitting there" is a word on
+    # the wire -- and "empty" has to be tellable from "a bot took that seat", which a boolean could
+    # not have said.
+    ("seat_occupant", "SeatOccupant", "SEAT_OCCUPANT_NAMES"),
 ]
 
 HEADER = '''## Protocol constants for Aedyn Climb.

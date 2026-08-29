@@ -7,9 +7,11 @@ and there are three parts to it:
 * **frame N is the position after N actions.** Checked against `game.replay(seed, log[:n])`, which
   is hard rule 3's own primitive rather than a second walk of the log written here to agree with
   the first;
-* **every frame is redacted to one seat.** A replay showing the opponent's hand would make the
-  agent look like it played with information it never had, which is precisely the thing a replay
-  is being read to judge;
+* **a recording hides nothing, and `--hidden` still hides the right things.** A replay is watched
+  rather than played, so both hands are on the wire and a game no longer has to be recorded twice
+  to be followed from both sides. The seat-redacted recording remains, because it answers the
+  narrower question -- what the agent did WITH WHAT IT COULD SEE -- and a leak there would make it
+  look like it played on information it never had;
 * **`legal` is empty in every frame**, because that is what makes the board unclickable while
   watching, without a mode having been invented to say so.
 """
@@ -33,7 +35,8 @@ SEED = 7
 SETUP = MatchSetup(SEED, ("ember", "tharo"))
 
 
-def _recorded(seat: int = 0):
+def _recorded(seat: int | None = None):
+    """`seat=None` is a full recording -- the default, and what `make_replay.py` writes."""
     record = play_match(SETUP, (GreedyBot(SEED * 2), GreedyBot(SEED * 2 + 1)), keep_log=True)
     log = record.log or []
     return log, frames(SETUP, log, seat)
@@ -52,16 +55,33 @@ def test_each_frame_is_the_position_after_that_many_actions() -> None:
     # Every frame would be slow on a long game and proves nothing extra; the ends and a spread
     # through the middle are where an off-by-one lives.
     for index in {0, 1, 2, len(log) // 3, len(log) // 2, len(log) - 1, len(log)} - {-1}:
-        expected = game.view(game.replay(SEED, log[:index], SETUP.harvesters), 0)
+        expected = game.spectate(game.replay(SEED, log[:index], SETUP.harvesters))
         assert built[index]["state"] == expected, f"frame {index} is not the position after {index}"
 
 
-def test_a_frame_is_one_seat_s_view_and_offers_nothing() -> None:
-    log, built = _recorded(seat=1)
-    assert built[-1]["state"]["perspective"] == 1
+def test_a_recording_shows_both_hands_and_offers_nothing() -> None:
+    """The whole game, because a spectator is making no decisions with what they can see -- which
+    is what stops a replay having to be recorded once per seat and watched twice."""
+    log, built = _recorded()
+    assert built[-1]["state"]["perspective"] == "god"
     assert all(frame["legal"] == [] for frame in built), "a replay must offer no action"
     assert all(frame["blocked"] == [] for frame in built)
-    # Seat 1's view of seat 0's hand is hidden, and a replay must not undo that.
+    # Both hands are lists of instance ids rather than a `{hidden, count}`, at a point in the game
+    # where both players are holding something.
+    middle = built[len(log) // 2]["state"]
+    for seat in (0, 1):
+        hand = middle["players"][seat]["hand"]
+        assert isinstance(hand, list), f"seat {seat}'s hand is hidden in a full recording: {hand!r}"
+    # A price is a fact about a buyer and a spectator is not one. `state.json` forbids the field
+    # here, so a recording that carried it would be a document the client is never served.
+    assert "prices" not in middle
+
+
+def test_hidden_still_records_one_seat_s_view() -> None:
+    """The narrower recording is still available and still redacts, since the question it answers
+    -- what could this seat SEE -- is destroyed by a leak."""
+    log, built = _recorded(seat=1)
+    assert built[-1]["state"]["perspective"] == 1
     hand = built[len(log) // 2]["state"]["players"][0]["hand"]
     assert isinstance(hand, dict) and "hidden" in hand, f"seat 0's hand leaked: {hand!r}"
 
@@ -86,6 +106,9 @@ def test_a_recording_is_named_after_the_matchup() -> None:
     other = MatchSetup(SEED, ("bronn", "dalora"))
     assert replay_name(other, 0) != replay_name(SETUP, 0), "same seed, different matchup, one file"
     assert replay_name(SETUP, 1) != replay_name(SETUP, 0), "the two views are two files"
+    # A full recording is not seat 0's view, and a name saying so would let the two overwrite
+    # each other -- the very thing this naming scheme was introduced to stop.
+    assert replay_name(SETUP, None) == "ember_vs_tharo_seed7_full.json"
 
 
 def test_a_recording_from_a_sweep_says_which_game_of_it_that_was(tmp_path: Path) -> None:
@@ -132,5 +155,7 @@ def test_the_header_carries_a_policy_per_seat(tmp_path: Path) -> None:
                  "--turn-cap", "4", "-o", str(out)]) == 0
     document = json.loads(out.read_text(encoding="utf-8"))
     assert document["policies"] == ["random", "random"]
+    # Null rather than a seat: this recording hides nothing, and the viewer says so on opening.
+    assert document["seat"] is None
     # Absent rather than a made-up `#1 of 1`: this game is not the nth of any run.
     assert document["source"] is None

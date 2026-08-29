@@ -9,7 +9,7 @@ widens the pool.
 So the pool is **generated into the client's bundle by the engine**, and this runs the real client
 to ask what it thinks. Two claims:
 
-* the SET_BAG frame the client builds validates against `message.json`, envelope and all;
+* the SET_LOADOUT frame the client builds validates against `message.json`, envelope and all;
 * `Cards.starter_pool` and `Cards.bag_size()` are `setup.starter_pool` and `setup.BAG_SIZE`.
 
 Skipped where Godot is not on PATH, the same as the other GDScript-side checks.
@@ -33,7 +33,7 @@ CHECK_SCRIPT = "res://tests/bag_check.gd"
 
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
-from aedyn_climb import setup  # noqa: E402
+from aedyn_climb import cards, setup  # noqa: E402
 
 FACTIONS = ("forest", "mountain", "valley", "water")
 
@@ -98,3 +98,54 @@ def test_the_bag_the_client_builds_is_one_the_engine_accepts(answer) -> None:
     broken to a player and correct to every other test here."""
     bag = answer["frame"]["message"]["bag"]
     assert setup.check_bag("valley", bag) is None, bag
+
+
+def test_the_loadout_the_client_builds_pairs_the_bag_with_its_own_harvester(answer) -> None:
+    """2.9's point: the bag is checked against the Harvester in the same message, so a frame whose
+    two halves disagreed would be one the engine refuses however good the bag is on its own."""
+    message = answer["frame"]["message"]
+    harvester = message["harvester"]
+    assert harvester in setup.playable_harvesters()
+    assert setup.check_bag(cards.card(harvester)["faction"], message["bag"]) is None
+
+
+def test_the_shelf_is_every_starter_card_the_engine_has(answer) -> None:
+    """The bag screen draws the whole starter shelf rather than one landscape's corner of it.
+
+    It has to be the union of the engine's own pools and nothing else: a shelf built by filtering
+    on ``source == "starter"`` would be a second copy of the rule, and it would put a card the
+    engine has stopped offering back on the screen."""
+    union = sorted({card for faction in FACTIONS for card in setup.starter_pool(faction)})
+    assert answer["shelf"] == union
+
+
+def test_the_red_mark_is_exactly_the_biome_rule(answer) -> None:
+    """**The claim the marking exists to make.** A starter card is drawn red when the chosen
+    Harvester may not pack it, and "may not pack it" is membership of ``setup.starter_pool`` --
+    not a comparison of the card's ``faction`` against the Harvester's.
+
+    The two agree today, which is exactly why this is worth pinning: the day a pool holds a card
+    of another landscape -- a neutral Provisions, a card Q27 shares between two biomes -- a client
+    marking on ``faction`` would paint it red and refuse a bag the engine would have accepted."""
+    for faction in FACTIONS:
+        pool = setup.starter_pool(faction)
+        assert answer["viable"][faction] == sorted(pool), faction
+        assert answer["marked"][faction] == sorted(
+            set(answer["shelf"]) - set(pool)), faction
+
+
+def test_a_marked_bag_is_one_the_engine_refuses(answer) -> None:
+    """The other half: the screen locks Deal on a bag holding a marked card, and it must be
+    locking it on a bag the engine would really have refused. Ten copies of somebody else's
+    starter card is the smallest bag that is the right SIZE and still illegal, which is the case
+    the size counter alone cannot catch."""
+    for faction in FACTIONS:
+        stray = answer["marked"][faction][0]
+        assert setup.check_bag(faction, [stray] * setup.BAG_SIZE) is not None, faction
+
+
+def test_the_copy_ceiling_is_the_bag_size(answer) -> None:
+    """The steppers clamp to it. No starter card has a tighter limit today -- a bag of ten
+    Provisions is legal -- so the ceiling is the bag, and a smaller number in GDScript would be a
+    limit the rules do not have."""
+    assert answer["max_copies"] == setup.BAG_SIZE

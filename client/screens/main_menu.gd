@@ -29,9 +29,7 @@ const ENTRIES: Array[Dictionary] = [
 	{"entry": QUIT, "key": "ui.menu.quit"},
 ]
 
-const BACKDROP := Color(0.03, 0.05, 0.07, 1.0)
-const TITLE := Color(0.92, 0.96, 1.0)
-const FOOTNOTE := Color(0.42, 0.50, 0.58)
+const TITLE_SIZE := 64
 const GAP := 18
 
 
@@ -56,7 +54,7 @@ func entries() -> PackedStringArray:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)
+	draw_rect(Rect2(Vector2.ZERO, size), Palette.GROUND)
 
 
 func _build() -> void:
@@ -68,16 +66,18 @@ func _build() -> void:
 
 	var title := Label.new()
 	title.text = tr("ui.menu.title")
-	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", TITLE)
+	title.add_theme_font_size_override("font_size", TITLE_SIZE)
+	title.add_theme_color_override("font_color", Palette.INK)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 
+	# `Pill` rather than `StepChip`: a StepChip is a place in a TURN and wears a pip that says "the
+	# turn is here", which is a game state a menu button does not have. See the note on `Pill`.
 	for record in ENTRIES:
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		column.add_child(row)
-		row.add_child(StepChip.button(tr(str(record["key"])),
+		row.add_child(Pill.button(tr(str(record["key"])),
 			chosen.emit.bind(str(record["entry"]))))
 
 	# The contract version, in the corner. A playtester reporting a bug is reporting it against a
@@ -85,6 +85,6 @@ func _build() -> void:
 	var version := Label.new()
 	version.text = "protocol %s" % Protocol.PROTOCOL_VERSION
 	version.add_theme_font_size_override("font_size", 15)
-	version.add_theme_color_override("font_color", FOOTNOTE)
+	version.add_theme_color_override("font_color", Palette.INK_FAINT)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(version)

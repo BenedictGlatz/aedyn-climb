@@ -140,14 +140,19 @@ def _cards(connection: sqlite3.Connection, run_id: str) -> list[str]:
            "**Read `vs peers`, not `win / bought`.** Win rate given bought tracks *cost* almost",
            "exactly, because a player who can afford an expensive card late was already winning —",
            "the purchase is a symptom of the lead rather than its cause. `vs peers` recentres each",
-           "card on the median for its own printed cost.", "",
+           "card on the median for its own printed cost. The table is sorted by `win / bought`;",
+           "read down the `vs peers` column to judge it.", "",
            "Median `win / bought` per cost in this run: "
            + ", ".join(f"**{cost}** → {100 * value:.0f}%" for cost, value in sorted(baselines.items())),
            "",
            "| card | cost | faction | seen | buys | per match | cross | opened | contested "
            "| median turn | win / bought | vs peers | games | 95% |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    for card_id, row in sorted(rows.items(), key=lambda kv: -adjusted[kv[0]]):
+    # Sorted by raw `win / bought`, which is the ordering asked for at the table -- `vs peers` is
+    # still the column to JUDGE on, and the note above says so. Ordering and reading are separate
+    # jobs: the sort answers "which cards won most when bought", the column answers "is that a
+    # problem or is it just the cost".
+    for card_id, row in sorted(rows.items(), key=lambda kv: -(kv[1]["rate"].rate or -1.0)):
         rate = row["rate"]
         per = "-" if row["buy_rate"] is None else f"{row['buy_rate']:.2f}"
         cross = "-" if not row["bought"] else f"{100 * row['cross'] / row['bought']:.0f}%"

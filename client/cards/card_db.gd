@@ -165,3 +165,40 @@ func harvesters() -> PackedStringArray:
 ## holds, and to open the bag screen on a bag that is really the default rather than merely legal.
 func default_bag(faction: String) -> PackedStringArray:
 	return PackedStringArray(_default_bags.get(faction, []))
+
+
+## Every starter card in the set, whatever biome it belongs to -- **the union of the engine's own
+## pools**, sorted, and never a filter on `source == "starter"`.
+##
+## The bag screen needs this because it shows the WHOLE starter shelf and marks the cards this
+## Harvester may not pack, rather than hiding them. Hiding them was the old screen, and it left a
+## player unable to see that the restriction existed at all -- so the biome rule read as "there are
+## only two starter cards" instead of "these are yours and those are somebody else's".
+##
+## Derived from `_starter_pools` alone, so it is still the engine's answer: a card the engine stops
+## putting in any pool leaves this list on the next `gen_card_data.py`, and Q27 widening a pool
+## widens this without a line of GDScript changing.
+func starter_cards() -> PackedStringArray:
+	var seen := {}
+	for faction in _starter_pools:
+		for card_id in _starter_pools[faction]:
+			seen[str(card_id)] = true
+	var out := PackedStringArray(seen.keys())
+	out.sort()
+	return out
+
+
+## Whether a Harvester of this faction may pack this card -- **looked up, not worked out**.
+##
+## This is the biome rule as the screen shows it. The client is not allowed to decide it (hard rule
+## 1), and it does not: the answer is membership of `setup.starter_pool`, which the engine computed.
+## A false here is what draws a card red and what refuses the Deal, and both are the same lookup.
+func in_starter_pool(faction: String, card_id: String) -> bool:
+	return card_id in starter_pool(faction)
+
+
+## How many copies of one card a bag may hold. The bag size, because no card has a tighter limit
+## today -- a legal bag of ten Provisions exists. Named rather than inlined so the day a per-card
+## limit is a rule, it arrives in the bundle and lands here instead of in three screens.
+func max_copies(_card_id: String) -> int:
+	return _bag_size

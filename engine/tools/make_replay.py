@@ -50,11 +50,20 @@ view drops the Aedyn's instances entirely, so encoding that offer from the view 
 `Unaddressable`. Training never met it because `Match.mask` has always used the god state; only
 this path tried the shortcut.
 
-**One seat's view, not the god state.** You watch over a bot's shoulder, hidden hand and all, and
-`--seat 1` watches over the other's. That is a smaller thing than it sounds: what a replay is FOR
-is seeing what the agent did with what it could see, and a god view would show it holding cards its
-policy never knew about. It also means the client draws a document of exactly the shape it already
-draws in a real game.
+**The whole game, not one seat's view.** A recording carries both hands face up, because a replay
+is WATCHED rather than played and the watcher is making no decisions with what they can see. The
+old behaviour recorded one seat, which meant recording the same game twice and watching it twice
+to follow both sides -- a poor price for hiding information from a spectator.
+
+The frames are therefore the god document (`view.spectate`): `perspective` stays `"god"`, nothing
+is redacted, and there is no `prices`, since a price is a fact about a buyer and a spectator is not
+one. `state.json` enforces exactly that, so a recording is structurally distinguishable from a
+view that leaks.
+
+**`--hidden` restores the old one-seat recording**, and it is the honest tool for the narrower
+question: what did the agent do WITH WHAT IT COULD SEE. A full recording answers "what happened";
+a `--hidden --seat 1` recording answers "what did seat 1 know". Keep it for the second question,
+not as the default for the first.
 """
 
 from __future__ import annotations
@@ -67,12 +76,18 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
+sys.path.insert(0, str(REPO_ROOT / "engine" / "tools"))
 
 from aedyn_climb import game  # noqa: E402
 from aedyn_climb.text.actions import describe  # noqa: E402
 from aedyn_climb.bots import GreedyBot, RandomBot  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup, play_match  # noqa: E402
 from aedyn_climb.rl.policies import BotOpponent, ModelOpponent  # noqa: E402
+
+# Which GAME to record, as opposed to what a recording looks like -- see `replay_sources.py`.
+# Re-exported rather than merely used, so `--from-run` and `--from-db` remain one import away for
+# anything that already knows where the recorder lives.
+from replay_sources import setup_from_db, setup_from_run  # noqa: E402,F401
 
 #: Beside `client/fixtures/`, and gitignored for the same reason: a replay is a build product of a
 #: seed and the engine, so regenerating one beats keeping it in step with the card set.
@@ -99,45 +114,11 @@ def play_with_model(setup: MatchSetup, seat_policies: list, turn_cap: int | None
     return match
 
 
-def setup_from_db(path: Path, run_id: str, seed: int | None,
-                  worst: bool) -> tuple[MatchSetup, dict[str, Any]]:
-    """One match out of `results.db`, by seed or by "a game the agent lost".
-
-    An eval run writes to the database rather than to JSONL, so `--from-run` cannot reach it. The
-    setup is all that is needed to reproduce the game (hard rule 3), and the database has kept it.
-
-    `--worst` is the analysis handle: of the games this run recorded, take a LOSS -- the longest
-    one, because a long loss is a game that was playable rather than one decided by the opening.
-    Watching what a policy does in games it wins says less than watching what it does in the ones
-    it throws away.
-    """
-    from aedyn_climb.analysis import results_db
-
-    connection = results_db.connect(path)
-    if seed is not None:
-        rows = connection.execute(
-            "SELECT * FROM matches WHERE run_id = ? AND seed = ?", (run_id, seed)).fetchall()
-    elif worst:
-        rows = connection.execute(
-            "SELECT * FROM matches WHERE run_id = ? AND winner IS NOT NULL"
-            " ORDER BY turns DESC", (run_id,)).fetchall()
-    else:
-        rows = connection.execute(
-            "SELECT * FROM matches WHERE run_id = ? ORDER BY match_id", (run_id,)).fetchall()
-    if not rows:
-        raise SystemExit(f"{path}: no matches for run {run_id}")
-    row = rows[0]
-    total = connection.execute(
-        "SELECT COUNT(*) c FROM matches WHERE run_id = ?", (run_id,)).fetchone()["c"]
-    setup = MatchSetup(seed=row["seed"],
-                       harvesters=(row["harvester0"], row["harvester1"]),
-                       starting_player=row["starting_player"])
-    return setup, {"run": run_id, "index": row["match_id"] + 1, "total": total,
-                   "winner": row["winner"], "turns": row["turns"]}
-
-
-def frames(setup: MatchSetup, log: list[dict[str, Any]], seat: int) -> list[dict[str, Any]]:
+def frames(setup: MatchSetup, log: list[dict[str, Any]], seat: int | None) -> list[dict[str, Any]]:
     """One `{state, legal, blocked, action}` per position, starting before anybody has acted.
+
+    `seat` is whose view to record, or `None` -- the default -- for the whole game with nothing
+    hidden. See the module docstring for why a recording shows both hands.
 
     Rebuilt by re-applying the log rather than by snapshotting during the match: `apply` is pure
     over plain data (hard rule 4), so this is the same sequence of states the match went through,
@@ -154,12 +135,16 @@ def frames(setup: MatchSetup, log: list[dict[str, Any]], seat: int) -> list[dict
     return built
 
 
-def _frame(state: dict[str, Any], seat: int, action: dict[str, Any] | None,
+def _frame(state: dict[str, Any], seat: int | None, action: dict[str, Any] | None,
            caption: str) -> dict[str, Any]:
     """`action` is the one that PRODUCED this position, so frame 0 carries none. The client shows
-    the caption as the answer to "what just happened", which is the question a replay is asked."""
+    the caption as the answer to "what just happened", which is the question a replay is asked.
+
+    The document is the engine's own redaction either way -- `spectate` or `view` -- rather than
+    anything assembled here. A recorder that built its own would be a second definition of what a
+    document looks like, free to drift from the one the client is served in a real game."""
     return {
-        "state": game.view(state, seat),
+        "state": game.spectate(state) if seat is None else game.view(state, seat),
         "legal": [],
         "blocked": [],
         "action": action,
@@ -167,42 +152,21 @@ def _frame(state: dict[str, Any], seat: int, action: dict[str, Any] | None,
     }
 
 
-def setup_from_run(path: Path, seed: int) -> tuple[MatchSetup, dict[str, Any]]:
-    """The setup of one match out of a sweep's `.jsonl`, found by its seed, and where in the sweep
-    it was.
-
-    The **where** is the half that is new, and it is what makes a shelf of replays answerable
-    rather than merely full: a game is `#4213 of 10000` in a named run, so two recordings can be
-    compared knowing which sweep each came from. It is deliberately an INDEX and a filename rather
-    than a claim about strength -- see the note in the module docstring about what does and does
-    not measure progress.
-    """
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    for index, line in enumerate(lines):
-        record = json.loads(line)
-        found = record.get("setup", record)
-        if found.get("seed") != seed:
-            continue
-        bags = found.get("bags")
-        setup = MatchSetup(
-            seed=found["seed"],
-            harvesters=(found["harvesters"][0], found["harvesters"][1]),
-            starting_player=found.get("starting_player", 0),
-            bags=None if bags is None else (list(bags[0]), list(bags[1])),
-        )
-        return setup, {"run": path.name, "index": index + 1, "total": len(lines)}
-    raise SystemExit(f"{path}: no match with seed {seed}")
-
-
-def replay_name(setup: MatchSetup, seat: int) -> str:
+def replay_name(setup: MatchSetup, seat: int | None) -> str:
     """What one recording is called.
 
     **The matchup is in the name, and it has to be.** The old `seed_7_seat_0.json` said nothing
     about who was playing and, worse, two different Harvester pairs replayed from the same seed
     wrote to the same file -- so recording a second matchup silently destroyed the first. The
     matchup is the thing a balance pass is actually looking for, so it goes first.
+
+    A full recording is `_full`, not `_seat0`. It is not seat 0's view and a name saying so would
+    be a lie that costs something: the two kinds cannot overwrite each other, and a shelf can be
+    read at a glance for which recordings answer "what happened" and which answer "what did this
+    seat know".
     """
-    return f"{setup.harvesters[0]}_vs_{setup.harvesters[1]}_seed{setup.seed}_seat{seat}.json"
+    whose = "full" if seat is None else f"seat{seat}"
+    return f"{setup.harvesters[0]}_vs_{setup.harvesters[1]}_seed{setup.seed}_{whose}.json"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -210,8 +174,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--harvesters", nargs=2, default=["nobb_apprentice", "bronn"])
     parser.add_argument("--starting-player", type=int, default=0, choices=(0, 1))
+    parser.add_argument("--hidden", action="store_true",
+                        help="record ONE seat's view, hidden hand and all, instead of the whole "
+                             "game -- what the agent could actually see")
     parser.add_argument("--seat", type=int, default=0, choices=(0, 1),
-                        help="whose view is recorded (default: 0)")
+                        help="with --hidden, whose view is recorded (default: 0)")
     parser.add_argument("--bot", default="greedy", choices=sorted(BOTS),
                         help="which policy plays both seats (default: greedy)")
     parser.add_argument("--from-run", type=Path, default=None,
@@ -266,12 +233,16 @@ def main(argv: list[str] | None = None) -> int:
                             keep_log=True, **caps)
         log, outcome, winner, turns = record.log or [], record.outcome, record.winner, record.turns
 
-    built = frames(setup, log, args.seat)
-    out = args.out or DEFAULT_DIR / replay_name(setup, args.seat)
+    # `None` is "hide nothing", which is what a replay is for. See the module docstring.
+    recorded = args.seat if args.hidden else None
+    built = frames(setup, log, recorded)
+    out = args.out or DEFAULT_DIR / replay_name(setup, recorded)
     out.parent.mkdir(parents=True, exist_ok=True)
     document = {
         "setup": setup.as_json(),
-        "seat": args.seat,
+        # Which seat this was redacted to, or null for a recording that hides nothing. The viewer
+        # prints it, so a file says on opening whether it is the whole game or one side of it.
+        "seat": recorded,
         "bot": args.bot if args.model is None else names[args.seat],
         # Per seat as well as the single name above. One policy plays both seats today, so the two
         # say the same thing -- but the moment Phase 6 puts a trained agent against a frozen
@@ -290,7 +261,8 @@ def main(argv: list[str] | None = None) -> int:
     size = out.stat().st_size / (1024 * 1024)
     print(f"{out}: {len(built)} frames, {turns} turns, "
           f"{outcome} (winner {winner}), {size:.1f} MB")
-    print(f"  seat 0 {names[0]}   seat 1 {names[1]}   recorded from seat {args.seat}")
+    whose = "the whole game" if recorded is None else f"seat {args.seat}'s view only"
+    print(f"  seat 0 {names[0]}   seat 1 {names[1]}   recorded: {whose}")
     # The path is relative to the CLIENT project, so it carries the directory. Printing the bare
     # name sent the first agent replay to a file the client could not find, and an unreadable path
     # surfaces as a JSON parse error rather than as a missing file.

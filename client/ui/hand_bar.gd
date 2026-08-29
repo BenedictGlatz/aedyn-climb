@@ -1,4 +1,5 @@
-## The seat's own hand, along the bottom of the frame.
+## A hand of cards along an edge of the frame: the seat's own at the bottom, and in a replay the
+## other seat's along the top.
 ##
 ## Step 9 is about selecting a card and seeing what the engine offered for it, and half the cards a
 ## player selects are in hand -- a Fruit to eat, a creature to summon. Until now the hand was in
@@ -12,6 +13,12 @@
 ##
 ## No rule here. A card is pickable when the engine named it in `legal` and dim when it did not --
 ## the dimming is transcription, not a judgement about what the card could do.
+##
+## **The top strip is a spectator's, and exists because a REPLAY hides nothing.** A recording is
+## the god document (`view.spectate`), so both hands are on the wire and there is no reason to make
+## somebody watch the same game twice to see them. In a live game the opponent's hand arrives as
+## `{hidden, count}` and this strip simply draws nothing -- the redaction, not a check here, is
+## what keeps a player from seeing it, which is the right place for that to be decided.
 class_name HandBar
 extends HBoxContainer
 
@@ -27,6 +34,13 @@ signal card_hovered(card_id: String)
 ## the window is resized.
 const HEIGHT_FRACTION := 0.19
 
+## The other seat's cards are drawn smaller. They are there to be READ rather than played, and the
+## top of the frame is the board's far rows rather than the empty band the bottom strip sits in.
+const OTHER_HEIGHT_FRACTION := 0.13
+
+## How far below the top edge the other seat's strip hangs, leaving `StepsBar` its own room.
+const OTHER_MARGIN_TOP := 70.0
+
 const GAP := 8
 
 ## How far a selected card lifts out of the row, as a fraction of its own height. The lift is what
@@ -37,38 +51,71 @@ const DIMMED := Color(0.45, 0.45, 0.5, 1.0)
 
 var _selected: String = ""
 
+## Whether this strip shows the OTHER seat's hand. Set once, at construction: a bar does not change
+## sides, and a live game and a replay build the same two bars either way.
+var _other: bool = false
 
-func _init() -> void:
-	name = "HandBar"
+
+func _init(other_side: bool = false) -> void:
+	_other = other_side
+	name = "OtherHandBar" if _other else "HandBar"
 	add_theme_constant_override("separation", GAP)
 	alignment = BoxContainer.ALIGNMENT_CENTER
-	set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	if _other:
+		set_anchors_preset(Control.PRESET_TOP_WIDE)
+		offset_top = OTHER_MARGIN_TOP
+		grow_vertical = Control.GROW_DIRECTION_END
+	else:
+		set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# The strip itself passes clicks through to the board; only the cards in it stop them.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Rebuild from a state. `hand` is a list of instance ids for the seat's own hand and a
-## `{hidden, count}` dictionary for anyone else's -- the second is not this bar's business, since a
-## client only ever shows its own.
+## The socket's three-argument door, for a strip driven by states rather than by the targeting
+## layer. The other seat's is: nothing about it depends on what this player has selected.
+func watch(state: Dictionary, legal: Array, _blocked: Array) -> void:
+	show_hand(state, legal)
+
+
+## Rebuild from a state. `hand` is a list of instance ids when this document may show it, and a
+## `{hidden, count}` dictionary when it may not -- in which case the strip empties, because a
+## count is the board's business and not a hand's.
 func show_hand(state: Dictionary, legal: Array) -> void:
-	var perspective: Variant = state.get("perspective")
-	if not (perspective is float or perspective is int):
-		return  # a "god" view is nobody's seat and has no hand of its own
-	var player: Dictionary = state.get("players", [])[int(perspective)]
+	var seat := _whose(state)
+	var players: Array = state.get("players", [])
+	if seat < 0 or seat >= players.size():
+		return
+	var player: Dictionary = players[seat]
 	var hand: Variant = player.get("hand", [])
 	if not (hand is Array):
+		_clear()
 		return
 
 	var actors := Targets.actors(legal)
 	if not hand.has(_selected):
 		_selected = ""
 
-	for child in get_children():
-		child.queue_free()
+	_clear()
 	for iid in hand:
 		var inst: Dictionary = state.get("instances", {}).get(iid, {})
 		add_child(_slot(str(iid), inst, actors.has(iid)))
+
+
+## Which seat's hand this strip draws, or -1 for none.
+##
+## A view names its own seat in `perspective`, and the other strip takes the seat that is not it. A
+## god document -- a replay -- names nobody, so the bottom strip is seat 0 and the top is seat 1,
+## which is also the side the camera defaults to when it is given no seat (`board.gd`).
+func _whose(state: Dictionary) -> int:
+	var perspective: Variant = state.get("perspective")
+	var mine := int(perspective) if (perspective is float or perspective is int) else 0
+	return (1 - mine) if _other else mine
+
+
+func _clear() -> void:
+	for child in get_children():
+		child.queue_free()
 
 
 ## Which card is selected, or "" for none. Read by `targeting.gd` rather than kept there, because
@@ -107,7 +154,10 @@ func _slot(iid: String, inst: Dictionary, offered: bool) -> Control:
 	# `button_down`, not `pressed`: a drag begins the moment the button goes DOWN, and `pressed`
 	# only fires when it comes back up inside the control -- which is never, for a card dragged
 	# out onto the board.
-	button.button_down.connect(_on_pressed.bind(iid))
+	# The other seat's cards can be pointed at and read, but not picked up: selecting one would
+	# mean aiming an action with a card that is not this player's to play.
+	if not _other:
+		button.button_down.connect(_on_pressed.bind(iid))
 	button.mouse_entered.connect(card_hovered.emit.bind(str(inst.get("card_id", ""))))
 	slot.add_child(button)
 	_place(slot)
@@ -149,7 +199,8 @@ func set_pass_through(passing: bool) -> void:
 
 
 func _card_height() -> float:
-	return get_viewport_rect().size.y * HEIGHT_FRACTION
+	var fraction := OTHER_HEIGHT_FRACTION if _other else HEIGHT_FRACTION
+	return get_viewport_rect().size.y * fraction
 
 
 func _on_pressed(iid: String) -> void:

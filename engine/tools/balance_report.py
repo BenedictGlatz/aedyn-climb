@@ -133,15 +133,16 @@ def card_tables(connection, run_id: str) -> list[str]:
              "-- a player who can afford an 8-cost card on turn 40 was already winning, so the",
              "purchase is a symptom of the lead rather than its cause. `vs peers` recentres each",
              "card on the mean for its own printed cost, which is the comparison that means",
-             "something. The per-cost means for this run:",
+             "something. The rows are ordered by `win|bought`; judge down the `vs peers` column.",
+             "The per-cost means for this run:",
              "    " + "  ".join(f"cost {cost}: {100 * mean:.0f}%"
                                 for cost, mean in sorted(baselines.items())),
              "",
              f"  {'card':<26}{'seen':>7}{'buys':>7}{'per mt':>8}{'cross%':>8}"
              f"{'cost':>6}{'turn':>6}{'win|bought':>12}{'vs peers':>10}{'n':>7}"]
-    for card_id, card in sorted(
-            aedyn.items(),
-            key=lambda kv: -_adjusted(kv[1], baselines.get(costs.get(kv[0])))):
+    # Sorted by raw `win|bought`. `vs peers` remains the column to judge on -- the paragraph above
+    # says so -- but the ordering people scan by is the raw rate.
+    for card_id, card in sorted(aedyn.items(), key=lambda kv: -(kv[1]["rate"].rate or -1.0)):
         lines.append(_card_line(card_id, card, baselines.get(costs.get(card_id))))
 
     flagged = metrics.breaches(aedyn, costs)
@@ -176,13 +177,6 @@ def card_tables(connection, run_id: str) -> list[str]:
         for card_id, card in sorted(starters.items(), key=lambda kv: -(kv[1]["rate"].rate or -1)):
             lines.append(_card_line(card_id, card, None))
     return lines
-
-
-def _adjusted(card: dict, peer: float | None) -> float:
-    rate = card["rate"].rate
-    if rate is None:
-        return -1.0
-    return rate - peer + 0.5 if peer is not None else rate
 
 
 def _card_line(card_id: str, card: dict, peer: float | None) -> str:

@@ -24,7 +24,7 @@ var _gallery: CardGallery = null
 var _page := 0
 var _router: Router = null
 var _table: TableView = null
-var _server: ServerProcess = null
+var _start: GameStart = null
 
 
 func _ready() -> void:
@@ -42,6 +42,9 @@ func _ready() -> void:
 
 	_router = Router.new($HUD)
 	add_child(_router)
+	# The server and the dealing, which every path below the flags shares.
+	_start = GameStart.new()
+	add_child(_start)
 
 	# A recorded bot game, stepped through by hand. Before `--fixture=` because both put a state on
 	# the board without a server and a replay is the more specific of the two.
@@ -67,7 +70,7 @@ func _ready() -> void:
 		# Awaited before the picture, unlike every other branch: starting a server takes a second
 		# or two, which is longer than `SHOT_SETTLE_SECONDS`, and a screenshot of the empty board
 		# that arrives first would be a passing check of nothing.
-		await _start_game(_default_setup(straight))
+		await _start_game(GameStart.default_setup(straight))
 		if shot != "":
 			Cli.capture(self, shot)
 		return
@@ -122,6 +125,9 @@ func _open_play() -> void:
 	var screen := PlayMenu.new()
 	screen.start_chosen.connect(_start_game)
 	screen.cancelled.connect(_open_menu)
+	# Packing a bag is a detour, not a way out: the bag screen writes the store this screen reads,
+	# so leaving it comes straight back here with the new bag already on the list.
+	screen.bag_wanted.connect(_open_bag_from_play)
 	_router.show_screen(screen)
 	# Started as the screen opens rather than when Play is pressed, so the policies this server can
 	# offer have arrived by the time anybody has finished choosing a Harvester. A player who is
@@ -130,7 +136,7 @@ func _open_play() -> void:
 		# The screen is already up and stays usable while this runs, and fills its opponents in
 		# when SERVER_INFO arrives -- which is the one thing that has to happen before anybody can
 		# choose a bot.
-		await _ensure_server(PackedStringArray(), {})
+		await _start.ensure(PackedStringArray(), {})
 
 
 func _open_replays() -> void:
@@ -163,27 +169,27 @@ func _leave_bag() -> void:
 	_open_menu()
 
 
+## The bag screen, reached from the PLAY screen rather than from the main menu. The same screen and
+## the same store; only the way back differs, and it differs because a player who came here to pack
+## a bag for a game they were setting up wants the game they were setting up.
+func _open_bag_from_play(faction: String) -> void:
+	var builder := BagBuilder.new()
+	_board.visible = false
+	builder.closed.connect(_leave_bag_to_play)
+	builder.bag_chosen.connect(func(_bag: PackedStringArray) -> void: _leave_bag_to_play())
+	_router.show_screen(builder)
+	builder.open_for(faction)
+
+
+func _leave_bag_to_play() -> void:
+	_board.visible = true
+	_open_play()
+
+
 # --- starting a game ------------------------------------------------------------------------
 
-## The game `--play=` starts: the Play screen's own defaults, with the opponent named. Written here
-## rather than by building the screen and pressing its button, because a screen driven by a
-## simulated click is a second way in that no player uses.
-func _default_setup(opponent: String) -> Dictionary:
-	var pool := Cards.harvesters()
-	var human := opponent in [PlayMenu.SHARED, PlayMenu.HOST, PlayMenu.JOIN]
-	return {
-		"mode": opponent,
-		"harvesters": PackedStringArray([pool[0], pool[mini(1, pool.size() - 1)]]),
-		"seats": PackedInt32Array([0, 1]) if opponent == PlayMenu.SHARED else PackedInt32Array([0]),
-		"opponent": ({"kind": "human"} if human
-			else {"kind": "bot", "policy": opponent, "seat": 1}),
-		"bags": [PackedStringArray(), PackedStringArray()],
-		"server": Cli.option("--server=", ""),
-		"host": opponent == PlayMenu.HOST,
-	}
-
-## What the Play screen chose. The order matters and is the only sequencing in this file: the
-## server has to exist, then the game has to be dealt, then the bags packed, then the board built.
+## What the play screen chose. `GameStart` owns the server and the dealing; this owns the table,
+## which is the split that keeps this file about routing and nothing else.
 func _start_game(setup: Dictionary) -> void:
 	_router.clear()
 	var seats: PackedInt32Array = setup["seats"]
@@ -194,50 +200,41 @@ func _start_game(setup: Dictionary) -> void:
 
 	if setup["mode"] == PlayMenu.JOIN:
 		table.connect_to(str(setup["server"]))
+		# **A joiner says what it is bringing, and nothing more.** The game itself was dealt by
+		# whoever is hosting; a NEW_GAME from here would pull it out from under them. Awaited on
+		# `seated`, because a loadout sent before the JOIN is one the session drops on the floor --
+		# it has no seat to attribute it to yet.
+		await table.seated
+		_start.join_with(setup)
 		return
-	# The server first, and awaited: a NEW_GAME sent before the socket opened is one `socket.gd`
-	# refuses rather than queues, which would leave a board that never arrives.
+	# Awaited: a NEW_GAME sent before the socket opened is one `socket.gd` refuses rather than
+	# queues, which would leave a board that never arrives.
 	if ServerProcess.available():
-		await _ensure_server(setup["harvesters"], setup["opponent"])
+		# Hosting binds every interface so somebody else can reach it. Every other game stays on
+		# loopback -- the server has no authentication, so a wide bind is asked for per game.
+		await _start.ensure(setup["harvesters"], setup["opponent"], bool(setup["host"]))
 	# `connect_to` finds the socket already open and simply takes its seats. Nothing here waits on
 	# it a second time: two things polling one peer is the deadlock `ServerProcess._opens_within`
 	# is written up against.
-	table.connect_to(_address_in(setup))
-	_deal(setup)
+	table.connect_to(GameStart.address_in(setup))
+	_start.deal(setup)
+	if setup["host"]:
+		await table.seated
+		_open_lobby()
 
 
-func _address_in(setup: Dictionary) -> String:
-	var named := str(setup["server"])
-	return named if named != "" else ServerProcess.url()
-
-
-## Ask the server for this game, then for the bags. Both are refused once anybody has acted, which
-## is exactly the window this runs in.
-func _deal(setup: Dictionary) -> void:
-	Net.new_game(setup["harvesters"], 0, 0, setup["opponent"])
-	var bags: Array = setup["bags"]
-	for index in bags.size():
-		var bag: PackedStringArray = bags[index]
-		# An empty bag means "whatever the faction's default is", which is what the engine does
-		# when no SET_BAG arrives -- so the empty case sends nothing rather than sending a default
-		# this client would have had to know.
-		if not bag.is_empty():
-			Net.set_bag(bag)
-
-
-## Start a server if one is not answering already, and wait for it. One per client: pressing Play
-## twice reuses the process rather than leaving the first behind on the port.
-func _ensure_server(harvesters: PackedStringArray, opponent: Dictionary) -> void:
-	if _server == null:
-		_server = ServerProcess.new()
-		add_child(_server)
-		_server.failed.connect(_on_server_failed)
-	await _server.start(harvesters, opponent)
-
-
-## The server did not start. Says what to type, because that is the one thing that helps.
-func _on_server_failed(command: String) -> void:
-	push_error("could not start the engine. Run it yourself, from the repo root:\n    %s" % command)
+## Wait for somebody to join, over the board that is already dealt. **Put up rather than swapped
+## in**: the host's seat is taken and its loadout sent, so what is underneath is the real game and
+## this only covers it until there is somebody to play against.
+func _open_lobby() -> void:
+	var lobby := Lobby.new(LanAddress.urls(ServerProcess.PORT), _start.warned_stale())
+	lobby.opponent_arrived.connect(_router.clear)
+	# Giving up closes the socket first, which frees the seat this client was holding -- a host that
+	# changes its mind must not leave a table nobody can join.
+	lobby.cancelled.connect(func() -> void:
+		Net.close()
+		_open_play())
+	_router.show_screen(lobby)
 
 
 func _open_table(seats: PackedInt32Array) -> TableView:

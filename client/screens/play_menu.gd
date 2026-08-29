@@ -1,14 +1,18 @@
-## Choose a game: who you are playing, as whom, with which bag.
+## Choose a game: who you are playing, and what each seat starts with.
 ##
 ## **Nothing here is a rule.** The Harvesters come from the generated card bundle, which the ENGINE
 ## computed (`setup.playable_harvesters`); the opponents come from `SERVER_INFO`, which the server
-## read off `bots.POLICIES`; the bags come from `BagPresets`. So what may be chosen is always
-## somebody else's answer, looked up -- which is what makes the Phase 6 agent appear here by being
-## registered, and Q27's wider starter pool appear without this file changing.
+## read off `bots.POLICIES`; the bags come from `BagPresets` and `Cards.default_bag`. So what may be
+## chosen is always somebody else's answer, looked up -- which is what makes the Phase 6 agent
+## appear here by being registered, and Q27's wider starter pool appear without this file changing.
+##
+## **A seat is one column, not four rows.** This screen used to ask its questions as a stack of
+## labelled lines -- opponent, your Harvester, their Harvester, your bag, their bag -- which put the
+## two halves of one seat's start at opposite ends of the screen and let a player set a Mountain
+## Harvester against a Valley bag. `BagChoice` is now the whole of one seat's start.
 ##
 ## The seed is deliberately not on screen: a player picking a number is picking nothing they can
-## reason about, and the server writes down whichever one it used, so a game stays reproducible
-## (hard rule 3) without asking anybody to care.
+## reason about, and the server writes down whichever one it used (hard rule 3).
 class_name PlayMenu
 extends Control
 
@@ -16,6 +20,10 @@ extends Control
 ## it to the socket; this screen never sends anything itself.
 signal start_chosen(setup: Dictionary)
 signal cancelled()
+
+## Go and pack a bag for this landscape, then come back here. The bag screen is where bags are
+## made, and a play screen that grew its own copy of one would be two editors writing one file.
+signal bag_wanted(faction: String)
 
 ## The three ways the other seat is a person. They are modes of THIS client rather than of the
 ## server, which has never been able to tell them apart -- a seat is a connection either way.
@@ -29,22 +37,14 @@ const HUMAN_MODES: Array[Dictionary] = [
 	{"mode": JOIN, "key": "ui.play.join"},
 ]
 
-const BACKDROP := Color(0.03, 0.05, 0.07, 1.0)
-const LABEL := Color(0.70, 0.80, 0.88)
-const GAP := 16
-
-## How wide every row's label is, so the controls line up down the screen rather than each row
-## being centred on its own.
-const LABEL_WIDTH := 200.0
+const TITLE_SIZE := 46
+const HEADING_SIZE := 15
+const NOTE_SIZE := 16
 
 var _policies := PackedStringArray()
-var _mode: String = ""
-var _rows: VBoxContainer
-var _bots: HBoxContainer
-var _humans: HBoxContainer
-var _harvesters: Array[HarvesterPicker] = []
-var _bags: Array[BagChoice] = []
-var _bag_labels: Array[Label] = []
+var _opponents: OpponentRow
+var _seats: Array[BagChoice] = []
+var _their_column: Control
 var _address: LineEdit
 var _address_row: HBoxContainer
 var _status: Label
@@ -68,7 +68,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)
+	draw_rect(Rect2(Vector2.ZERO, size), Palette.GROUND)
 
 
 ## What this screen currently offers as an opponent, in the order it draws them. For
@@ -87,140 +87,150 @@ func harvesters() -> PackedStringArray:
 	return Cards.harvesters()
 
 
-## Told which policies this server has. Until this arrives the bot entries are drawn locked rather
-## than hidden, so a player can see that an opponent exists and is not available yet.
+## Read the kept bags again. Called by `main.gd` when a player comes back from the bag screen, so a
+## bag they have just packed is on the list they were sent away from.
+func reload_bags() -> void:
+	for seat in _seats:
+		seat.reload()
+
+
+## Told which policies this server has. Until this arrives the bot row says so rather than standing
+## empty, because "not yet" is a different thing from "this server has no bots".
 func _learn_policies(policies: PackedStringArray) -> void:
 	_policies = policies
 	_build_opponents()
 	_refresh()
 
 
+# --- the screen -----------------------------------------------------------------------------
+
 func _build() -> void:
-	_rows = VBoxContainer.new()
-	_rows.alignment = BoxContainer.ALIGNMENT_CENTER
-	_rows.add_theme_constant_override("separation", GAP)
-	_rows.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_rows)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_%s" % side, int(Palette.PAD) * 2)
+	add_child(margin)
 
-	var title := Label.new()
-	title.text = tr("ui.play.title")
-	title.add_theme_font_size_override("font_size", 42)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rows.add_child(title)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", int(Palette.PAD))
+	margin.add_child(column)
 
-	# **Two rows, because a bot and a person are two different questions.** One row put the
-	# placeholder that says the engine has not answered yet in the same line as the real choices,
-	# where it read as an opponent called "asking the engine" -- which is exactly how it was read.
-	_bots = _row("ui.play.against_bot")
-	_humans = _row("ui.play.against_player")
+	column.add_child(_masthead())
+	_heading(column, "ui.play.opponent")
+	_opponents = OpponentRow.new()
+	_opponents.chosen.connect(_choose)
+	column.add_child(_opponents)
 	_build_opponents()
 
-	for seat in 2:
-		var picker := HarvesterPicker.new("ui.play.harvester_%d" % seat, GAP, LABEL, LABEL_WIDTH)
-		# Two different Harvesters by default, so the opening is not a mirror match nobody chose.
-		picker.select_index(seat)
-		picker.chosen.connect(_on_harvester_changed)
-		# Centred like every other row. A VBoxContainer stretches its children to the full width,
-		# so a bare HBox lands hard against the left edge instead of lining up with the rest.
-		_centred(picker)
-		_harvesters.append(picker)
+	var seats := HBoxContainer.new()
+	seats.add_theme_constant_override("separation", int(Palette.PAD) * 2)
+	seats.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(seats)
+	seats.add_child(_seat_column(0))
+	_their_column = _seat_column(1)
+	seats.add_child(_their_column)
+	# Two different Harvesters by default, so the opening is not a mirror match nobody chose.
+	for index in _seats.size():
+		_seats[index].select_index(index)
+		_seats[index].chosen.connect(_refresh)
 
-	for seat in 2:
-		var row := _row("ui.play.bag_%d" % seat)
-		var choice := BagChoice.new(GAP, LABEL)
-		row.add_child(choice)
-		_bags.append(choice)
-		_bag_labels.append(row.get_child(0) as Label)
-
-	_address_row = _row("ui.play.address")
+	_address_row = HBoxContainer.new()
+	_address_row.add_theme_constant_override("separation", int(Palette.GAP))
+	column.add_child(_address_row)
+	var where := Label.new()
+	where.text = tr("ui.play.address")
+	where.add_theme_font_size_override("font_size", NOTE_SIZE)
+	where.add_theme_color_override("font_color", Palette.INK_DIM)
+	_address_row.add_child(where)
 	_address = LineEdit.new()
 	_address.text = Net.DEFAULT_URL
 	_address.custom_minimum_size.x = 380
 	_address_row.add_child(_address)
 
-	_status = Label.new()
-	_status.add_theme_font_size_override("font_size", 16)
-	_status.add_theme_color_override("font_color", LABEL)
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rows.add_child(_status)
 	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", GAP)
-	_rows.add_child(buttons)
-	_chip(buttons, tr("ui.play.start"), _start)
-	_chip(buttons, tr("ui.play.back"), cancelled.emit)
+	buttons.add_theme_constant_override("separation", int(Palette.GAP))
+	column.add_child(buttons)
+	buttons.add_child(Pill.button(tr("ui.play.start"), _start, true))
+	buttons.add_child(Pill.button(tr("ui.play.back"), cancelled.emit, false, Pill.MUTED))
+	_status = Label.new()
+	_status.add_theme_font_size_override("font_size", NOTE_SIZE)
+	_status.add_theme_color_override("font_color", Palette.INK_DIM)
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	buttons.add_child(_status)
 
 
-## Put a control on its own centred line.
-func _centred(control: Control) -> void:
+## The title, and the way to the bag screen. `Manage bags` rather than a `+` on one seat's column,
+## because the bag screen is not per-seat: it writes one store that both columns read.
+func _masthead() -> Control:
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(control)
-	_rows.add_child(row)
+	var stack := VBoxContainer.new()
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(stack)
 
+	var eyebrow := Label.new()
+	eyebrow.text = tr("ui.menu.title").to_upper()
+	eyebrow.add_theme_font_size_override("font_size", HEADING_SIZE)
+	eyebrow.add_theme_color_override("font_color", Palette.ACCENT)
+	stack.add_child(eyebrow)
 
-## One labelled line. Returns the row so the caller adds its own control to it.
-func _row(key: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", GAP)
-	_rows.add_child(row)
-	var label := Label.new()
-	label.text = tr(key)
-	label.add_theme_font_size_override("font_size", 20)
-	label.add_theme_color_override("font_color", LABEL)
-	label.custom_minimum_size.x = LABEL_WIDTH
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(label)
+	var title := Label.new()
+	title.text = tr("ui.play.title")
+	title.add_theme_font_size_override("font_size", TITLE_SIZE)
+	title.add_theme_color_override("font_color", Palette.INK)
+	stack.add_child(title)
+
+	row.add_child(Pill.button(tr("ui.play.manage_bags"), _manage, false, Pill.MUTED))
 	return row
 
 
-## The opponent chips: the bots the server advertised on one row, the three ways it is a person on
-## the other.
-##
-## A policy this server does not have is not drawn at all rather than drawn broken -- there is
-## nothing to say about a name nobody sent. Before SERVER_INFO arrives the BOT row alone says so,
-## which is "not yet" about the bots rather than about the whole choice; the player row is this
-## client's own and is offered immediately, because it never depended on the answer.
+## One seat: its heading and its whole start. Kept in `_seats` in seat order, which is the order
+## `harvesters` and `bags` travel in on the wire.
+func _seat_column(seat: int) -> Control:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", int(Palette.GAP))
+	_heading(column, "ui.play.bag_%d" % seat)
+	var choice := BagChoice.new()
+	column.add_child(choice)
+	_seats.append(choice)
+	return column
+
+
+## Redraw the chips. Hosting needs a server this client can start, which a browser cannot do, so
+## on the web that mode is offered dead rather than dropped -- see `OpponentRow.show_opponents`.
 func _build_opponents() -> void:
-	for row in [_bots, _humans]:
-		for child in row.get_children():
-			if child is StepChip:
-				child.queue_free()
-	if _policies.is_empty():
-		_locked(_bots, tr("ui.play.connecting"))
-	for policy in _policies:
-		_chip(_bots, tr("ui.policy.%s" % policy), _choose.bind(policy))
-	for record in HUMAN_MODES:
-		_chip(_humans, tr(str(record["key"])), _choose.bind(str(record["mode"])))
-	if _mode == "" and not _policies.is_empty():
-		_mode = _policies[0]
+	var unavailable := PackedStringArray()
+	if not ServerProcess.available():
+		unavailable.append(HOST)
+	_opponents.show_opponents(_policies, HUMAN_MODES, unavailable)
 
 
-func _choose(mode: String) -> void:
-	_mode = mode
+func _choose(_mode: String) -> void:
 	_refresh()
 
 
 ## Which controls make sense for the opponent that is chosen. Only *join* needs an address typed,
 ## because hosting and a bot are servers this client either launched or was pointed at.
 func _refresh() -> void:
-	# **Their bag is yours to choose only when the other seat is not a stranger.** A bot's bag is
+	# **Their start is yours to choose only when the other seat is not a stranger.** A bot's bag is
 	# a variable of the experiment and a shared screen's is the person sitting beside you, who is
 	# choosing it here; somebody on the network picks their own, and offering to pack it for them
-	# would be sending a SET_BAG for a seat this client does not hold.
-	var theirs := _mode == SHARED or _mode not in [HOST, JOIN]
-	_bags[0].show_faction(_faction_of(0))
-	if theirs:
-		_bags[1].show_faction(_faction_of(1))
-	_bags[1].visible = theirs
-	_bag_labels[1].visible = theirs
-	_address_row.visible = _mode == JOIN or OS.has_feature("web")
+	# would be sending a SET_LOADOUT for a seat this client does not hold.
+	var mode := _opponents.mode()
+	_their_column.visible = mode == SHARED or mode not in [HOST, JOIN]
+	_address_row.visible = mode == JOIN or OS.has_feature("web")
 	# Before anything is chosen the line says what is happening rather than pretending a choice was
-	# made -- "playing against asking the engine" is a sentence nobody meant, and is what a single
-	# row of chips produced.
-	_status.text = (tr("ui.play.connecting") if _mode == ""
-		else tr("ui.play.chosen").format({"opponent": _label_of(_mode)}))
+	# made -- "playing against asking the engine" is a sentence nobody meant.
+	if mode == "":
+		_status.text = tr("ui.play.connecting")
+	elif _their_column.visible:
+		_status.text = tr("ui.play.chosen").format({"opponent": _label_of(mode)})
+	elif mode == HOST:
+		# A truer sentence for a host than "their bag comes over the network": the point is that
+		# the person who joins brings a whole start, Harvester and all.
+		_status.text = tr("ui.play.host_note")
+	else:
+		_status.text = tr("ui.play.theirs_remote")
 
 
 ## What to call an opponent. A policy the server named but nobody wrote a string for shows its raw
@@ -235,43 +245,34 @@ func _label_of(mode: String) -> String:
 	return mode if printed == key else printed
 
 
-func _faction_of(seat: int) -> String:
-	return _harvesters[seat].faction()
-
-
-func _harvester_of(seat: int) -> String:
-	return _harvesters[seat].harvester()
-
-
-func _on_harvester_changed(_card_id: String) -> void:
-	_refresh()
+func _manage() -> void:
+	bag_wanted.emit(_seats[0].faction())
 
 
 func _start() -> void:
-	if _mode == "":
+	var mode := _opponents.mode()
+	if mode == "":
 		return
-	var human := _mode in [SHARED, HOST, JOIN]
+	var human := mode in [SHARED, HOST, JOIN]
 	start_chosen.emit({
-		"mode": _mode,
-		"harvesters": PackedStringArray([_harvester_of(0), _harvester_of(1)]),
+		"mode": mode,
+		"harvesters": PackedStringArray([_seats[0].harvester(), _seats[1].harvester()]),
 		# A shared screen holds both seats; every other case holds one, and it is seat 0 unless
 		# this client is joining somebody else's game.
-		"seats": (PackedInt32Array([0, 1]) if _mode == SHARED
-			else PackedInt32Array([1]) if _mode == JOIN else PackedInt32Array([0])),
+		"seats": (PackedInt32Array([0, 1]) if mode == SHARED
+			else PackedInt32Array([1]) if mode == JOIN else PackedInt32Array([0])),
 		"opponent": ({"kind": "human"} if human
-			else {"kind": "bot", "policy": _mode, "seat": 1}),
-		"bags": [_bags[0].bag(),
-			_bags[1].bag() if _bags[1].visible else PackedStringArray()],
+			else {"kind": "bot", "policy": mode, "seat": 1}),
+		"bags": [_seats[0].bag(),
+			_seats[1].bag() if _their_column.visible else PackedStringArray()],
 		"server": _address.text.strip_edges(),
-		"host": _mode == HOST,
+		"host": mode == HOST,
 	})
 
 
-func _chip(parent: Control, text: String, handler: Callable) -> void:
-	parent.add_child(StepChip.button(text, handler))
-
-
-## A chip that says what is happening rather than offering a choice -- there is nothing to press
-## until the server has said which bots it has.
-func _locked(parent: Control, text: String) -> void:
-	parent.add_child(StepChip.button(text, func() -> void: pass, false))
+func _heading(parent: Control, key: String) -> void:
+	var label := Label.new()
+	label.text = tr(key).to_upper()
+	label.add_theme_font_size_override("font_size", HEADING_SIZE)
+	label.add_theme_color_override("font_color", Palette.INK_FAINT)
+	parent.add_child(label)

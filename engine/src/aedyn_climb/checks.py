@@ -193,7 +193,10 @@ def _winner(state: State) -> None:
     if len(down) == 1:
         state["winner"] = st.opponent(down[0])
     elif len(down) == 2:
-        # Both at once: the player whose turn it is loses, since they chose the action that did
-        # it. Nothing in the set can actually produce this today; the rule exists so the engine
-        # never has to leave `winner` null on a board with no Harvester standing.
+        # Both at once: the player whose turn it is LOSES (Q64). This is a real outcome, not a
+        # formality -- retaliation makes it 4.2% of greedy self-play games and 97% of the Tharo
+        # mirror, so it decides matchups. Chosen on the merits: there is no honour in killing the
+        # other Harvester while dying with it, and the active player is the only one who chose
+        # anything, since retaliation cannot be declined. Read off the active player rather than
+        # the attacker so a defender's PERMANENT row landing the last point resolves the same way.
         state["winner"] = st.opponent(state["active_player"])

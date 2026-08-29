@@ -77,8 +77,22 @@ def test_the_client_is_generated_with_the_message_words() -> None:
     """Hard rule 5: the schema change and the GDScript change land together. `protocol.gd` is a
     build product, so this reads it rather than trusting that somebody regenerated it."""
     generated = (REPO_ROOT / "client" / "protocol" / "protocol.gd").read_text(encoding="utf-8")
-    assert ("enum MessageType { JOIN, STATE, ACT, SET_BAG, NEW_GAME, SERVER_INFO, ERROR }"
-            in generated)
+    assert ("enum MessageType { JOIN, STATE, ACT, SET_LOADOUT, NEW_GAME, SERVER_INFO, SEATS, "
+            "ERROR }" in generated)
+
+
+def test_the_client_is_generated_with_the_seat_words() -> None:
+    """The same rule for 2.9's second vocabulary: the client draws a lobby off these words, so a
+    SEATS message it cannot name is a screen that cannot stop waiting."""
+    generated = (REPO_ROOT / "client" / "protocol" / "protocol.gd").read_text(encoding="utf-8")
+    assert "enum SeatOccupant { EMPTY, PLAYER, BOT }" in generated
+
+
+def test_the_seat_words_come_from_the_registry(message_schema, registry) -> None:
+    """The SEATS message may only say what the registry declares, for the same reason every other
+    vocabulary is checked this way: a word spelled twice drifts."""
+    declared = message_schema["$defs"]["seats"]["properties"]["seats"]["items"]["enum"]
+    assert sorted(declared) == sorted(registry["vocabularies"]["seat_occupant"])
 
 
 def test_every_error_reason_has_a_string(message_schema) -> None:

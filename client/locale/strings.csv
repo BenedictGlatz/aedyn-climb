@@ -414,13 +414,9 @@ ui.menu.bag,Pack a bag
 ui.menu.replays,Watch a game back
 ui.menu.quit,Quit
 ui.play.title,A new game
-ui.play.against_bot,Against a bot
-ui.play.against_player,Against a player
-ui.play.harvester_0,Your Harvester
-ui.play.harvester_1,Their Harvester
 ui.play.bag_0,Your bag
 ui.play.bag_1,Their bag
-ui.play.bag_default,the usual
+ui.play.deck_standard,{harvester} — Standard
 ui.play.bag_entry,{count}x {card}
 ui.play.address,Server
 ui.play.shared,Someone beside you
@@ -437,7 +433,9 @@ ui.handover.hint,Their hand is hidden until they are ready.
 ui.handover.ready,I am player {seat}
 ui.replays.title,Recorded games
 ui.replays.matchup,{first} vs {second}
-ui.replays.row,{matchup} — {policy} · seed {seed}{where} · {outcome} · seen by player {seat}
+ui.replays.row,{matchup} — {policy} · seed {seed}{where} · {outcome} · {seen}
+ui.replays.seen_seat,seen by player {seat}
+ui.replays.seen_whole,the whole game
 ui.replays.where, · game {index} of {total} in {run}
 ui.replays.won,player {seat} won
 ui.replays.unfinished,no winner
@@ -449,17 +447,52 @@ ui.replays.back,Back
 ui.bag.title,Pack your Starter Bag
 ui.bag.harvester,Starting as
 ui.bag.total,{packed} of {size} cards
-ui.bag.more,+
-ui.bag.less,-
 ui.bag.confirm,Deal with this bag
-ui.bag.cancel,Leave it as it is
 ui.bag.save,Save
-ui.bag.load,Load
 ui.bag.delete,Delete
-ui.bag.kept_pick,a bag you kept
 ui.bag.kept_none,no bags kept yet
 ui.bag.leave,Back to the menu
 ui.bag.preset_name,name this bag
+ui.card.type_creature,Creature
+ui.card.type_fruit,Fruit
+ui.card.type_harvester,Harvester
+ui.card.type_token,Token
+ui.play.opponent,Opponent
+ui.play.manage_bags,Manage bags
+ui.play.theirs_remote,Their bag comes over the network — nothing to pick here.
+ui.play.host_note,They pick their own Harvester and bag when they join.
+ui.lobby.title,Waiting for an opponent
+ui.lobby.waiting,The game is dealt and your seat is taken. Send somebody the address below and they can join.
+ui.lobby.share,Your address
+ui.lobby.copy,Copy
+ui.lobby.copied,Copied.
+ui.lobby.no_address,No network address to share — this machine looks like it is not on a network.
+ui.lobby.firewall,"If nobody can reach you, check that your firewall is letting the connection through."
+ui.lobby.stale_server,"A server was already running here, so this client could not choose how it listens. If nobody can reach you, stop it and press Deal again."
+ui.lobby.cancel,Stop hosting
+ui.bag.heading,Bag
+ui.bag.card,Card
+ui.bag.search,Search a name or what a card does
+ui.bag.found,{shown} of {all} cards
+ui.bag.sort,Sort
+ui.bag.sort_name,Name
+ui.bag.sort_type,Type
+ui.bag.filters,Filters
+ui.bag.filter_type,Type
+ui.bag.filter_keyword,Keyword
+ui.bag.filter_faction,Landscape
+ui.bag.filter_all,All
+ui.bag.filter_clear,Clear filters
+ui.bag.of_size,{packed}/{size}
+ui.bag.max_copies,Max {count} copies
+ui.bag.limits,max {copies} copies · {faction} cards only
+ui.bag.refused,Not viable: {harvester} packs {faction} cards only.
+ui.bag.strays,"{cards} — {harvester} packs {faction} cards only, so this bag cannot be dealt."
+ui.bag.wrong_size,A Starter Bag holds {size} cards.
+ui.bag.saved,Saved bags
+ui.bag.saved_note,Saved bags appear on the play screen for both seats.
+ui.bag.shelf,All cards
+ui.bag.drop_harvester,drop a Harvester here
 ui.replay.first,|<
 ui.replay.back,<
 ui.replay.play,Play

@@ -51,15 +51,29 @@ static func act_message(action: Dictionary) -> Dictionary:
 	}
 
 
-## Pack a Starter Bag, before the game begins. A list of card ids, in the order they are packed --
-## the order is what the seed shuffles, so it is part of the game rather than a presentation
-## detail. The engine decides whether the bag is allowed and the server relays its answer; nothing
-## here knows what a bag may hold.
-static func set_bag_message(bag: PackedStringArray) -> Dictionary:
-	return {
-		"type": Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.SET_BAG],
+## What this seat is bringing: its Harvester and the bag packed for it, before the game begins.
+## Replaced `set_bag_message` with protocol 2.9.
+##
+## **The two travel together because they are one choice.** A bag is packed against its Harvester's
+## faction, so sending them apart left the engine checking a bag against whichever Harvester
+## happened to be seated when it landed. The order is what the seed shuffles, so it is part of the
+## game rather than a presentation detail. The engine decides whether either is allowed and the
+## server relays its answer; nothing here knows what a bag may hold.
+##
+## `seat` of -1 leaves the field off, which is every case but one: the server reads the seat off
+## the connection. A SHARED screen holds both seats down one socket and has to say which player it
+## is speaking for, because the server's fallback -- whoever is to act -- is the same seat for both
+## of them before anybody has acted. Naming a seat the connection does not hold is ignored.
+static func set_loadout_message(harvester: String, bag: PackedStringArray,
+		seat: int = -1) -> Dictionary:
+	var message := {
+		"type": Protocol.MESSAGE_TYPE_NAMES[Protocol.MessageType.SET_LOADOUT],
+		"harvester": harvester,
 		"bag": Array(bag),
 	}
+	if seat >= 0:
+		message["seat"] = seat
+	return message
 
 
 ## Deal a new game with a setup the player chose. Added with protocol 2.8, because the client grew

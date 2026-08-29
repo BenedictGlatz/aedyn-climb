@@ -42,5 +42,17 @@ func _initialize() -> void:
 			PackedStringArray([harvesters[0], harvesters[1]]), 0, 0, opponent)),
 		"seeded_frame": Envelope.wrap(Envelope.new_game_message(
 			PackedStringArray([harvesters[0], harvesters[1]]), 1, 31, {"kind": "human"})),
+		# Protocol 2.9. Built through `Protocol.MessageType.SET_LOADOUT`, so this script does not
+		# parse at all until the registry change and the regenerated `protocol.gd` land together --
+		# which is hard rule 5's GDScript half.
+		"loadout_frame": Envelope.wrap(Envelope.set_loadout_message(
+			harvesters[0], cards.default_bag(str(cards.card(harvesters[0]).get("faction", ""))))),
+		# The seat a hotseat client names for its second player. Ignored by the server unless the
+		# connection actually holds that seat, which is why it grants nothing.
+		"hotseat_loadout_frame": Envelope.wrap(Envelope.set_loadout_message(
+			harvesters[1], cards.default_bag(str(cards.card(harvesters[1]).get("faction", ""))), 1)),
+		# The words a lobby reads a SEATS message with. Named through the generated enum for the
+		# same reason.
+		"seat_words": Array(Protocol.SEAT_OCCUPANT_NAMES),
 	}))
 	quit()
