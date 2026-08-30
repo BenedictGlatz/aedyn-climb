@@ -22,6 +22,7 @@ from aedyn_climb.rl import action_index as ai
 from aedyn_climb.rl import observation as obs
 from aedyn_climb.rl.env import Match, play
 from aedyn_climb.rl.gym_env import AedynEnv
+from aedyn_climb.rl.gym_env import make_env
 from aedyn_climb.rl.policies import BotOpponent, Pool, RandomIndexOpponent, baseline_pool
 
 PAIR = ("nobb_apprentice", "bronn")
@@ -249,17 +250,21 @@ def test_a_pool_with_no_founders_is_refused() -> None:
         baseline_pool(1, names=())
 
 
-def test_a_linear_schedule_decays_to_nothing_and_a_constant_one_does_not() -> None:
-    """SB3 hands a schedule `progress_remaining`, counting DOWN from 1.0 to 0.0. Getting that
-    backwards would warm the rate up over a run instead of cooling it."""
+def test_the_rate_decays_against_the_whole_run_not_each_chunk() -> None:
+    """`run()` calls `learn()` once per snapshot interval, and SB3 measures progress within each
+    call -- so its own `progress_remaining` sawtooths: the first million falls to zero, the tenth
+    starts at a tenth. `rate_at` is computed against the whole budget instead."""
     import argparse
 
     import train
 
-    linear = train._schedule(argparse.Namespace(lr=1e-4, lr_schedule="linear"))
-    assert linear(1.0) == pytest.approx(1e-4), "full rate at the start"
-    assert linear(0.0) == pytest.approx(0.0), "nothing left at the end"
-    assert train._schedule(argparse.Namespace(lr=1e-4, lr_schedule="constant")) == 1e-4
+    args = argparse.Namespace(lr=1e-4, lr_schedule="linear", steps=10_000_000)
+    assert train.rate_at(args, 0) == pytest.approx(1e-4), "full rate at the start"
+    assert train.rate_at(args, 5_000_000) == pytest.approx(5e-5), "half way, half the rate"
+    assert train.rate_at(args, 10_000_000) == pytest.approx(5e-6), "floored at 5%, never zero"
+
+    flat = argparse.Namespace(lr=1e-4, lr_schedule="constant", steps=10_000_000)
+    assert train.rate_at(flat, 9_000_000) == 1e-4
 
 def test_the_view_is_cached_per_position_and_dropped_when_the_position_moves() -> None:
     """`game.view` deep-copies the whole state, and a profile put 47% of engine time in it against
@@ -308,3 +313,36 @@ def test_the_pool_drops_its_oldest_checkpoint_past_the_cap() -> None:
         pool.add_checkpoint(Path(f"step_{step}.zip"), lambda p: object())
 
     assert pool.names == ["greedy", "step_2", "step_3"], "oldest goes, founder stays"
+
+
+def test_a_model_with_a_decaying_rate_can_actually_be_saved(tmp_path) -> None:
+    """The test that was missing, and it cost a whole ten-million-step run.
+
+    `model.save()` cloudpickles the algorithm's `__dict__`, and `lr_schedule` is in it. A schedule
+    written as a closure over the model drags in `model.env`; with a `SubprocVecEnv` that holds
+    multiprocessing handles, and saving dies with "Pickling an AuthenticationString object is
+    disallowed for security reasons". Nothing catches it until the FIRST checkpoint, so the run
+    trains perfectly for forty minutes and then throws everything away.
+
+    Uses a real vectorised env rather than a stub, because a stub is exactly what would have
+    passed while the real thing failed."""
+    pytest.importorskip("sb3_contrib")
+    import argparse
+
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    import train
+
+    args = argparse.Namespace(lr=1e-4, lr_schedule="linear", steps=1000)
+    envs = DummyVecEnv([make_env([("bronn", "frost")], pool=baseline_pool(0, names=("greedy",)),
+                                 bag_counts={"fruit": 7, "creature": 3}, seed=0)])
+    model = MaskablePPO("MlpPolicy", envs, n_steps=8, batch_size=8,
+                        learning_rate=train.rate_at(args, 0), policy_kwargs={"net_arch": [8]})
+    model.lr_schedule = train.ConstantRate(train.rate_at(args, 500))
+
+    model.save(tmp_path / "check.zip")          # the line that used to raise
+    envs.close()
+
+    assert (tmp_path / "check.zip").stat().st_size > 0
+    assert train.rate_at(args, 500) == pytest.approx(0.5e-4), "and the decay is still right"

@@ -85,7 +85,7 @@ def build(args: argparse.Namespace):
     else:
         model = MaskablePPO(
             "MlpPolicy", envs, verbose=1, device=args.device, seed=args.seed,
-            n_steps=args.rollout, batch_size=args.batch, learning_rate=_schedule(args),
+            n_steps=args.rollout, batch_size=args.batch, learning_rate=rate_at(args, 0),
             gamma=args.gamma, ent_coef=args.entropy, n_epochs=args.n_epochs,
             target_kl=args.target_kl,
             policy_kwargs={"net_arch": [512, 512]},
@@ -94,30 +94,42 @@ def build(args: argparse.Namespace):
     return model, envs, pool, counts
 
 
-def _schedule(args: argparse.Namespace, model=None):
-    """The learning rate, constant or decaying across the WHOLE run.
+class ConstantRate:
+    """A learning rate SB3 can call and `model.save()` can pickle.
 
-    **SB3's own `progress_remaining` cannot be used here, and the reason is this file's snapshot
-    loop.** `run()` calls `learn()` once per snapshot interval rather than once for the whole
-    budget, and SB3 computes progress within each call -- with `reset_num_timesteps=False` it sets
-    that call's total to `already_done + this_chunk`. So a "linear" decay sawtooths: the first
-    million falls 1e-4 to 0, the second starts at 5e-5, the third at 3.3e-5, and the tenth starts
-    at 1e-5 and decays to nothing. The back half of a ten-million-step run would barely learn.
-    Caught at 1.4M steps, where the rate read 3.2e-5 against the 8.6e-5 a real linear decay gives.
-
-    So progress is read off `model.num_timesteps`, which counts the whole run, and the schedule
-    ignores the argument SB3 passes it. Floored at 5% of the rate rather than 0: a run that spends
-    its last stretch at exactly zero is just burning the GPU.
+    It exists because a lambda closing over the model cannot be saved. `save()` cloudpickles the
+    algorithm's `__dict__`, `lr_schedule` is in it, a closure over `model` drags in `model.env`,
+    and a `SubprocVecEnv` holds multiprocessing handles -- so the first checkpoint dies with
+    "Pickling an AuthenticationString object is disallowed". That is not a hypothetical: it killed
+    a ten-million-step run forty minutes in, at the first save, having trained perfectly until
+    then. A module-level class pickles by reference and carries only a float.
     """
-    if args.lr_schedule == "constant" or model is None:
-        return args.lr if args.lr_schedule == "constant" else (
-            lambda progress_remaining: progress_remaining * args.lr)
 
-    def decayed(_progress_remaining: float) -> float:
-        done = getattr(model, "num_timesteps", 0) or 0
-        return args.lr * max(0.05, 1.0 - done / max(args.steps, 1))
+    def __init__(self, value: float) -> None:
+        self.value = value
 
-    return decayed
+    def __call__(self, _progress_remaining: float) -> float:
+        return self.value
+
+
+def rate_at(args: argparse.Namespace, done: int) -> float:
+    """The learning rate `done` steps into the run.
+
+    **Decayed against the whole budget, which SB3 cannot do for us here.** `run()` calls `learn()`
+    once per snapshot interval so it can freeze a checkpoint in between, and SB3 measures progress
+    within each call -- with `reset_num_timesteps=False` it sets that call's total to
+    `already_done + this_chunk`. A "linear" schedule therefore sawtooths: the first million falls
+    to zero, the second starts at half, the tenth starts at a tenth and decays to nothing. Caught
+    at 1.4M steps reading 3.2e-5 where a real decay gives 8.6e-5.
+
+    So the rate is computed here and installed fresh before each chunk: piecewise constant across
+    the run, one step per snapshot interval, which is close enough to linear and picklable.
+    Floored at 5% rather than 0, because a run whose last stretch sits at exactly zero is burning
+    the GPU.
+    """
+    if args.lr_schedule == "constant":
+        return args.lr
+    return args.lr * max(0.05, 1.0 - done / max(args.steps, 1))
 
 
 def _apply_hyperparameters(model, args: argparse.Namespace) -> None:
@@ -137,7 +149,7 @@ def _apply_hyperparameters(model, args: argparse.Namespace) -> None:
     would leave the old rate in force.
     """
     model.learning_rate = args.lr
-    model.lr_schedule = _schedule(args, model)
+    model.lr_schedule = ConstantRate(rate_at(args, 0))
     model.gamma = args.gamma
     model.ent_coef = args.entropy
     model.n_epochs = args.n_epochs
@@ -155,7 +167,7 @@ def run(args: argparse.Namespace) -> int:
     config = {
         "steps": args.steps, "envs": args.envs, "bag": args.bag, "seed": args.seed,
         "rollout": args.rollout, "batch": args.batch,
-        "lr": model.lr_schedule(1.0), "lr_schedule": args.lr_schedule,
+        "lr": args.lr, "lr_schedule": args.lr_schedule,
         "gamma": model.gamma, "entropy": model.ent_coef, "n_epochs": model.n_epochs,
         "target_kl": model.target_kl, "device": args.device,
         "snapshot_every": args.snapshot_every, "baseline_share": args.baseline_share,
@@ -182,6 +194,8 @@ def run(args: argparse.Namespace) -> int:
     chunk = args.snapshot_every if args.snapshot_every > 0 else args.steps
     while done < args.steps:
         this = min(chunk, args.steps - done)
+        # Installed fresh each chunk, because SB3's own progress is per-call. See `rate_at`.
+        model.lr_schedule = ConstantRate(rate_at(args, done))
         model.learn(total_timesteps=this, reset_num_timesteps=False,
                     progress_bar=args.progress)
         done += this
