@@ -243,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="how many frozen past selves each worker keeps as opponents. 0 -- "
                              "the default, and what every run before this actually did -- means "
                              "the founding bots only. Each checkpoint is loaded once PER WORKER, "
-                             "so 24 envs times a 50 MB model is over a gigabyte apiece")
+                             "so 24 envs times a 172 MB model is four gigabytes apiece")
     parser.add_argument("--baseline-share", type=float, default=0.5,
                         help="fraction of episodes played against random and greedy rather than "
                              "against frozen checkpoints. A uniform pool dilutes greedy to 1/N "

@@ -346,3 +346,70 @@ def test_a_model_with_a_decaying_rate_can_actually_be_saved(tmp_path) -> None:
 
     assert (tmp_path / "check.zip").stat().st_size > 0
     assert train.rate_at(args, 500) == pytest.approx(0.5e-4), "and the decay is still right"
+
+
+def _env_where_the_opponent_moves_first(opponent):
+    """An env pinned to seat 1, so the opponent has to act inside `reset` before the learner does.
+
+    Pinned rather than seeded: which seat `reset` samples decides whether the opponent plays at
+    all, so a seeded env tests the guard only by luck -- the first version of this test passed
+    while never calling the opponent once.
+    """
+    from aedyn_climb.rl.gym_env import AedynEnv
+
+    env = AedynEnv([("bronn", "frost")], bag_counts={"fruit": 7, "creature": 3}, seed=3)
+
+    class PinnedToSeatOne:
+        def randrange(self, n):
+            return 1 if n == 2 else 12345 % n
+
+        def seed(self, _value):
+            return None
+
+    env._rng = PinnedToSeatOne()
+    env._pool = type("P", (), {"sample": staticmethod(lambda: opponent)})()
+    return env
+
+
+def test_a_bad_opening_ends_the_episode_rather_than_the_run() -> None:
+    """`step` has always caught `Unencodable` and `Stalled`; `reset` never did, which left the
+    opening moves the one unprotected place in a training run. An exception out of `reset` kills
+    the worker process and takes `SubprocVecEnv` down with it, ending a run that may be hours in
+    -- and twelve real `Unencodable` incidents are on disk from earlier runs."""
+    from aedyn_climb.rl.action_index import Unencodable
+
+    class Sulky:
+        """Refuses the first two openings, then plays normally."""
+
+        name = "sulky"
+        refusals = 0
+
+        def act(self, match):
+            if Sulky.refusals < 2:
+                Sulky.refusals += 1
+                raise Unencodable("no index for this opening")
+            match.step_envelope(match.legal()[0])
+
+    env = _env_where_the_opponent_moves_first(Sulky())
+
+    observation, _info = env.reset()          # must not raise
+
+    assert observation.shape == (obs.size(),)
+    assert Sulky.refusals == 2, "it retried past the bad openings instead of dying"
+
+
+def test_an_opening_that_never_works_stops_rather_than_looping() -> None:
+    """Retrying forever would hang a run silently, which is worse than stopping: a hundred
+    consecutive failures is a broken build, not an unlucky shuffle."""
+    from aedyn_climb.rl.action_index import Unencodable
+
+    class Broken:
+        name = "broken"
+
+        def act(self, match):
+            raise Unencodable("always")
+
+    env = _env_where_the_opponent_moves_first(Broken())
+
+    with pytest.raises(RuntimeError, match="no playable opening"):
+        env.reset()

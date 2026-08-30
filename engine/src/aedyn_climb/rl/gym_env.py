@@ -46,6 +46,9 @@ State = dict[str, Any]
 #: see `_encoding_failed`.
 INCIDENT_DIR = Path(__file__).resolve().parents[4] / "engine" / "data" / "incidents"
 
+#: How many openings to try before calling it a broken build rather than an unlucky shuffle.
+_RESET_ATTEMPTS = 100
+
 
 class AedynEnv(gym.Env):
     """One seat of one game, with the other seat played by the pool.
@@ -82,19 +85,46 @@ class AedynEnv(gym.Env):
     # --- the gym surface -----------------------------------------------------------------------
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
+        """A fresh episode, retried past an opening the engine cannot get through.
+
+        **`step` has always guarded this and `reset` never did**, which made the opening moves the
+        one unprotected place in a training run. The opponent takes its turn here, and it can
+        raise the same two things it raises anywhere else: `Stalled` on a loop, `Unencodable` on
+        an action the space has no index for -- twelve of which are on disk in
+        `engine/data/incidents/` from earlier runs. In `step` either one ends the episode; here it
+        escaped, and an exception out of `reset` kills the worker process, which takes
+        `SubprocVecEnv` down with `BrokenProcessPool` and ends the whole run. Ten million steps is
+        roughly ninety thousand resets rolling that dice.
+
+        So a failed opening is retried with a different seed rather than being fatal. It gives up
+        after `_RESET_ATTEMPTS`, because a hundred consecutive failures is a broken build rather
+        than an unlucky shuffle, and silently looping forever would be worse than stopping.
+        """
         super().reset(seed=seed)
         if seed is not None:
             self._rng.seed(seed)
         self._episodes += 1
-        self._broken = False
-        pair = self._harvesters[self._rng.randrange(len(self._harvesters))]
-        self.seat = self._rng.randrange(2)
-        self.opponent = self._pool.sample()
-        setup = MatchSetup(seed=self._rng.randrange(1 << 30), harvesters=pair,
-                           starting_player=0, bags=self._bags_for(pair))
-        self.match = Match(setup, turn_cap=self._turn_cap)
-        self._let_opponent_play()
-        return self._observe(), self._info()
+        last: Exception | None = None
+        for _ in range(_RESET_ATTEMPTS):
+            self._broken = False
+            pair = self._harvesters[self._rng.randrange(len(self._harvesters))]
+            self.seat = self._rng.randrange(2)
+            self.opponent = self._pool.sample()
+            setup = MatchSetup(seed=self._rng.randrange(1 << 30), harvesters=pair,
+                               starting_player=0, bags=self._bags_for(pair))
+            self.match = Match(setup, turn_cap=self._turn_cap)
+            try:
+                self._let_opponent_play()
+            except Unencodable as error:
+                self._encoding_failed(error)
+                last = error
+                continue
+            except Stalled as error:
+                last = error
+                continue
+            return self._observe(), self._info()
+        raise RuntimeError(
+            f"no playable opening in {_RESET_ATTEMPTS} attempts; last was {last!r}") from last
 
     def step(self, action: int):
         match = self.match
@@ -128,8 +158,8 @@ class AedynEnv(gym.Env):
 
         Called through `envs.env_method("add_pool_checkpoint", path)`, which runs it in each
         worker. The model is therefore loaded once PER WORKER -- twenty-four copies of a
-        fifty-megabyte checkpoint is over a gigabyte, which is why the pool caps how many it
-        keeps and why the whole thing is opt-in.
+        172 MB checkpoint is four gigabytes for ONE frozen opponent, which is why the pool caps
+        how many it keeps and why the whole thing is opt-in.
         """
         from sb3_contrib import MaskablePPO
 

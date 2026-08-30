@@ -135,8 +135,8 @@ class Pool:
         recorded an eleven-member pool. `AedynEnv.add_pool_checkpoint` is the way in.
 
         The oldest checkpoint is dropped past `max_checkpoints`, because each one is a whole model
-        held per worker: twenty-four workers times a fifty-megabyte checkpoint is more than a run
-        can spare after two or three of them.
+        held per worker: twenty-four workers times a 172 MB checkpoint is four gigabytes
+        for ONE frozen opponent, so even a cap of two is a serious bill.
         """
         model = loader(path)
         name = path.stem
