@@ -68,7 +68,7 @@ def build(args: argparse.Namespace):
 
     counts = bag_counts(args.bag)
     pool = baseline_pool(args.seed, baseline_share=args.baseline_share,
-                         names=tuple(args.baselines))
+                         names=tuple(args.baselines), max_checkpoints=args.pool_checkpoints)
     factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed)
     maker = SubprocVecEnv if args.envs > 1 else DummyVecEnv
     envs = maker([factory for _ in range(max(args.envs, 1))])
@@ -159,7 +159,10 @@ def run(args: argparse.Namespace) -> int:
         "gamma": model.gamma, "entropy": model.ent_coef, "n_epochs": model.n_epochs,
         "target_kl": model.target_kl, "device": args.device,
         "snapshot_every": args.snapshot_every, "baseline_share": args.baseline_share,
-        "baselines": list(args.baselines),
+        "baselines": list(args.baselines), "pool_checkpoints": args.pool_checkpoints,
+        # The PARENT's pool. It is the workers' pools that play, and they only grow when
+        # --pool-checkpoints is set; recording this without that caveat is what made every
+        # earlier manifest claim an eleven-member pool that never existed.
         "pool_at_start": pool.names,
         "bag_counts": counts,
     }
@@ -184,11 +187,14 @@ def run(args: argparse.Namespace) -> int:
         done += this
         checkpoint = out / f"step_{done}.zip"
         model.save(checkpoint)
-        if args.snapshot_every > 0 and done < args.steps:
-            # Freeze this policy into the pool it will keep training against.
-            from sb3_contrib import MaskablePPO as _M
-            pool.add_checkpoint(checkpoint, lambda p: _M.load(p, device=args.device))
-            print(f"  pool is now {len(pool)}: {pool.names}")
+        if args.snapshot_every > 0 and args.pool_checkpoints and done < args.steps:
+            # Freeze this policy into the pool it will keep training against -- IN THE WORKERS.
+            # Calling `pool.add_checkpoint` here instead would mutate this process's copy and
+            # reach no environment at all, which is what every earlier run did while reporting a
+            # growing pool. `env_method` runs it inside each worker, so each loads its own copy;
+            # that cost is why `--pool-checkpoints` is opt-in and capped.
+            names = envs.env_method("add_pool_checkpoint", str(checkpoint))
+            print(f"  pool in the workers is now: {names[0]}")
         elapsed = time.time() - started
         print(f"  {done}/{args.steps} steps, {done / max(elapsed, 1e-9):.0f}/s")
 
@@ -219,6 +225,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="which published bots found the pool. Drop `random` on a fine-tune: "
                              "it takes a quarter of every run and the agent already beats it 95%% "
                              "of the time, so those episodes carry almost no gradient")
+    parser.add_argument("--pool-checkpoints", type=int, default=0,
+                        help="how many frozen past selves each worker keeps as opponents. 0 -- "
+                             "the default, and what every run before this actually did -- means "
+                             "the founding bots only. Each checkpoint is loaded once PER WORKER, "
+                             "so 24 envs times a 50 MB model is over a gigabyte apiece")
     parser.add_argument("--baseline-share", type=float, default=0.5,
                         help="fraction of episodes played against random and greedy rather than "
                              "against frozen checkpoints. A uniform pool dilutes greedy to 1/N "

@@ -1812,8 +1812,18 @@ what the numbers say.
       biases toward aggro and corrupts the balance conclusions this whole exercise exists to
       produce -- and a test asserting every non-terminal step is exactly zero. An unfinished game
       is zero for both, never half a win.
-- [x] `MaskablePPO` self-play against a **pool of frozen checkpoints**, seeded with random and
+- [~] `MaskablePPO` self-play against a **pool of frozen checkpoints**, seeded with random and
       greedy: an agent that cannot beat the published Phase 4 baseline has not learned anything.
+      **The pool half of this never actually ran, and was found in Phase 7.** `train.py` builds
+      one `Pool`, hands it to `make_env`, and wraps the factories in a `SubprocVecEnv` -- so every
+      worker holds its own pickled copy, and `pool.add_checkpoint` mutated the parent's object,
+      which no environment reads. Confirmed by sampling opponents out of two live workers after an
+      add: 80 of 80 episodes were still `greedy`. Every run in Phase 6 therefore trained against
+      the founding bots ALONE while its manifest recorded an eleven-member pool, and with the
+      default share that is **half its episodes against `random`** -- an opponent it beats 95.4%
+      of the time. `AedynEnv.add_pool_checkpoint` is now the way in, called through
+      `envs.env_method`, and it is opt-in behind `--pool-checkpoints` because each worker loads
+      its own copy of every frozen model.
 - [~] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs. Five attempts,
       11.3M steps and a behaviour clone: **92-95% against random and 37-46% against greedy**, so
       the gate has NOT cleared and nothing downstream has been drawn from the agent. The best-supported cause is that the
@@ -1845,7 +1855,17 @@ what the numbers say.
 
 ---
 
-### Phase 6: the gate failed first, and it was the pool's own arithmetic
+### Phase 6: the gate failed first, and it was NOT the pool's arithmetic
+
+**Corrected in Phase 7, and the correction matters more than the original diagnosis.** The section
+below concluded that a uniformly-sampled pool had diluted greedy to 1/13 of episodes and that the
+agent had learned to beat weak copies of itself. That cannot have happened: no frozen checkpoint
+ever reached a training environment, so there were no copies of itself to beat. The run faced
+`random` and `greedy` and nothing else. `baseline_share` was still worth having, but it fixed a
+problem the run did not have -- and the real waste, half of every run spent against `random`, went
+unnoticed for another two phases. Read what follows as the reasoning at the time.
+
+### Phase 6: what the pool arithmetic was thought to be
 
 The first real run was 6,000,000 steps of masked self-play, 7/3 held fixed across all 144 ordered
 Harvester pairs, 24 parallel environments, ~420 steps/s on a 4080 SUPER. It finished cleanly. Then

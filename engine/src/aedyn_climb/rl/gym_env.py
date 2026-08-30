@@ -118,6 +118,24 @@ class AedynEnv(gym.Env):
         reward = match.reward_for(self.seat) if terminated else 0.0
         return self._observe(), reward, terminated, truncated, self._info()
 
+    def add_pool_checkpoint(self, path: str) -> str:
+        """Freeze a checkpoint into THIS environment's opponent pool, from inside its own process.
+
+        The way in for `SubprocVecEnv`, and the reason it has to exist: a worker holds its own
+        pickled copy of the pool, so a checkpoint added to the parent's copy never reaches any
+        environment. Every run before this one recorded a growing pool and trained against the
+        founding bots alone.
+
+        Called through `envs.env_method("add_pool_checkpoint", path)`, which runs it in each
+        worker. The model is therefore loaded once PER WORKER -- twenty-four copies of a
+        fifty-megabyte checkpoint is over a gigabyte, which is why the pool caps how many it
+        keeps and why the whole thing is opt-in.
+        """
+        from sb3_contrib import MaskablePPO
+
+        self._pool.add_checkpoint(Path(path), lambda p: MaskablePPO.load(p, device="cpu"))
+        return ",".join(self._pool.names)
+
     def action_masks(self) -> np.ndarray:
         """The name `MaskablePPO` looks for. All false when the match is over, which only the
         terminal step ever sees."""

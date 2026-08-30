@@ -11,6 +11,8 @@ truth. Three in particular:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -275,3 +277,34 @@ def test_the_view_is_cached_per_position_and_dropped_when_the_position_moves() -
     before = match.view(0)
     match.step_envelope(match.legal()[0])
     assert match.view(0) is not before, "a moved position must not serve a stale view"
+
+
+def test_a_checkpoint_added_to_the_parents_pool_never_reaches_a_worker() -> None:
+    """The bug this documents ran for every training run in the project.
+
+    `train.py` builds one Pool, hands it to `make_env`, and wraps the factories in a
+    `SubprocVecEnv`. Each worker is a separate PROCESS with its own pickled copy, so
+    `pool.add_checkpoint` in the parent lands in an object no environment ever reads. Runs
+    recorded an eleven-member pool and trained against the founding bots alone.
+
+    Asserted on the Pool directly rather than through a subprocess, because the property is
+    ownership: a copy of a pool does not learn what the original was told."""
+    import copy
+
+    pool = baseline_pool(1, names=("greedy",))
+    workers_copy = copy.deepcopy(pool)          # what pickling to a worker amounts to
+
+    pool.add_checkpoint(Path("step_1000000.zip"), lambda p: object())
+
+    assert "step_1000000" in pool.names
+    assert workers_copy.names == ["greedy"], "the worker's pool cannot see the parent's addition"
+
+
+def test_the_pool_drops_its_oldest_checkpoint_past_the_cap() -> None:
+    """Each checkpoint is a whole model held PER WORKER, so an uncapped pool is 24 copies of every
+    snapshot. The founders are never dropped -- greedy is the thing being measured against."""
+    pool = baseline_pool(1, names=("greedy",), max_checkpoints=2)
+    for step in (1, 2, 3):
+        pool.add_checkpoint(Path(f"step_{step}.zip"), lambda p: object())
+
+    assert pool.names == ["greedy", "step_2", "step_3"], "oldest goes, founder stays"

@@ -88,12 +88,16 @@ class RandomIndexOpponent:
 class Pool:
     """The opponents a training run draws from, sampled fresh each episode.
 
-    **The baseline members keep a fixed share of episodes**, and that is not a tuning knob -- it
-    is a fix for a measured failure. A pool sampled uniformly dilutes itself: a run that freezes a
-    checkpoint every 500k steps ends with thirteen members, so greedy is 1/13 of episodes and the
-    agent spends 92% of its games against its own past selves. The first 6M-step run did exactly
-    that. It reached a 0.56-0.77 win rate against its pool and only **42% against greedy**, which
-    is the same sentence twice: it had learned to beat weak copies of itself.
+    **The baseline members keep a fixed share of episodes.** A pool sampled uniformly would dilute
+    itself: a run freezing a checkpoint every 500k steps ends with thirteen members, so greedy
+    would be 1/13 of episodes and the agent would spend 92% of its games against its own past
+    selves.
+
+    That was written up as the explanation for the first 6M-step run scoring 42% against greedy,
+    and **the explanation was wrong**, because until `AedynEnv.add_pool_checkpoint` existed no
+    checkpoint ever reached a worker. That run faced the founding bots and nothing else -- half
+    its episodes against `random`, which it beat 95% of the time. The share is still the right
+    design; it was never the thing that run needed.
 
     So `baseline_share` of episodes go to the founding members -- random and greedy -- however
     many checkpoints accumulate. Greedy is the published Phase 4 baseline and the thing the agent
@@ -102,12 +106,13 @@ class Pool:
     """
 
     def __init__(self, members: list[Callable[[int], Opponent]], seed: int = 0,
-                 baseline_share: float = 0.5) -> None:
+                 baseline_share: float = 0.5, max_checkpoints: int = 0) -> None:
         if not members:
             raise ValueError("an empty pool leaves nobody in the other seat")
         self._members = members
         self._baseline_count = len(members)
         self._baseline_share = baseline_share
+        self._max_checkpoints = max_checkpoints
         self._rng = random.Random(seed)
 
     def sample(self) -> Opponent:
@@ -121,10 +126,25 @@ class Pool:
     def add_checkpoint(self, path: Path, loader: Callable[[Path], Any]) -> None:
         """Freeze the current agent into the pool. The checkpoint is loaded once and reused; a
         pool member that reloaded from disk each episode would make a training run's speed depend
-        on how many times it had checkpointed."""
+        on how many times it had checkpointed.
+
+        **This must be called INSIDE the process that owns the environment.** Calling it on a pool
+        that has already been handed to a `SubprocVecEnv` does nothing: every worker holds its own
+        pickled copy, so the checkpoint lands in the parent's object and no environment ever sees
+        it. That is not hypothetical -- it is what every run before this did, while the manifest
+        recorded an eleven-member pool. `AedynEnv.add_pool_checkpoint` is the way in.
+
+        The oldest checkpoint is dropped past `max_checkpoints`, because each one is a whole model
+        held per worker: twenty-four workers times a fifty-megabyte checkpoint is more than a run
+        can spare after two or three of them.
+        """
         model = loader(path)
         name = path.stem
         self._members.append(lambda seed: ModelOpponent(model, name))
+        if self._max_checkpoints:
+            excess = len(self._members) - self._baseline_count - self._max_checkpoints
+            if excess > 0:
+                del self._members[self._baseline_count:self._baseline_count + excess]
 
     def __len__(self) -> int:
         return len(self._members)
@@ -139,7 +159,8 @@ DEFAULT_BASELINES = ("random", "greedy")
 
 
 def baseline_pool(seed: int = 0, baseline_share: float = 0.5,
-                  names: tuple[str, ...] | list[str] = DEFAULT_BASELINES) -> Pool:
+                  names: tuple[str, ...] | list[str] = DEFAULT_BASELINES,
+                  max_checkpoints: int = 0) -> Pool:
     """Where a run starts: the published Phase 4 bots, or a chosen subset of them.
 
     Random finds nothing about play and everything about legality; greedy is the bot
@@ -157,4 +178,4 @@ def baseline_pool(seed: int = 0, baseline_share: float = 0.5,
     if not names:
         raise ValueError("a pool needs at least one baseline; nobody would be in the other seat")
     return Pool([(lambda s, n=name: BotOpponent(n, s)) for name in names],
-                seed=seed, baseline_share=baseline_share)
+                seed=seed, baseline_share=baseline_share, max_checkpoints=max_checkpoints)
