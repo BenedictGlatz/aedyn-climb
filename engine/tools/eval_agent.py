@@ -38,7 +38,7 @@ sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 from aedyn_climb import cards, setup as game_setup  # noqa: E402
 from aedyn_climb.analysis import lethal as lethal_probe, results_db  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
-from aedyn_climb.rl import manifest as manifest_lib  # noqa: E402
+from aedyn_climb.rl import checkpoint, manifest as manifest_lib  # noqa: E402
 from aedyn_climb.rl.env import Match  # noqa: E402
 from aedyn_climb.rl.policies import BotOpponent, ModelOpponent, RandomIndexOpponent  # noqa: E402
 
@@ -77,10 +77,8 @@ def bags_for(pair: tuple[str, str], counts: dict[str, int] | None):
 def make_opponent(spec: str, seed: int, device: str):
     """`random`, `greedy`, `random-index`, or `model:<path>`."""
     if spec.startswith("model:"):
-        from sb3_contrib import MaskablePPO
-
         path = Path(spec.split(":", 1)[1])
-        return ModelOpponent(MaskablePPO.load(path, device=device), path.stem)
+        return ModelOpponent(checkpoint.load_for_play(path, device), path.stem)
     if spec == "random-index":
         return RandomIndexOpponent(seed)
     return BotOpponent(spec, seed)
@@ -136,9 +134,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
 
 
 def _init_worker(model_path: str, device: str) -> None:
-    from sb3_contrib import MaskablePPO
-
-    _WORKER["model"] = MaskablePPO.load(model_path, device=device)
+    _WORKER["model"] = checkpoint.load_for_play(model_path, device)
     _WORKER["device"] = device
 
 
@@ -162,9 +158,7 @@ def _play_job(job: tuple) -> dict:
 
 
 def run(args: argparse.Namespace) -> int:
-    from sb3_contrib import MaskablePPO
-
-    model = MaskablePPO.load(args.model, device=args.device)
+    model = checkpoint.load_for_play(args.model, args.device)
     run_dir = Path(args.model).parent
     manifest_path = run_dir / "manifest.json"
     manifest = manifest_lib.read(manifest_path) if manifest_path.exists() else {}

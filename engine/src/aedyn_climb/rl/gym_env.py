@@ -157,13 +157,15 @@ class AedynEnv(gym.Env):
         founding bots alone.
 
         Called through `envs.env_method("add_pool_checkpoint", path)`, which runs it in each
-        worker. The model is therefore loaded once PER WORKER -- twenty-four copies of a
-        172 MB checkpoint is four gigabytes for ONE frozen opponent, which is why the pool caps
-        how many it keeps and why the whole thing is opt-in.
+        worker, so a frozen opponent is loaded once PER WORKER -- twenty-four copies for one
+        past self. That used to be four gigabytes apiece and is the reason the pool caps how many
+        it keeps. `load_for_play` drops the training rollout buffer those copies never fill, which
+        takes a copy from ~880 MiB to the weights alone and makes a real league affordable; the
+        cap stays anyway, because opponent VARIETY has diminishing returns of its own.
         """
-        from sb3_contrib import MaskablePPO
+        from .checkpoint import load_for_play
 
-        self._pool.add_checkpoint(Path(path), lambda p: MaskablePPO.load(p, device="cpu"))
+        self._pool.add_checkpoint(Path(path), load_for_play)
         return ",".join(self._pool.names)
 
     def action_masks(self) -> np.ndarray:

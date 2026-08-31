@@ -75,9 +75,9 @@ def main(argv: list[str] | None = None) -> int:
                              "the calibration puts the win rate around 55%%; at 20%% it is 44%%")
     args = parser.parse_args(argv)
 
-    from sb3_contrib import MaskablePPO
+    from aedyn_climb.rl import checkpoint
 
-    model = MaskablePPO.load(args.model, device=args.device)
+    model = checkpoint.load_for_play(args.model, args.device)
     counts = bag_counts(args.bag)
     print(f"{args.model}, {args.games} games\n")
     taught = agreement.on_trajectories(model, args.games, bag=counts, seed=args.seed,

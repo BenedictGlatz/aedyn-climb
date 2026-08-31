@@ -60,9 +60,9 @@ _DRIVER: dict[str, Any] = {}
 
 def _init_driver(model_path: str | None) -> None:
     if model_path:
-        from sb3_contrib import MaskablePPO
+        from .checkpoint import load_for_play
 
-        _DRIVER["model"] = MaskablePPO.load(model_path, device="cpu")
+        _DRIVER["model"] = load_for_play(model_path)
 
 
 def one_game(job: tuple) -> tuple[np.ndarray, ...]:

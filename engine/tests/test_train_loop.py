@@ -112,3 +112,43 @@ def test_a_fine_tune_resumes_from_a_checkpoint(runs_dir) -> None:
     assert record["kind"] == "finetune"
     assert record["parent"].endswith("final.zip")
     assert record["config"]["gamma"] == pytest.approx(0.95), "the command line wins on a resume"
+
+
+def test_loading_to_play_drops_the_rollout_buffer_but_not_the_weights(runs_dir) -> None:
+    """The bug that killed the 20M evaluation.
+
+    `MaskablePPO.load` rebuilds the rollout buffer at the size stored in the checkpoint, so a
+    checkpoint trained with 24 envs and a 512-step rollout costs 880 MiB per load -- for scratch
+    space that only `learn()` ever writes to. Sixteen evaluation workers paid it each and the pool
+    broke with `Unable to allocate 387. MiB`.
+
+    The load has to stay lossless, which is the second half of the assertion: same weights, same
+    chosen action, smaller footprint.
+    """
+    pytest.importorskip("sb3_contrib")
+    import numpy as np
+    from sb3_contrib import MaskablePPO
+
+    from aedyn_climb.rl import checkpoint
+
+    train.run(_args(runs_dir))
+    path = runs_dir / "smoke" / "final.zip"
+
+    full = MaskablePPO.load(path, device="cpu")
+    lean = checkpoint.load_for_play(path)
+
+    assert lean.rollout_buffer.observations.nbytes * 8 < full.rollout_buffer.observations.nbytes, \
+        "load_for_play must not rebuild the training-sized buffer"
+
+    full_weights = full.policy.state_dict()
+    lean_weights = lean.policy.state_dict()
+    assert full_weights.keys() == lean_weights.keys()
+    for name, tensor in full_weights.items():
+        assert np.array_equal(tensor.detach().numpy(), lean_weights[name].detach().numpy()), name
+
+    # Same weights should mean the same move, and that is what the evaluation actually reads.
+    observation = full.observation_space.sample()
+    mask = np.zeros(full.action_space.n, dtype=bool)
+    mask[:64] = True
+    assert (full.predict(observation, action_masks=mask, deterministic=True)[0]
+            == lean.predict(observation, action_masks=mask, deterministic=True)[0])

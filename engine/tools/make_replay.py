@@ -216,9 +216,9 @@ def main(argv: list[str] | None = None) -> int:
         # `ModelOpponent` is the same wrapper training and evaluation already use -- it chooses
         # from the view and takes its mask from the match. Writing a second one here would be two
         # definitions of how a checkpoint plays, and they would drift.
-        from sb3_contrib import MaskablePPO
+        from aedyn_climb.rl import checkpoint
 
-        agent = ModelOpponent(MaskablePPO.load(args.model, device="cpu"), args.model.stem)
+        agent = ModelOpponent(checkpoint.load_for_play(args.model), args.model.stem)
         seat_policies = [BotOpponent(args.bot, setup.seed * 2),
                          BotOpponent(args.bot, setup.seed * 2 + 1)]
         for seat in ((0, 1) if args.model_seat == "both" else (int(args.model_seat),)):
