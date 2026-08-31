@@ -19,6 +19,7 @@ import random
 from typing import Any
 
 from .. import board, effective, legal, state as st
+from ..analysis import exposure
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -39,6 +40,13 @@ REFRESH = 1.0
 END = 0.5
 CHOOSE = 1.0
 
+#: What standing somewhere that kills you is worth, for a bot that has been told to care. Just
+#: under the matching kill score in each case, so retreating is never worth more to this bot than
+#: the kill it is retreating from -- a bot that would rather run than win the game is not a
+#: baseline anybody wants. Losing the Harvester loses the game, hence the gap between the two.
+DANGER_CREATURE = 50.0
+DANGER_HARVESTER = 900.0
+
 
 class GreedyBot:
     """Scores every legal action and takes the best, breaking ties with its own seeded RNG.
@@ -56,12 +64,18 @@ class GreedyBot:
     a bot used as a baseline or as an opponent keeps the die.
     """
 
-    def __init__(self, seed: int, tie_break: str = "random") -> None:
+    def __init__(self, seed: int, tie_break: str = "random",
+                 danger_aware: bool = False) -> None:
         if tie_break not in ("random", "first"):
             raise ValueError(f"tie_break is 'random' or 'first', not {tie_break!r}")
         self.seed = seed
         self.tie_break = tie_break
+        self.danger_aware = danger_aware
         self._rng = random.Random(seed)
+        #: Coverage is the same for every move scored against one board, and `_move` runs once per
+        #: offered path -- dozens in an open Movement Step. Keyed on the state's identity, because
+        #: scoring never mutates it and a new decision is a new object.
+        self._cover: tuple[int, int, dict] | None = None
 
     def __call__(self, view: State, actions: list[Action], player: int) -> Action:
         return self.choose(view, actions, player)[0]
@@ -177,7 +191,14 @@ class GreedyBot:
 
     def _move(self, state: State, action: Action, player: int) -> float:
         """Walk at the enemy Harvester. Crude, and the crudeness is the point: a bot that
-        positions well would be measuring its own cleverness rather than the rules."""
+        positions well would be measuring its own cleverness rather than the rules.
+
+        `danger_aware` adds the one thing the crude version has no concept of -- **retreat**. The
+        plain bot scores a move by advance alone, so it will walk a 1 HP creature onto a tile a
+        Chomper covers and leave it there, and a policy cloned from it learns exactly that. The
+        term is written as `danger(where it stands) - danger(where it is going)`, so walking into
+        range and walking out of it are one expression with two signs.
+        """
         inst = st.find(state, action["iid"])
         if inst is None or inst.get("tile") is None:
             return END
@@ -186,10 +207,49 @@ class GreedyBot:
             return END
         before = _distance(inst["tile"], enemy["tile"])
         after = _distance(action["path"][-1], enemy["tile"])
-        return END + ADVANCE_PER_TILE * (before - after)
+        value = END + ADVANCE_PER_TILE * (before - after)
+        if self.danger_aware:
+            value += (self._danger(state, action["iid"], inst["tile"], player)
+                      - self._danger(state, action["iid"], action["path"][-1], player))
+        return value
+
+    def _danger(self, state: State, iid: str, tile: board.Tile, player: int) -> float:
+        """What this card standing on `tile` is worth to the opponent, if they can kill it there.
+
+        Deliberately the same "one attacker in range whose attack is at least the remaining HP"
+        test `analysis/exposure.py` measures with. A bot judged by that probe against a different
+        definition would be measuring the gap between two definitions rather than the play.
+        """
+        cover = self._coverage(state, 1 - player)
+        if not exposure.kills_here(state, iid, (tile["x"], tile["y"]), cover):
+            return 0.0
+        return DANGER_HARVESTER if iid == st.harvester(state, player) else DANGER_CREATURE
+
+    def _coverage(self, state: State, side: int) -> dict:
+        cached = self._cover
+        if cached is not None and cached[0] == id(state) and cached[1] == side:
+            return cached[2]
+        cover = exposure.coverage(state, side)
+        self._cover = (id(state), side, cover)
+        return cover
 
     def __repr__(self) -> str:
-        return f"GreedyBot(seed={self.seed})"
+        careful = ", danger_aware=True" if self.danger_aware else ""
+        return f"GreedyBot(seed={self.seed}{careful})"
+
+
+class CautiousGreedyBot(GreedyBot):
+    """`GreedyBot` with the danger term on, under its own name.
+
+    A separate policy rather than a changed default, because `greedy` is doing three jobs at once:
+    it is the cloning teacher, the evaluation opponent, and the Phase 4 baseline every published
+    Harvester win rate was measured against. Editing it in place would move all three at once and
+    silently, and make every recorded number incomparable. Under its own name the two can be run
+    against each other and the difference measured before anything is pointed at it.
+    """
+
+    def __init__(self, seed: int, tie_break: str = "random") -> None:
+        super().__init__(seed, tie_break, danger_aware=True)
 
 
 def _distance(a: board.Tile, b: board.Tile) -> int:

@@ -23,6 +23,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine"))
 
+from aedyn_climb import bots  # noqa: E402
 from server import app  # noqa: E402
 from server.session import Session, envelope  # noqa: E402
 
@@ -67,7 +68,11 @@ def test_a_client_is_told_what_the_server_offers_before_it_asks(table: app.Table
     a client that had to ask would have to draw the menu twice."""
     client = FakeConnection([])
     run(app.handle_connection(client, table))
-    assert client.sent[0]["message"] == {"type": "SERVER_INFO", "policies": ["greedy", "random"]}
+    # The list is whatever `bots.POLICIES` holds, sorted -- asserted as such rather than spelled
+    # out, so adding a bot is a one-line change here instead of a puzzling failure over there.
+    assert client.sent[0]["message"] == {"type": "SERVER_INFO",
+                                         "policies": sorted(bots.POLICIES)}
+    assert "greedy" in client.sent[0]["message"]["policies"]
 
 
 def test_a_client_is_told_where_everybody_is_sitting_before_it_asks(table: app.Table) -> None:
