@@ -11,6 +11,7 @@ from typing import Any
 
 from .. import board, cards, markers, queries, selectors, state as st, summoning, zones
 from ..context import Context
+from . import triggering
 
 State = dict[str, Any]
 Answers = list[dict[str, Any]]
@@ -176,6 +177,12 @@ def summon(state: State, atom: dict[str, Any], targets: list[str], answers: Answ
     iid = _mint(state, card_id, context.resolver)
     zones.enter_field(state, iid, tile, _summon_facing(state, context), context.resolver,
                       exhausted=summoning.enters_exhausted(state, iid))
+    # A card arriving on the field is a card arriving on the field, however it got there --
+    # `movement.resolve_summon` has always fired this and the effect path never did. NOT
+    # `ON_SUMMON`, which is the Harvester's "each time you PLAY a creature" and is a cost
+    # attached to the Summon Step (Ricon's drain); Q51 already says an effect-summon is not
+    # that Step.
+    triggering.fire_on(state, iid, "ENTER")
     if params.get("duration") == "END_OF_TURN":
         st.instance(state, iid)["modifiers"] = [
             {"source": context.source or iid, "duration": "END_OF_TURN",

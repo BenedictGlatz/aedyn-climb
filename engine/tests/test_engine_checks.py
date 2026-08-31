@@ -237,3 +237,35 @@ def test_the_mutual_kill_tiebreak_reads_the_active_player_not_the_attacker() -> 
 
         checks.run(state)
         assert state["winner"] == 1 - active
+
+
+def test_an_effect_summon_fires_enter() -> None:
+    """`movement.resolve_summon` has always fired `ENTER`; `cardflow.summon` never did, so a card
+    that arrived by effect skipped its own arrival trigger.
+
+    Latent in today's set -- the only printed `ENTER` row is on a Root-Induced Harvester, and a
+    Harvester is never effect-summoned -- so it is asserted against a Shieldog given one for the
+    length of this test rather than against a card that happens to have one.
+    """
+    record = cards.card("shieldog")
+    printed = record["effects"]
+    record["effects"] = [{
+        "trigger": "ENTER", "text_key": "test.enter", "once_per_turn": False,
+        "quick": False, "cost": None, "condition": None,
+        "atoms": [{"effect": "GAIN_ROOT", "target": {"select": "none"},
+                   "params": {"amount": 1}}],
+    }]
+    try:
+        state = boards.scenario(harvesters=("bronn", "bronn"),
+                                harvester_tiles=((2, 0), (3, 4)), active=0, root=(9, 0))
+        state = boards.settle(ac.apply(state, boards.action(state, type="BEGIN_STEP",
+                                                            step="movement")))
+
+        assert st.occupant(state, summoning.in_front_of(state, st.harvester(state, 1))), (
+            "the Shieldog arrived"
+        )
+        assert state["players"][1]["root"] == 1, (
+            "the card that arrived fired ENTER, however it got there"
+        )
+    finally:
+        record["effects"] = printed
