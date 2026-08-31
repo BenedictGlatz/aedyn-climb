@@ -212,10 +212,10 @@ func _build() -> void:
 	_notice = Notice.new()
 	_hud.add_child(_notice)
 	# The Starter Bag screen. Over everything, hidden until asked for, and it reaches the socket
-	# through `Net.set_bag` exactly as every other control reaches it through `Net.act`.
+	# through `Net.set_loadout` exactly as every other control reaches it through `Net.act`.
 	_bag = BagBuilder.new()
 	_hud.add_child(_bag)
-	_bag.bag_chosen.connect(Net.set_bag)
+	_bag.bag_chosen.connect(Net.set_loadout)
 	# It watches the socket for its own sake: which faction it packs for is in the state, and a
 	# screen that had to be told would need this file to hold the answer between states.
 	Net.state_received.connect(_bag.remember)

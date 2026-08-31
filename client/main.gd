@@ -158,7 +158,8 @@ func _open_bag() -> void:
 	_board.visible = false
 	# Dealing is not offered here -- there is no game to deal into -- so every way out leads back.
 	builder.closed.connect(_leave_bag)
-	builder.bag_chosen.connect(func(_bag: PackedStringArray) -> void: _leave_bag())
+	builder.bag_chosen.connect(
+		func(_harvester: String, _bag: PackedStringArray) -> void: _leave_bag())
 	_router.show_screen(builder)
 	var pool := Cards.harvesters()
 	builder.open_for(str(Cards.card(pool[0] if not pool.is_empty() else "").get("faction", "")))
@@ -176,7 +177,8 @@ func _open_bag_from_play(faction: String) -> void:
 	var builder := BagBuilder.new()
 	_board.visible = false
 	builder.closed.connect(_leave_bag_to_play)
-	builder.bag_chosen.connect(func(_bag: PackedStringArray) -> void: _leave_bag_to_play())
+	builder.bag_chosen.connect(
+		func(_harvester: String, _bag: PackedStringArray) -> void: _leave_bag_to_play())
 	_router.show_screen(builder)
 	builder.open_for(faction)
 

@@ -24,9 +24,14 @@
 class_name BagBuilder
 extends Control
 
-## Send this bag. `main.gd` and `table_view.gd` hand it to `Net.set_bag`, so this control never
-## touches the socket.
-signal bag_chosen(bag: PackedStringArray)
+## Send this loadout. `table_view.gd` hands it straight to `Net.set_loadout`, so this control
+## never touches the socket.
+##
+## **The Harvester travels with the bag**, because protocol 2.9 made a loadout the pair of them
+## and this screen is the one thing that knows both: `remember` reads the Harvester off the
+## state, `open_for` is told it outright. Emitting the bag alone left the receiver to find the
+## Harvester again from somewhere else, and `table_view` had no somewhere else.
+signal bag_chosen(harvester: String, bag: PackedStringArray)
 
 ## The screen was shut without dealing anything. In a game this is nothing to act on -- the board is
 ## still behind it -- but the menu opens this screen with no game at all, and there it is the way
@@ -291,5 +296,5 @@ func _forget(label: String) -> void:
 
 
 func _send() -> void:
-	bag_chosen.emit(_bag.cards())
+	bag_chosen.emit(_bag.harvester, _bag.cards())
 	close()
