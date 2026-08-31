@@ -187,7 +187,16 @@ def run(args: argparse.Namespace) -> int:
     print(f"lr {config['lr']:g} ({args.lr_schedule})  gamma {config['gamma']}  "
           f"entropy {config['entropy']}  n_epochs {config['n_epochs']}  "
           f"target_kl {config['target_kl']}")
-    print(f"pool founders {pool.names}, baseline share {args.baseline_share}")
+    # Spelled out, because "founders ['greedy'], baseline share 0.5" reads like a 50/50 split and
+    # is not one: `baseline_share` only divides anything once frozen past selves exist to compete
+    # with the founders, and none are added unless --pool-checkpoints asks for them.
+    if args.pool_checkpoints:
+        print(f"opponents: {pool.names} at {100 * args.baseline_share:.0f}% of episodes, "
+              f"and up to {args.pool_checkpoints} frozen past selves at the rest")
+    else:
+        share = 100 // max(len(pool.names), 1)
+        print(f"opponents: {pool.names} only, {share}% of episodes each "
+              f"(--pool-checkpoints is 0, so baseline share does nothing)")
 
     started = time.time()
     done = 0
