@@ -60,8 +60,9 @@ _DRIVER: dict[str, Any] = {}
 
 def _init_driver(model_path: str | None) -> None:
     if model_path:
-        from .checkpoint import load_for_play
+        from .checkpoint import load_for_play, single_threaded
 
+        single_threaded()
         _DRIVER["model"] = load_for_play(model_path)
 
 

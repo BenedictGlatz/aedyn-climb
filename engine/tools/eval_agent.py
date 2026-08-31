@@ -134,6 +134,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
 
 
 def _init_worker(model_path: str, device: str) -> None:
+    checkpoint.single_threaded()
     _WORKER["model"] = checkpoint.load_for_play(model_path, device)
     _WORKER["device"] = device
 

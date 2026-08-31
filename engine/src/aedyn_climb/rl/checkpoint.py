@@ -46,3 +46,24 @@ def load_for_play(path: str | Path, device: str = "cpu") -> Any:
     from sb3_contrib import MaskablePPO
 
     return MaskablePPO.load(str(path), device=device, **IDLE_ROLLOUT)
+
+
+def single_threaded() -> None:
+    """Stop this process from trying to use every core, which is how a worker should behave.
+
+    Torch defaults to spreading one forward pass across all physical cores. That is right for a
+    lone process doing big batches and wrong for everything here: a decision is ONE observation
+    through a 512x512 MLP, far too small to divide up, and the parallelism that matters is the
+    sixteen worker PROCESSES playing sixteen games at once. Left alone, each of those sixteen asks
+    for every core, and they spend their time contending for cores instead of using them.
+
+    Measured on the 144-game self-play evaluation: **313 seconds down to 75**, a 4.2x speedup for
+    one line of setup. Call it in a worker initializer, before the model is loaded.
+
+    It is deliberately NOT called by `load_for_play`. Thread count is process-wide state and a
+    function named "load" should not quietly rewrite it -- `agreement.score` loads a model in a
+    single process and then does batches of 1,024, which is exactly the case that wants the cores.
+    """
+    import torch
+
+    torch.set_num_threads(1)

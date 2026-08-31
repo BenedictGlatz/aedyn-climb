@@ -163,8 +163,9 @@ class AedynEnv(gym.Env):
         takes a copy from ~880 MiB to the weights alone and makes a real league affordable; the
         cap stays anyway, because opponent VARIETY has diminishing returns of its own.
         """
-        from .checkpoint import load_for_play
+        from .checkpoint import load_for_play, single_threaded
 
+        single_threaded()
         self._pool.add_checkpoint(Path(path), load_for_play)
         return ",".join(self._pool.names)
 
