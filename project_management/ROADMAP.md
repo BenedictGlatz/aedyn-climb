@@ -1824,13 +1824,19 @@ what the numbers say.
       of the time. `AedynEnv.add_pool_checkpoint` is now the way in, called through
       `envs.env_method`, and it is opt-in behind `--pool-checkpoints` because each worker loads
       its own copy of every frozen model.
-- [~] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs. Five attempts,
-      11.3M steps and a behaviour clone: **92-95% against random and 37-46% against greedy**, so
-      the gate has NOT cleared and nothing downstream has been drawn from the agent. The best-supported cause is that the
-      observation carries no card identity and no threat geometry -- see below. Testing it costs a
-      retrain, because the observation size is part of every checkpoint. **Corrected below**:
-      the match data points at an economic gap rather than a geometric one -- the agent buys 10.1
-      cards a game against greedy's 19.2.
+- [x] **The baseline run**, 7/3 held fixed across all 144 ordered Harvester pairs. Five attempts,
+      11.3M steps and a behaviour clone got **92-95% against random and 37-46% against greedy**,
+      and the paragraphs below are the reasoning from that period. **The `overnight` runs cleared
+      it**: 64.0% at 10M and 64.1% at 20M against greedy, past both the 60% gate and the 59.8%
+      ceiling a flawless clone of greedy tops out at. Gains flattened between the two.
+
+      **The geometric diagnosis was right after all, and was dismissed too early.** It was set
+      aside on the grounds that the match data pointed at an economic gap -- 10.1 buys a game
+      against greedy's 19.2 -- and the economic gap was real and was closed by cloning. But the
+      observation carried no reach, no `facing` and no attack pattern, so *am I standing somewhere
+      that kills me* was not answerable from it, and the recorded games show the agent walking a
+      2 HP Harvester onto a covered tile and dying to a 0-Movement Chomper. Phase 7 added the
+      three threat planes and an exposure probe to watch them; see below.
 - [x] **The missed-lethal probe** (`analysis/lethal.py`, on by default in `eval_agent.py`), because
       "the agent plays badly" is not a number you can watch across a run. It counts the positions
       where a single legal strike ends the game, and whether the policy took it. **Declining a win
@@ -1981,10 +1987,18 @@ Every evaluated agent, deterministic, against the published baselines:
 | PPO, 8.3M steps | random | 95.4% | 93-97% | 432 |
 | PPO on clone+critic | random | 92.1% | 88-95% | 216 |
 
+> **Superseded by the `overnight` runs, and the table above is kept as the record of the period
+> it describes.** Read from `results.db`: `overnight-5M` 57.9%, `overnight-10M` **64.0%** (864
+> games), `overnight2-20M` **64.1%** (864 games), all against greedy. The gate HAS cleared, and
+> the second of those clears the 59.8% ceiling a flawless clone of greedy was measured at -- so
+> the PPO half is doing work the imitation half could not. Gains flattened between 10M and 20M.
+> Finding 1 below was true when it was written and is not true now.
+
 **The robust findings, and there are only three.**
 
 1. **No agent beats greedy.** Everything sits between 37% and 46% where greedy against itself is
    50% by construction. The gate has not cleared and nothing has been drawn from an agent.
+   *(No longer true -- see the note above.)*
 2. **Every agent crushes random**, 92-95%. These are competent policies, not failed training runs.
 3. **The agent under-invests**: 10.1 buys a game against greedy's 19.2, and it loses games of the
    same length it wins. It is not being out-tempoed; it is being out-spent.
@@ -2085,6 +2099,19 @@ batch-of-one inference in sixteen worker processes beats one GPU doing a round t
       [closed-questions.md](closed-questions.md).
 - [ ] Card cost sweeps: vary one card's cost, measure win-rate delta. Note that a cost change
       moves the card's PEER GROUP as well as its win rate, which is the comparison to make.
+- [x] **The defensive probe** (`analysis/exposure.py`), on by default in `eval_agent.py` behind
+      `--no-exposure`. `lethal.py`'s twin: the kills walked into, the retreats declined, and the
+      Movement Step skip rate. There was no number to watch for any of it.
+- [x] **Threat geometry in the observation**, and `greedy-cautious` as a teacher that retreats.
+      Both land together because a teacher the student cannot see the reason for teaches nothing.
+      **Invalidates every checkpoint** -- retrain from the clone stage.
+- [ ] **Retrain on the new observation**, clone from `greedy-cautious`, then PPO. Re-run
+      `eval_agent.py --gate` and the exposure probe, and re-measure the Harvester table before
+      any Harvester stat is touched.
+- [ ] **The Harvester convergence pass**: Marco, Doralu and Ricon, diagnosed before changed. For
+      Marco the two candidates are the unlimited `ON_STRIKE` exhaust and the 2/6/2 line, separable
+      by A/B; for Ricon the diagnosis points at the summon economy rather than at 4 HP. One
+      variable at a time, Starter Bag fixed, over the full 144-pair matrix.
 - [x] **Q67 — a Fruit's effect now pays the CONSUMER'S CONTROLLER.** Taken first in Phase 7,
       between runs rather than during one, because it moves the world under every trained agent.
       Variant B, scoped to the Fruit and deliberately not to `GAIN_ROOT`, so Coral Koi-Dragon is
@@ -2101,6 +2128,73 @@ batch-of-one inference in sixteen worker processes beats one GPU doing a round t
       Yu-Gi-Oh. **[`design-ladder.md`](../shared/docs/design-ladder.md) is the guidance for this**,
       and its measurement says the set is short of *interaction* rather than of synergy: 41% of
       cards are on the engine rung and only 10% can act on the opponent's turn.
+
+### Phase 7: the defensive half, which nothing had been measuring
+
+Four replays of the 20M self-play run were read by eye, and the complaints they produced split
+three ways: one real engine bug, two symptoms of a blind policy, and one settled rule being
+misread. All four were checked against the recordings rather than argued.
+
+**The engine bug is Q69**, and it is closed: effect-driven relocation never fired Lie in Wait.
+Teleport, Swap, Push, Conqueror's advance and effect-summons all moved cards past a watcher in
+silence, against what `keywords.json` says about all three of SWAP, CONQUEROR and MOVE. Nine
+tests where the trigger previously had **none**. `rules_hash` did not move, so nothing was
+re-recorded and no checkpoint was invalidated by it.
+
+**The blind policy is the finding that matters.** `analysis/lethal.py` counted the wins the agent
+walked past; nothing counted the losses it walked into, and those turn out to be the visible half.
+`analysis/exposure.py` is its defensive twin -- walked into range, ended the turn under threat,
+and never opened the Movement Step. Over the six recorded games: **5 of 83 moves that had a safe
+destination walked into one anyway**, and **12 of 75 turns never opened the Movement Step at all**.
+
+*Not* an action-space problem, and this was checked before anything was concluded: on all 12 of
+those turns `BEGIN_STEP movement` was on the legal list AND opening it would have offered at least
+one MOVE. The agent chose to end its turn. So the fix is training and observation, not the mask.
+
+**Two things were changed for the next run, and they go together.**
+
+- `rl/observation.py` gains `covered_by_own`, `covered_by_enemy` and `incoming_attack`, computed
+  by asking `effective.covered_tiles` -- the engine's own geometry, the same call the terminal
+  renderer has made since Phase 4. The observation goes 8,259 -> 8,349 floats and **every
+  checkpoint in `engine/data/runs/` is invalidated**; an old one now refuses on shape rather than
+  degrading quietly, and `manifest.compatible` refuses to put two differently-sized runs in one
+  table, which no hash caught.
+- `bots/greedy-cautious` is `GreedyBot` with a danger term in `_move`, as a SEPARATE policy --
+  `greedy` is the cloning teacher, the evaluation opponent and the Phase 4 baseline at once, and
+  editing it in place would move all three silently.
+
+Measured over 528 games each, seats swapped, all ordered pairs:
+
+| subject | opponent | win rate | walked into range |
+|---|---|---|---|
+| `greedy` | `greedy` | 53.8% | 50/1698 (2.9%) |
+| `greedy-cautious` | `greedy` | **62.3%** | 0/2377 (0.0%) |
+
+**Why both and not either.** Greedy supplies the labels a clone learns from; the observation
+supplies the features. A teacher that retreats, taught to a network that cannot see what it is
+retreating from, is a target the student is unable to fit -- which is the distribution-shift shelf
+the section below already describes. And 62.3% moves the cloning ceiling, which was 59.8%.
+
+**The rule that was not broken.** Marco's `Strike: Exhaust the attacked card` persisting through
+the opponent's turn is Q30 working exactly as ruled: the End Phase untaps only the ACTIVE player's
+cards, which is the entire point of an effect that taps an enemy. `rules_in_depth.md` had never
+restated it, which is where the misreading came from, and now does.
+
+**Handed to the Harvester pass, and the reason it waits.** The recorded win rates are
+Marco 67.6% / Doralu 65.5% at the top and Ricon 29.9% at the bottom under the trained agent
+(87.0% / 73.6% / 20.1% under greedy, ~1,150 games each). That is a 37-point spread where
+`CLAUDE.md` requires convergence. **But the instrument was blind**, and Marco's unlimited
+strike-exhaust plus Movement 2 is precisely the card that punishes an opponent who cannot retreat
+-- so part of his number may be the measurement rather than the card. Re-measure with a player
+that retreats before cutting anybody's HP.
+
+Ricon's number also needs no stat change to explain: there is **no summon cap in the engine at
+all**. Capacity is free summon arrows, he has two, and he rarely uses both because the default bag
+is 3 creatures to 7 fruit (~1.5 creatures in a 5-card hand), his own `ON_SUMMON` drains a card per
+summon, and creatures enter exhausted so the two flank tiles clog. Q34's condition -- *an agent
+that will actually use a second summon* -- is what the retrain is for.
+
+---
 
 ### Phase 7: four clones, one win rate, and the measurement that explained it
 

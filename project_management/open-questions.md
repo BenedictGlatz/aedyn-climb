@@ -22,6 +22,7 @@ numbers ascend within a group but not across the file.
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 | F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
 | G. Engine rules, from Phase 6 | *(none — all answered)* | Nothing. Q63 – Q68 are all closed; Q68 added a rules fingerprint beside the card one, so a rules change can no longer leave two incomparable runs looking comparable. |
+| H. Engine rules, from Phase 7 | Q70 – Q71 | Nothing yet. Both were surfaced by the Q69 Lie in Wait fix and are true-by-accident rather than decided; each wants answering before a card makes the difference visible. |
 
 ---
 
@@ -225,4 +226,54 @@ matchups run from 4.3% to 71.0% on the diagonal, which is a question about the c
 than about the tiebreak that reports it, and wants re-measuring when `attack` and retaliation are
 next looked at.
 
+---
+
+## H. Engine rules, raised in Phase 7
+
+- [ ] **Q70 — does a watcher that moves ITSELF next to a stationary enemy trigger its own Lie in
+      Wait?**
+
+      Today it does, and it always has. `enemies_entering_range` compares a watcher's visible set
+      before and after, and a watcher that walks toward a motionless enemy changes that set just
+      as surely as the enemy walking toward it. Nothing about Q69 introduced this; it is the
+      Movement Step behaviour Phase 3 shipped, and it only became visible when the same diff
+      started running around effects too.
+
+      **Why it is genuinely open.** The printed text is *whenever an opponent's creature moves or
+      is moved into this card's range*, which reads like it is about the intruder moving. But the
+      keyword is called Lie in **Wait**, and the four cards that carry it -- Craxolobster,
+      Blinding Lumoth, Dreadcoil Leviathan, Timid Megalodon -- are ambushers rather than chargers.
+      A Craxolobster that walks up to something and collects a free -1/0/0 for it is not obviously
+      the card that was designed, and it is a real tempo option a player would learn to use.
+
+      Against changing it: the current reading needs no extra rule and no extra state, and a
+      "only if the intruder moved" rule means the diff has to remember WHO moved rather than
+      comparing two sets -- which is more bookkeeping at the table, not less, and
+      `rules_in_depth.md`'s physical-playability constraint cuts against it.
+
+      **Recommendation: leave it, and say so on the card.** It is the cheaper rule and the more
+      aggressive one, and Phase 7 has a probe that can measure whether it warps anything. Worth
+      answering explicitly rather than by inertia, because it is currently true by accident.
+
+- [ ] **Q71 — does `PREVENT_SUMMON` on the Harvester close the whole Summon Step, or only that
+      card's arrows?**
+
+      The engine does both, in two places, and they disagree. `summoning.summon_tiles` skips a
+      prevented card's arrows, which is the per-card reading; `legal.py`'s `_summons` returns an
+      empty list outright when the **Harvester** is prevented, which is the player-level reading
+      and silently deletes the summon tiles offered by that player's *creatures*.
+
+      Neither is obviously wrong, which is why this is a question rather than a fix. Dan is the
+      only card with the atom and his printed text is *"Teleport. Can't summon until end of turn
+      after using this effect"* -- player-scoped English, which is what `legal.py` implements.
+      But the atom targets `self`, and `summoning.py`'s own docstring insists summon arrows are
+      *"not a Harvester privilege: some creatures carry one too"*, which is what the per-card
+      check implements. Today the two never visibly disagree, because Dan is the only user and
+      he targets himself.
+
+      **Recommendation: keep the player-level reading and make the card say the card.** Retarget
+      Dan's atom at the player, or reword the card to *"this card cannot summon"*, so that one of
+      the two checks can be deleted rather than left as a trap for the next card with the atom.
+      Do not change behaviour quietly: the two readings differ the moment a creature is printed
+      with a summon arrow and something prevents a Harvester.
 

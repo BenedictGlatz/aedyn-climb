@@ -2334,3 +2334,59 @@ were wrong with it were rules rather than rendering.
       Guarded by four tests: the fingerprint is stable across calls, it moves when `GAIN_ROOT` is
       monkeypatched while `card_set_hash` holds still, an unrecorded hash lands in the shared
       unknown bucket, and the report refuses rather than printing the table it refused.
+
+---
+
+## Closed in Phase 7 — the Lie in Wait gap
+
+- [x] **Q69 — the Lie in Wait snapshot is per LINK and gated on relocation.**
+
+      Not really a ruling on the rule -- the rule was never in doubt. `keywords.json` says on
+      SWAP that *one Swap can trigger two LIE_IN_WAIT effects*, says on CONQUEROR and on the bare
+      MOVE atom that each *can trigger the opponent's LIE_IN_WAIT*, and
+      `effects/triggering.enemies_entering_range`'s own docstring says a Swap fires two of these.
+      None of it was reachable: the snapshot/diff pair had exactly four call sites, all in
+      `movement.py`, so only the Movement Step and the Summon Step were ever bracketed. Teleport,
+      Swap, Push, Conqueror's advance and effect-summons moved cards in silence.
+
+      Found by eye in a recorded self-play game and confirmed on the frames:
+      `dalora_vs_eery_seed500173` frame 159, a Warperry teleport walking Supersonic Beetle
+      (3,0)->(4,1) into an enemy Craxolobster's range, and frame 253, a Swap doing the same.
+
+      **What IS a ruling is where the diff goes, and it took a false positive to find out.**
+      Lie in Wait is a comparison of who each watcher can see, and an exhausted card projects no
+      range at all (Q32). So a diff taken around any link -- rather than around a link that
+      relocates something -- reads an `UNTAP` on a watcher as an empty "before" and a full
+      "after", and fires the trigger for every enemy already standing in range with nobody having
+      moved. Zenzon (`Gain 1 Root` + `Untap`) is the live case; `WHIRL` and `EXTEND_RANGE` are the
+      same class, because they change a range without moving a card.
+
+      So: **`{MOVE, TELEPORT, PUSH, SWAP, SUMMON}` earn a snapshot and nothing else does**, and
+      the check sits in `effects.resolve` -- once per link, not once per atom. Per-link is what
+      makes a multi-target Push one movement as far as a watcher is concerned, and it is what
+      stops SWAP being missed a second time, since `swap` bypasses `placement._place` entirely,
+      which is how it escaped in the first place.
+
+      Ordering needed nothing new. `fire_on` pools the trigger and Q23 ruling 7 keeps the pool
+      waiting until the chain empties, and the existing promotion already splits by resolver and
+      asks each side to order its own -- which is exactly what Q3 (either side's Lie in Wait, and
+      the triggering player chooses) requires of a Swap that fires one per side.
+
+      Two negatives are pinned by tests because both are easy to "fix" wrongly later: a Harvester
+      entering range triggers nothing, since the printed text says *an opponent's creature* and
+      the filter is on the intruder only -- a Harvester may still be the watcher; and an untap
+      triggers nothing, which is the test that justifies the gate existing at all.
+
+      Nine tests where there were **none**. The trigger had no coverage firing it, in either
+      direction, which is most of why the effect-driven half went unnoticed for three phases.
+      `rules_hash` is unchanged at `51fd06550fbe6750` and both goldens replay byte-identical --
+      the fixed battery never happens to relocate a card into a watcher's range -- so nothing
+      needed re-recording and no checkpoint was invalidated.
+
+      **A second bug found beside it, fixed separately:** `cardflow.summon` never fired `ENTER`
+      while `movement.resolve_summon` always has. Latent today, since the only printed `ENTER`
+      row is on a Root-Induced Harvester and a Harvester is never effect-summoned. Deliberately
+      not `ON_SUMMON` as well: that is the Harvester's *each time you play a creature*, a cost
+      attached to the Summon Step (Ricon's drain), and Q51 already says an effect-summon is not
+      that Step.
+
