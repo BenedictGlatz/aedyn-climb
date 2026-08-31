@@ -1,5 +1,5 @@
 {
-  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [114]. This cell packed an untriggered clause in front of a triggered one, so the first effect's trigger is the one the COLUMN implies rather than one the card printed. Worth a look at the frame: the glyph column (Q30) is the authority on triggers and it has one glyph per row, so a column holding two effects is a sign the sheet flattened two rows into one.",
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [114]. This cell packed an untriggered clause in front of a triggered one, so the first effect's trigger is the one the COLUMN implies rather than one the card printed. Worth a look at the frame: the glyph column (Q30) is the authority on triggers and it has one glyph per row, so a column holding two effects is a sign the sheet flattened two rows into one. Phase 7 balance: HP 6 -> 5. Marco measured 90.3% under greedy and 91.5% under greedy-cautious over 330 games a Harvester -- the only Harvester in the set whose win rate does not move when the opponent learns to retreat, which is what makes it a property of the card rather than of the measuring bot. Both forms move together so the transformation still grants no heal.",
   "id": "marco_root_induced",
   "name_key": "card.marco_root_induced.name",
   "subtitle_key": "card.marco_root_induced.subtitle",
@@ -10,7 +10,7 @@
   "copies": 1,
   "stats": {
     "attack": 2,
-    "hp": 6,
+    "hp": 5,
     "movement": 2
   },
   "attack_pattern": {
