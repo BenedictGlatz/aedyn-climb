@@ -2390,3 +2390,61 @@ were wrong with it were rules rather than rendering.
       attached to the Summon Step (Ricon's drain), and Q51 already says an effect-summon is not
       that Step.
 
+- [x] **Q70 — Lie in Wait fires only when the INTRUDER moved.**
+
+      Answered by the owner, against what the engine was doing: *Lie in Wait should only trigger
+      when the opponent moves and lands on a tile in attack range of the card that has Lie in
+      Wait.*
+
+      The engine compared who each watcher could see before against who it can see now, and that
+      set also changes when the **watcher** moves. So a Craxolobster could walk up to a motionless
+      enemy and collect a free `-1/0/0` off a card that never went anywhere. Nobody designed that;
+      it fell out of implementing "entered my range" as a set difference, and it survived because
+      the trigger had no test coverage at all until Q69.
+
+      **The printed text was always right.** *Whenever an opponent's creature moves or is moved
+      into this card's range* is about the intruder moving, and the keyword is called Lie in
+      *Wait* -- the four cards that carry it are ambushers, not chargers. So this is the code
+      being brought to the card rather than a rule being changed on the table.
+
+      **What it cost to implement: a second half to the snapshot.** A set difference cannot
+      express *who moved*, so `range_snapshot` now carries `visible` per watcher **and** `tiles`
+      for the whole field, and a trigger needs both -- newly visible and standing somewhere other
+      than where it was. Positions are taken for the entire field rather than for watchers only,
+      because which cards are intruders is not knowable until after the move has happened.
+
+      A Swap still fires two of these when both cards genuinely move; a Swap that carries the
+      **watcher** to a stationary enemy now fires nothing, which is the same ruling seen from the
+      other side and is the harder of the two tests.
+
+      **Left alone, and flagged rather than assumed: a summon still fires it.** A card that has
+      just arrived was not standing anywhere before, so it counts as arriving under the new test
+      too -- which preserves what `movement.resolve_summon` has done since Phase 3. Strictly,
+      appearing is not *moving*, so whether a summon into range should trigger Lie in Wait is a
+      real question. It was not the question asked and the answer was not inherited silently.
+
+      `rules_hash` did not move, which is worth stating out loud because this **is** a rules
+      change: the fixed battery never happens to walk a watcher into a stationary enemy. The two
+      new tests failing against the old behaviour are the guard, not the hash.
+
+- [x] **Q71 — `PREVENT_SUMMON` is player-level, and asked exactly once.**
+
+      Kept the player-level reading and deleted the second check, as recommended.
+
+      The engine asked the question twice and meant different things by the answers.
+      `legal._summons` closed the **whole Summon Step** when the Harvester carried it, which is
+      what Dan's card says -- *"Teleport. Can't summon until end of turn after using this
+      effect"*, player-scoped English. `summoning.summon_tiles` separately removed the arrows of
+      any single card carrying it, which is the card-level reading. Nothing recorded which was
+      intended, and with both live a Harvester-targeted prevention silently deleted the tiles
+      offered by that player's **creatures** -- the very thing `summoning.py`'s own docstring
+      insists are not a Harvester privilege.
+
+      The atom still lands on a card, because every modifier does, and the card is the Harvester.
+      What it prevents is the player summoning at all.
+
+      **It changes no game today, and the first test says why**: no creature in the shipped set
+      has a summon arrow, so the deleted branch was only ever reachable in theory. That test fails
+      the day a creature is printed with one, which is exactly when somebody needs to re-read this
+      entry. The trap is removed before a card walks into it rather than after.
+
