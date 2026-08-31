@@ -2108,10 +2108,15 @@ batch-of-one inference in sixteen worker processes beats one GPU doing a round t
 - [ ] **Retrain on the new observation**, clone from `greedy-cautious`, then PPO. Re-run
       `eval_agent.py --gate` and the exposure probe, and re-measure the Harvester table before
       any Harvester stat is touched.
-- [ ] **The Harvester convergence pass**: Marco, Doralu and Ricon, diagnosed before changed. For
-      Marco the two candidates are the unlimited `ON_STRIKE` exhaust and the 2/6/2 line, separable
-      by A/B; for Ricon the diagnosis points at the summon economy rather than at 4 HP. One
-      variable at a time, Starter Bag fixed, over the full 144-pair matrix.
+- [ ] **The Harvester convergence pass**, diagnosed before changed and reordered by the
+      instrument test above. **Marco first and alone**: ~90% under both policies, the only
+      Harvester whose number does not move with the quality of play. Two candidates, separable by
+      A/B -- the unlimited `ON_STRIKE` exhaust (try `once_per_turn: true`) and the 2/6/2 stat line
+      (try 5 HP). Doralu and Tharo drop into band on their own once the opponent can retreat, so
+      they wait for the retrain rather than taking a change now. Ricon likewise gains 16 points
+      from a better opponent and needs re-reading afterwards; his remaining gap points at the
+      summon economy rather than at 4 HP. One variable at a time, Starter Bag fixed, over the full
+      144-pair matrix.
 - [x] **Q67 — a Fruit's effect now pays the CONSUMER'S CONTROLLER.** Taken first in Phase 7,
       between runs rather than during one, because it moves the world under every trained agent.
       Variant B, scoped to the Fruit and deliberately not to `GAIN_ROOT`, so Coral Koi-Dragon is
@@ -2180,13 +2185,58 @@ the opponent's turn is Q30 working exactly as ruled: the End Phase untaps only t
 cards, which is the entire point of an effect that taps an enemy. `rules_in_depth.md` had never
 restated it, which is where the misreading came from, and now does.
 
-**Handed to the Harvester pass, and the reason it waits.** The recorded win rates are
-Marco 67.6% / Doralu 65.5% at the top and Ricon 29.9% at the bottom under the trained agent
-(87.0% / 73.6% / 20.1% under greedy, ~1,150 games each). That is a 37-point spread where
-`CLAUDE.md` requires convergence. **But the instrument was blind**, and Marco's unlimited
-strike-exhaust plus Movement 2 is precisely the card that punishes an opponent who cannot retreat
--- so part of his number may be the measurement rather than the card. Re-measure with a player
-that retreats before cutting anybody's HP.
+### How much of the Harvester table was the instrument, and how much was the cards
+
+The recorded win rates are Marco 67.6% / Doralu 65.5% at the top and Ricon 29.9% at the bottom
+under the trained agent, and 87.0% / 73.6% / 20.1% under greedy, ~1,150 games each. A 37-point
+spread under the agent and a 67-point one under greedy, where `CLAUDE.md` requires convergence.
+
+**The obvious worry was that the instrument was blind.** Marco's unlimited strike-exhaust plus
+Movement 2 is exactly the card that punishes an opponent who cannot retreat, so his number might
+have been measuring the bot rather than the card. `greedy-cautious` makes that testable: same
+round robin, same seeds, same 330 games per Harvester, and the ONLY difference is whether the
+players understand retreat. A matched-seed `greedy` control was run alongside rather than
+comparing against the recorded table, so a delta cannot be a seed artefact -- and that control
+reproduces the recorded numbers closely (Marco 90.3 against 87.0, Ricon 18.8 against 20.1,
+Doralu 73.3 against 73.6, Tharo 66.4 against 66.4).
+
+At 330 games a cell the interval is about +-5.4 points, so a **difference** needs about 7.6 to
+mean anything. Marked accordingly:
+
+| Harvester | `greedy` | `greedy-cautious` | delta | real? |
+|---|---|---|---|---|
+| marco | 90.3% | **91.5%** | +1.2 | no |
+| nobb_apprentice | 75.2% | 66.1% | -9.1 | yes |
+| doralu | 73.3% | 57.9% | **-15.4** | yes |
+| bronn | 47.0% | 55.5% | +8.5 | yes |
+| dan | 37.6% | 52.7% | **+15.1** | yes |
+| tharo | 66.4% | 52.1% | **-14.3** | yes |
+| dalora | 41.5% | 47.6% | +6.1 | no |
+| frost | 47.6% | 40.9% | -6.7 | no |
+| ricon | 18.8% | **35.2%** | **+16.4** | yes |
+| ember | 44.5% | 34.8% | -9.7 | yes |
+| eery | 32.7% | 34.8% | +2.1 | no |
+| butch | 25.2% | 30.6% | +5.4 | no |
+
+Spread 71.5 -> 60.9 points.
+
+**Seven of twelve move by more than noise, and the answer is: mostly the instrument, except for
+Marco.** Doralu and Tharo lose about fifteen points each; Ricon and Dan gain about fifteen. Those
+four were substantially measuring the bot's inability to retreat, not the card. Marco moves 1.2
+points, which is nothing, and stays at roughly **90% under both**.
+
+So the worry was right about the table and wrong about Marco. He is the one Harvester whose number
+does not depend on how well the opponent plays, which makes him the only instrument-independent
+balance result in the set and the first thing the pass should touch. The exhaust hypothesis is not
+weakened by this -- an effect that denies an opponent a card for a whole turn should, if anything,
+be worth MORE against a player with plans to disrupt, and it is not visibly worth less.
+
+**Do not read this table as the truth either.** `greedy-cautious` is a better player at exactly one
+thing and is still one ply with no plan. What it establishes is that the Harvester table is highly
+sensitive to how well the measuring policy plays, which is the argument for re-measuring after the
+retrain rather than for believing either column. The bottom of the table has already changed shape
+once: under greedy it is Ricon alone, under `greedy-cautious` it is Butch, Ember, Eery and Ricon
+together.
 
 Ricon's number also needs no stat change to explain: there is **no summon cap in the engine at
 all**. Capacity is free summon arrows, he has two, and he rarely uses both because the default bag
