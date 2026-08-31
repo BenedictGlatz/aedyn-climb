@@ -167,4 +167,10 @@ def compatible(a: dict[str, Any], b: dict[str, Any]) -> tuple[bool, list[str]]:
         reasons.append("different protocol or action space")
     if a["action_space"] != b["action_space"]:
         reasons.append("different action-space size")
+    # Not a rule and not the card set, so neither hash above moves when the encoding does -- but
+    # two agents that saw different features are not comparable either. Loading the checkpoint
+    # itself fails loudly on the shape, which is the guard that matters; this is the one that
+    # stops two RECORDED runs being put in one table.
+    if a.get("observation_size") != b.get("observation_size"):
+        reasons.append("different observation size")
     return not reasons, reasons

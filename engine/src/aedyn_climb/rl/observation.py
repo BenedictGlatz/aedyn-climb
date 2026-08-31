@@ -23,21 +23,32 @@ from typing import Any
 import numpy as np
 
 from .. import board, cards, effective
+from . import threat
 from .slots import tile_index
 
 View = dict[str, Any]
 
 #: Per-tile planes that are not keywords. Order is the contract; append, never insert.
+#:
+#: The last three are **threat geometry**, added after a recorded game showed the agent walking a
+#: Harvester on 2 HP onto a tile a 0-Movement Chomper covered. Everything before them describes
+#: what is standing on a tile; nothing described what *reaches* it. Attack and movement were on
+#: the board as numbers, but reach is a per-card pattern turned by the card's `facing`, and
+#: neither the pattern nor the facing was encoded at all -- so "am I inside that thing's range?"
+#: was not derivable from the observation however long a network looked at it. The human at the
+#: terminal board has had these marks since Phase 4 (`text/board.py:threatened`).
 BASE_PLANES = (
     "own", "enemy", "harvester",
     "attack", "remaining_hp", "max_hp", "damage", "movement",
     "exhausted", "moved", "struck", "summoned_this_turn", "moved_by_effect", "carries_fruit",
+    "covered_by_own", "covered_by_enemy", "incoming_attack",
 )
 
 #: Scales. A plane is roughly 0..1 so no single feature dominates the first layer; they are
 #: deliberately round numbers rather than measured maxima, because a scale that moves when a card
 #: changes would silently invalidate every checkpoint trained before it.
-_SCALE = {"attack": 10.0, "remaining_hp": 10.0, "max_hp": 10.0, "damage": 10.0, "movement": 5.0}
+_SCALE = {"attack": 10.0, "remaining_hp": 10.0, "max_hp": 10.0, "damage": 10.0, "movement": 5.0,
+          "incoming_attack": 10.0}
 
 PHASES = ("PREPARATION", "ACTION", "END")
 STEPS = ("movement", "summon", "strike")
@@ -136,6 +147,8 @@ def board_planes(view: View) -> np.ndarray:
             plane = index.get(f"kw:{keyword}")
             if plane is not None:
                 planes[plane, y, x] = 1.0
+
+    threat.fill(view, planes, index, own, _SCALE["incoming_attack"])
     return planes
 
 
