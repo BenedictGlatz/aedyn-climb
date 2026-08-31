@@ -127,8 +127,8 @@ included.
 
 Everything here happens **simultaneously**.
 
-- Untap **your** creatures. The opponent's stay as they are — so a card you exhausted during your
-  turn costs *them* their next turn with it.
+- Untap **your** cards — your Harvester too, not only your creatures. The opponent's stay as they
+  are, so a card you exhausted during your turn costs *them* their next turn with it.
 - **Creatures regenerate:** remove all damage from every creature, both players'. **Harvester
   damage is permanent** and never clears.
 - Temporary stat changes expire.

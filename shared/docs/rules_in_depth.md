@@ -149,8 +149,28 @@ grows permanently every time it reaches a Harvester.
 
 ## Exhaustion
 
-The basics are in the overview. Four rulings keep exhaustion from being oppressive, and all four
+The basics are in the overview. Five rulings keep exhaustion from being oppressive, and all five
 matter to the engine.
+
+### The End Phase untaps only the ACTIVE player's cards
+
+This is the one people get wrong at the table, and the misreading is always the same: *exhaustion
+lasts until end of turn.* It does not. It lasts until **its controller's** End Phase.
+
+So the two directions cost different things:
+
+- exhausting **your own** card costs you the rest of *this* turn with it;
+- exhausting **an opponent's** card costs them their *next* turn with it, because your End Phase
+  does not untap their board.
+
+That asymmetry is the whole point of an effect that taps an enemy — Marco's `Strike: Exhaust the
+attacked card` and Coralwhipper's are the two in the set. Read the other way, "untap each
+creature" would make exhausting an enemy pointless, which is what Q30 settled. It is also what
+makes *cannot retaliate* load-bearing rather than dead text in the definition: Coralwhipper
+strikes, exhausts, and the follow-up attacks come in unanswered.
+
+The overview says this in the End Phase and again under Exhaustion. It is restated here because
+this is the document you reach for when the question comes up mid-game.
 
 ### A staple fires only when its controller exhausts the card (Q31)
 
