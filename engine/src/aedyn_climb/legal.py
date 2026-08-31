@@ -198,6 +198,10 @@ def _moves(state: State, player: int) -> list[Action]:
 
 
 def _summons(state: State, player: int) -> list[Action]:
+    # Q71: `PREVENT_SUMMON` is player-level and asked here ONCE, against the Harvester. Dan's card
+    # says "can't summon until end of turn", not "this card cannot summon", so it closes the whole
+    # Step rather than removing one card's arrows -- `summoning.summon_tiles` deliberately does
+    # not ask it a second time.
     if effective.summon_prevented(state, st.harvester(state, player)):
         return []
     tiles = summoning.summon_tiles(state, player)

@@ -233,8 +233,16 @@ def absorbers(state: State, iid: str) -> list[dict[str, Any]]:
 
 
 def summon_prevented(state: State, iid: str) -> bool:
-    """Q41: Dan's `can't summon until end of turn after using this effect`. Targets the card and
-    not the player, because the summon step belongs to the Harvester."""
+    """Q41: Dan's `can't summon until end of turn after using this effect`.
+
+    **Q71: this is a PLAYER-level effect, asked of that player's Harvester.** The modifier lands
+    on a card because every modifier does, and the card it lands on is the Harvester -- but what
+    it prevents is the player summoning at all, which is what Dan's printed text says and what
+    `legal._summons` implements. It is deliberately NOT also asked of each arrow-bearing card:
+    two checks meaning two different things by the same atom is how the reading drifts, and a
+    creature that carried a `PREVENT_SUMMON` would otherwise silently mean something else than
+    the only card that has one.
+    """
     if any(_modifiers(state, iid, "prevent_summon")):
         return True
     return any(True for _o, _a in auras.hits(state, iid, "PREVENT_SUMMON", False))
