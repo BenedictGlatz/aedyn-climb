@@ -251,3 +251,47 @@ def test_every_relocating_atom_is_listed() -> None:
         "Whirl turns a card around. It changes the WATCHER's range rather than moving anybody, "
         "which is the false positive the gate exists to keep out."
     )
+
+
+def test_a_watcher_that_walks_up_to_a_stationary_enemy_triggers_nothing() -> None:
+    """Q70. The intruder has to be the one that moved.
+
+    Comparing only who a watcher can see now against who it could see before answers a wronger
+    question, because that set also changes when the WATCHER moves. Under that reading a
+    Craxolobster could stroll up to a motionless enemy and collect a free -1/0/0 off a card that
+    never went anywhere -- and the keyword is called Lie in *Wait*.
+    """
+    state = boards.scenario(p0=[(WATCHER, (2, 3))], p1=[(INTRUDER, (2, 1))],
+                            harvester_tiles=((0, 5), (4, 5)), active=0, step="movement")
+    watcher = boards.find(state, WATCHER, owner=0)
+    sitting = boards.find(state, INTRUDER, owner=1)
+    assert not effective.in_range_of(state, watcher, sitting), "out of range to start with"
+
+    state = ac.apply(state, boards.action(state, type="MOVE", iid=watcher,
+                                          path=[{"x": 2, "y": 2}]))
+
+    assert effective.in_range_of(state, watcher, sitting), "and in range afterwards"
+    assert _lie_in_waits(state) == [], "but the enemy never moved, so nothing was entered"
+
+
+def test_a_swap_that_moves_only_the_watcher_triggers_nothing() -> None:
+    """The same rule where it is easiest to get wrong. A Swap moves two cards, and Q70 asks about
+    each of them separately -- an enemy that was carried into a watcher's range fires it, and an
+    enemy the watcher was carried TO does not."""
+    state = boards.scenario(
+        p0=[(WATCHER, (2, 4)), ("supersonic_beetle", (0, 0))],
+        p1=[(INTRUDER, (2, 1))],
+        harvester_tiles=((4, 0), (4, 5)),
+    )
+    watcher = boards.find(state, WATCHER, owner=0)
+    sitting = boards.find(state, INTRUDER, owner=1)
+    beetle = boards.find(state, "supersonic_beetle", owner=0)
+    st.instance(state, beetle)["tile"] = {"x": 2, "y": 2}
+    assert not effective.in_range_of(state, watcher, sitting)
+
+    _resolve(state, beetle, 0, resolver=0, choices=[{"targets": [watcher]}])
+
+    assert st.instance(state, watcher)["tile"] == {"x": 2, "y": 2}, "the watcher was swapped"
+    assert st.instance(state, sitting)["tile"] == {"x": 2, "y": 1}, "the enemy did not move"
+    assert effective.in_range_of(state, watcher, sitting)
+    assert _lie_in_waits(state) == [], "the watcher arrived, not the intruder"

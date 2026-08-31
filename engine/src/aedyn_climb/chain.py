@@ -231,9 +231,9 @@ def answer(state: State, payload: dict[str, Any]) -> None:
     state["pending"]["decision"] = None
 
 
-def snapshot_ranges(state: State) -> dict[str, set[str]]:
+def snapshot_ranges(state: State) -> "triggering.RangeSnapshot":
     return triggering.range_snapshot(state)
 
 
-def note_movement(state: State, before: dict[str, set[str]]) -> None:
+def note_movement(state: State, before: "triggering.RangeSnapshot") -> None:
     triggering.enemies_entering_range(state, before)
