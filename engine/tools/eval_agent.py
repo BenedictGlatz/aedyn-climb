@@ -36,7 +36,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
 from aedyn_climb import cards, setup as game_setup  # noqa: E402
-from aedyn_climb.analysis import lethal as lethal_probe, results_db  # noqa: E402
+from aedyn_climb.analysis import (exposure as exposure_probe,  # noqa: E402
+                                  lethal as lethal_probe, results_db)
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
 from aedyn_climb.rl import checkpoint, manifest as manifest_lib  # noqa: E402
 from aedyn_climb.rl.env import Match  # noqa: E402
@@ -85,7 +86,8 @@ def make_opponent(spec: str, seed: int, device: str):
 
 
 def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
-             deterministic: bool = True, watch_lethal: bool = True) -> dict:
+             deterministic: bool = True, watch_lethal: bool = True,
+             watch_exposure: bool = True) -> dict:
     """One match: the agent in `agent_seat`, the opponent in the other.
 
     **Deterministic by default, and it has to match how the opponent plays.** `ModelOpponent`
@@ -94,9 +96,9 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     cost the subject whatever the sampling noise was worth. Greedy is near-deterministic too, up
     to its tie-breaking.
 
-    `watch_lethal` counts the one-strike wins the AGENT was offered and whether it took them --
-    the subject is what is being evaluated, and the opponent's blunders are not this run's
-    question. See `analysis/lethal.py` for what counts as one and why the contested ones are kept
+    `watch_lethal` counts the one-strike wins the AGENT was offered and whether it took them, and
+    `watch_exposure` is its defensive twin: the kills it walked into and the retreats it declined.
+    Both watch the subject only -- the opponent's blunders are not this run's question. See `analysis/lethal.py` for what counts as one and why the contested ones are kept
     apart. It costs an `apply` per strike-at-a-Harvester offer, which is nothing until the
     position is one where it matters.
     """
@@ -106,6 +108,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
 
     match = Match(setup, telemetry=True)
     probe = lethal_probe.LethalProbe() if watch_lethal else None
+    exposed = exposure_probe.ExposureProbe() if watch_exposure else None
     while not match.over:
         player = match.player_to_act()
         if player == agent_seat:
@@ -113,10 +116,14 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
             mask = np.array(match.mask(), dtype=bool)
             index, _ = model.predict(vector, action_masks=mask,
                                      deterministic=deterministic)
-            if probe is not None:
+            if probe is not None or exposed is not None:
                 # Before stepping, and against the same cached offer table the mask was built
-                # from -- so what the probe reads is exactly what the policy was choosing among.
-                probe.watch(match.state, match.legal(), match.indices()[int(index)])
+                # from -- so what the probes read is exactly what the policy was choosing among.
+                offers, chosen = match.legal(), match.indices()[int(index)]
+                if probe is not None:
+                    probe.watch(match.state, offers, chosen)
+                if exposed is not None:
+                    exposed.watch(match.state, offers, chosen)
             match.step(int(index))
         else:
             opponent.act(match)
@@ -128,6 +135,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
         "turns": match.state["turn"],
         "agent_seat": agent_seat,
         "lethal": None if probe is None else probe.summary(),
+        "exposure": None if exposed is None else exposed.summary(),
         **match.tally.summary(),
     }
     return record
@@ -143,13 +151,14 @@ def _play_job(job: tuple) -> dict:
     """One match in a worker. Returns a plain dict either way: an exception here would lose the
     reproduction, so a failure is packed up and returned like any other result."""
     (number, pair, seat, seed, bags, opponent_spec, opponent_seed, deterministic,
-     watch_lethal) = job
+     watch_lethal, watch_exposure) = job
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
                        bags=None if bags is None else tuple(list(b) for b in bags))
     opponent = make_opponent(opponent_spec, opponent_seed, str(_WORKER["device"]))
     try:
         record = play_one(_WORKER["model"], opponent, setup, seat, str(_WORKER["device"]),
-                          deterministic=deterministic, watch_lethal=watch_lethal)
+                          deterministic=deterministic, watch_lethal=watch_lethal,
+                          watch_exposure=watch_exposure)
     except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
         return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
                 "agent_seat": seat, "match_id": number,
@@ -183,7 +192,8 @@ def run(args: argparse.Namespace) -> int:
         bags = bags_for(pair, counts)
         jobs.append((number, list(pair), seat, args.seed + number,
                      None if bags is None else [list(b) for b in bags],
-                     args.opponent, args.seed + number, args.deterministic, args.lethal))
+                     args.opponent, args.seed + number, args.deterministic, args.lethal,
+                     args.exposure))
 
     wins = losses = unfinished = crashes = 0
     records = []
@@ -213,6 +223,9 @@ def run(args: argparse.Namespace) -> int:
         # Printed rather than stored: `results.db` has fixed columns, and a schema migration for a
         # diagnostic is a bigger commitment than the diagnostic has earned. Read it off the run.
         print(lethal_probe.report(lethal_probe.merge(r.get("lethal") for r in records)))
+    if args.exposure:
+        print(exposure_probe.report(
+            exposure_probe.merge(r.get("exposure") for r in records)))
     print(f"card set {manifest.get('card_set_hash', '?')}")
     print(f"wrote {args.db} as run '{args.run_id}'")
     if crashes:
@@ -269,6 +282,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lethal", action="store_true", default=True,
                         help="count the one-strike wins the agent was offered and declined")
     parser.add_argument("--no-lethal", dest="lethal", action="store_false")
+    parser.add_argument("--exposure", action="store_true", default=True,
+                        help="count the kills the agent walked into and the retreats it declined")
+    parser.add_argument("--no-exposure", dest="exposure", action="store_false")
     parser.add_argument("--progress-every", type=int, default=50)
     args = parser.parse_args(argv)
     if args.jobs <= 0:
