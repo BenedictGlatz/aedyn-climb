@@ -19,7 +19,7 @@ from typing import Any, Callable
 
 from .. import effective, queries, selectors, state as st
 from ..context import Context
-from . import cardflow, condition_atoms, lasting, placement, questions
+from . import cardflow, condition_atoms, lasting, placement, questions, triggering
 
 State = dict[str, Any]
 
@@ -54,6 +54,23 @@ HANDLERS: dict[str, Callable[..., list[str]]] = {
     "PREVENT_SUMMON": lasting.prevent_summon,
     "TRIGGER_EFFECT": lasting.trigger_effect,
 }
+
+#: Atoms that put a card on a different tile. Only these earn a Lie in Wait check, and the gate is
+#: load-bearing rather than an optimisation: `range_snapshot` compares `effective.in_range_of`, and
+#: an exhausted card projects no range at all (Q32). So a link that merely UNTAPs a watcher would
+#: read as an empty "before" and a full "after", firing the trigger for every enemy already
+#: standing in range without anybody having moved -- Zenzon's `GAIN_ROOT` + `UNTAP` is the live
+#: case, and WHIRL and EXTEND_RANGE are the same class. No relocation, no snapshot.
+#:
+#: The Movement and Summon Steps take their own snapshot in `movement.py`; this covers the other
+#: half, which is every relocation an EFFECT causes. Both are *Moved by Effect* per Q21, and
+#: `keywords.json` says so on SWAP ("one Swap can trigger two LIE_IN_WAIT effects"), on CONQUEROR
+#: and on the bare MOVE atom.
+#:
+#: Known limitation, written down rather than guarded: an effect whose single row both relocates a
+#: card and changes somebody's range would conflate the two. No card in the set does -- nothing
+#: mixes these atoms with UNTAP / EXHAUST / WHIRL / EXTEND_RANGE in one row.
+_RELOCATING_ATOMS = frozenset({"MOVE", "TELEPORT", "PUSH", "SWAP", "SUMMON"})
 
 
 def context_for(state: State, frame: dict[str, Any]) -> Context:
@@ -92,6 +109,12 @@ def resolve(state: State, frame: dict[str, Any]) -> None:
     if effect is None:
         return
 
+    # One snapshot per link, not per atom: a multi-target PUSH is one movement as far as a watcher
+    # is concerned, and taking the diff here is also what stops SWAP being missed again -- it
+    # bypasses `placement._place` entirely, which is how it escaped the first time.
+    relocates = any(atom["effect"] in _RELOCATING_ATOMS for atom in effect["atoms"])
+    before = triggering.range_snapshot(state) if relocates else None
+
     _question, grouped = questions.walk(state, effect["atoms"], context)
     previous: list[str] = []
     for atom, answers in zip(effect["atoms"], grouped):
@@ -103,6 +126,9 @@ def resolve(state: State, frame: dict[str, Any]) -> None:
             continue
         targets = _targets(state, atom, answers, context)
         previous = handler(state, atom, targets, answers, context) or []
+
+    if before is not None:
+        triggering.enemies_entering_range(state, before)
 
     _queue_repetition(state, frame)
 
