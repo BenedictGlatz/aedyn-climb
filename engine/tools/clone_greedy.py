@@ -183,11 +183,12 @@ def train(args: argparse.Namespace) -> int:
         later = round_number > 0
         games = args.dagger_games if later else args.games
         driver = str(checkpoint) if later else None
-        who = "the STUDENT, labelled by greedy" if later else f"greedy ({args.tie_break} ties)"
+        who = (f"the STUDENT, labelled by {args.teacher}" if later
+               else f"{args.teacher} ({args.tie_break} ties)")
         print(f"\nROUND {round_number + 1}/{args.rounds} -- {games} games driven by {who}")
         added = aggregate.add(*teacher.collect(
             games, args.jobs, counts, args.seed + 100_000 * round_number, args.gamma,
-            args.tie_break, driver=driver, first_game=collected))
+            args.tie_break, driver=driver, first_game=collected, teacher=args.teacher))
         collected += games
         print(f"  +{added} decisions, {aggregate.filled} in the set")
         if added == 0:
@@ -214,7 +215,7 @@ def train(args: argparse.Namespace) -> int:
         "games": args.games, "rounds": args.rounds, "dagger_games": args.dagger_games,
         "decisions": int(aggregate.filled), "epochs": args.epochs,
         "bc_lr": args.bc_lr, "bc_batch": args.bc_batch, "bag": args.bag, "seed": args.seed,
-        "teacher": "greedy", "tie_break": args.tie_break, "value_weight": args.value_weight,
+        "teacher": args.teacher, "tie_break": args.tie_break, "value_weight": args.value_weight,
         "holdout": args.holdout, "margin_weight": args.margin_weight,
         "decisive_above": args.decisive,
         # Written down rather than printed. A checkpoint whose quality lives only in a terminal
@@ -231,6 +232,11 @@ def train(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", default="cloned")
+    parser.add_argument("--teacher", default="greedy",
+                        help="which bot supplies the labels, from bots.POLICIES. "
+                             "greedy-cautious beats greedy 62.3%%, which raises the ceiling a "
+                             "clone can reach -- a perfect clone of plain greedy tops out at "
+                             "59.8%% against it")
     parser.add_argument("--games", type=int, default=600,
                         help="games in round 1, the ones greedy drives")
     parser.add_argument("--rounds", type=int, default=4,

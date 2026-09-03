@@ -235,7 +235,7 @@ def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None
     imitating itself, learning nothing and setting its mistake in stone.
     """
     pair = tuple(game_setup.playable_harvesters()[:2])
-    job = (0, list(pair), 4242, None, 0.99, "first", None)
+    job = (0, list(pair), 4242, None, 0.99, "first", None, "greedy")
     _obs, taught, _mask, _ret, _margin, _accept = teacher.one_game(job)
 
     class Contrarian:
@@ -245,7 +245,7 @@ def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None
             return int(np.nonzero(action_masks)[0][-1]), None
 
     monkeypatch.setitem(teacher._DRIVER, "model", Contrarian())
-    driven_job = (0, list(pair), 4242, None, 0.99, "first", 0)
+    driven_job = (0, list(pair), 4242, None, 0.99, "first", 0, "greedy")
     _obs2, driven, _mask2, _ret2, _margin2, _accept2 = teacher.one_game(driven_job)
 
     assert driven[0] == taught[0], "same opening position, so the same teacher label"
@@ -302,3 +302,24 @@ def test_any_tied_best_action_counts_as_agreement() -> None:
 
     assert blind["exact"] == 0.0, "neither pick matches the name greedy gave"
     assert aware["exact"] == pytest.approx(0.5), "one of the two was an equally good answer"
+
+
+def test_the_teacher_is_chosen_by_name() -> None:
+    """Cloning has to be able to learn from `greedy-cautious`, which is the whole reason it exists
+    -- a perfect clone of plain greedy was measured to top out at 59.8% against it, so a better
+    teacher is the only thing that moves that ceiling.
+
+    Asserted through `one_game` rather than through a whole run: what matters is that the name in
+    the job reaches the bot that supplies the labels, and the two bots disagree about movement, so
+    two otherwise identical games diverge.
+    """
+    pair = tuple(game_setup.playable_harvesters()[:2])
+    plain = teacher.one_game((0, list(pair), 77, None, 0.99, "first", None, "greedy"))[1]
+    careful = teacher.one_game((0, list(pair), 77, None, 0.99, "first", None,
+                                "greedy-cautious"))[1]
+
+    assert len(plain) and len(careful)
+    shared = min(len(plain), len(careful))
+    assert not np.array_equal(plain[:shared], careful[:shared]), (
+        "the cautious teacher retreats where the plain one advances, so the games differ"
+    )

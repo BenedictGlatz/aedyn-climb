@@ -28,6 +28,7 @@ from typing import Any
 import numpy as np
 
 from .. import cards, setup as game_setup
+from .. import bots as bot_registry
 from ..bots.greedy_bot import GreedyBot
 from ..bots.match import MatchSetup
 from . import action_index as ai, observation as obs
@@ -83,11 +84,14 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
     every evaluation runs. Decisions are recorded for BOTH seats -- a position reached in a
     student-vs-greedy game is on-distribution whoever is to act in it.
     """
-    number, pair, seed, bags, gamma, tie_break, student_seat = job
+    number, pair, seed, bags, gamma, tie_break, student_seat, teacher_name = job
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
                        bags=None if bags is None else tuple(list(b) for b in bags))
     match = Match(setup)
-    bots = (GreedyBot(seed * 2, tie_break), GreedyBot(seed * 2 + 1, tie_break))
+    # Which greedy is teaching. `greedy-cautious` is the same bot with a danger term in `_move`,
+    # and it takes the same two arguments -- so the teacher is a name rather than a class here.
+    make = bot_registry.POLICIES[teacher_name]
+    bots = (make(seed * 2, tie_break), make(seed * 2 + 1, tie_break))
     driver = _DRIVER.get("model") if student_seat is not None else None
     rows_obs, rows_act, rows_mask, rows_player, rows_margin = [], [], [], [], []
     rows_accept = []
@@ -160,7 +164,8 @@ def _returns(players: list[int], winner: int | None, gamma: float) -> np.ndarray
 
 def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
             gamma: float, tie_break: str = "first", log: Any = sys.stderr,
-            driver: str | None = None, first_game: int = 0) -> tuple[np.ndarray, ...]:
+            driver: str | None = None, first_game: int = 0,
+            teacher: str = "greedy") -> tuple[np.ndarray, ...]:
     """Every decision from `games` games, as one array each.
 
     Returns `(observations, actions, masks, returns, game_of, margins, accept)`. All of it is held in RAM,
@@ -174,13 +179,19 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
 
     `first_game` offsets the game numbering so a later DAgger round does not reuse ids the first
     round already spent; the held-out split keys on them.
+
+    `teacher` names which bot supplies the labels, from `bots.POLICIES`. `greedy-cautious` is
+    `greedy` plus a danger term in `_move`, and it beats plain greedy 62.3% over 528 games -- which
+    matters because a flawless clone of plain greedy was measured to top out at 59.8% against it.
+    Changing the teacher moves that ceiling; it is recorded in the manifest so two clones taught by
+    different bots are never mistaken for the same experiment.
     """
     from concurrent.futures import ProcessPoolExecutor
 
     pairs = ordered_pairs()
     work = [(n, list(pairs[n % len(pairs)]), seed + n,
              None if counts is None else [list(b) for b in bags_for(pairs[n % len(pairs)], counts)],
-             gamma, tie_break, (n % 2) if driver else None)
+             gamma, tie_break, (n % 2) if driver else None, teacher)
             for n in range(games)]
     kept: list[list[np.ndarray]] = [[] for _ in range(7)]
     started = time.time()
