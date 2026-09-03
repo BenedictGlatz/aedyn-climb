@@ -2108,6 +2108,54 @@ batch-of-one inference in sixteen worker processes beats one GPU doing a round t
 - [ ] **Retrain on the new observation**, clone from `greedy-cautious`, then PPO. Re-run
       `eval_agent.py --gate` and the exposure probe, and re-measure the Harvester table before
       any Harvester stat is touched.
+### Marco, and what the pass actually cost
+
+Done, and it was a redesign rather than a stat tweak. The sweep is in the `balance(cards)` commit;
+the short version is that the effect was 36 of his 89.4 points, max HP was worth one, attack was
+worth twenty, and two thirds of the effect was tapping the enemy HARVESTER. So: **1/5/2, the
+Strike exhaust narrowed to creatures, and the Root-Induced form loses it entirely** while keeping
+2 attack -- it trades control for damage, and the OPPONENT chooses when by transforming their own.
+
+| | before | after |
+|---|---|---|
+| marco, `greedy` | 87.6% | **31.5%** |
+| marco, `greedy-cautious` | 88.2% | **35.8%** |
+| spread, `greedy` | 68.8 | 58.8 |
+| spread, `greedy-cautious` | 59.7 | **40.9** |
+
+An overcorrection under both of today's bots, accepted as printed. The three cuts compound rather
+than add (-19.7, -24 and -4 individually would land near 41%), and greedy has no concept of
+retreat, so tapping a creature -- which mostly denies an escape or a block -- is worth less to it
+than to a player. The root-form counterplay is worth 2.9 points today and is structurally
+invisible: Marco transforms in 27% of games and neither bot ever forces it on purpose.
+
+**The Aedyn needs nothing before the retrain, and this was checked rather than assumed.** Read
+down `vs peers` -- `win|bought` tracks cost almost exactly, cost 1 at 53% rising to cost 8 at 72%,
+because affording an 8-drop on turn 21 is a symptom of the lead rather than its cause. On
+`vs peers` the whole pool runs from turtle_lion at 43.5% to razorback_boar at 60.0%, and **no card
+breaches the 35-65% band**. Nothing to change.
+
+**The rest of the Harvester table waits for the retrain, and so does every further card edit.**
+Doralu, Tharo, Ricon and Dan each move about fifteen points on their own when the opponent merely
+learns to retreat, so tuning them now is tuning against a number that is about to shift. Nobb is
+the new top of the table at 72.4% and is left alone for exactly that reason.
+
+### Before the next training run
+
+A **rules** change invalidates a run the same way a card change does -- `rules_hash` and
+`card_set_hash` are separate fingerprints and `manifest.compatible` refuses across either. So
+anything rules-level has to land BEFORE the run, not after it. Currently open on that list: whether
+a **summon** into range should trigger Lie in Wait (it does today; see Q70's entry).
+
+The state to train against:
+
+    card_set_hash  6c29d5f91c3db94f
+    rules_hash     51fd06550fbe6750
+    observation    8349 floats, 32 planes
+
+Clone from **`greedy-cautious`**, not `greedy`: it beats plain greedy 62.3%, which lifts the
+cloning ceiling that previously capped the student at 59.8%.
+
 - [ ] **The Harvester convergence pass**, diagnosed before changed and reordered by the
       instrument test above. **Marco first and alone**: ~90% under both policies, the only
       Harvester whose number does not move with the quality of play. Two candidates, separable by
