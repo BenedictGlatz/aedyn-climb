@@ -1,4 +1,10 @@
-@echo off
+@echo off
+REM ############################################################################
+REM SUPERSEDED BY run_phase7.ps1, AND IT WILL NOT WORK AS WRITTEN.
+REM --start-from dagger3 refuses: that checkpoint has an 8,259-float observation
+REM and the threat planes took it to 8,349, so it fails on shape rather than
+REM degrading. Cloning fresh is the only way in. Kept for the record.
+REM ############################################################################
 REM Start the Phase 7 fine-tune. Safe to run whenever the GPU is free.
 REM
 REM Resumable: if it stops for any reason, look in engine\data\runs\overnight\ for the
