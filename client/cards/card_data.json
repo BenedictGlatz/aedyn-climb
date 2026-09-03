@@ -1924,7 +1924,7 @@
       "faction": "water",
       "cost": null,
       "stats": {
-        "attack": 2,
+        "attack": 1,
         "hp": 5,
         "movement": 2
       },
@@ -2004,12 +2004,6 @@
           "row": "permanent",
           "glyph": "permanent",
           "text_key": "card.marco_root_induced.effect.1.text",
-          "quick": false
-        },
-        {
-          "row": "permanent",
-          "glyph": "permanent",
-          "text_key": "card.marco_root_induced.effect.2.text",
           "quick": false
         }
       ],

@@ -1,5 +1,5 @@
 {
-  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [114]. This cell packed an untriggered clause in front of a triggered one, so the first effect's trigger is the one the COLUMN implies rather than one the card printed. Worth a look at the frame: the glyph column (Q30) is the authority on triggers and it has one glyph per row, so a column holding two effects is a sign the sheet flattened two rows into one. Phase 7 balance: HP 6 -> 5. Marco measured 90.3% under greedy and 91.5% under greedy-cautious over 330 games a Harvester -- the only Harvester in the set whose win rate does not move when the opponent learns to retreat, which is what makes it a property of the card rather than of the measuring bot. Both forms move together so the transformation still grants no heal.",
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [114]. This cell packed an untriggered clause in front of a triggered one, so the first effect's trigger is the one the COLUMN implies rather than one the card printed. Worth a look at the frame: the glyph column (Q30) is the authority on triggers and it has one glyph per row, so a column holding two effects is a sign the sheet flattened two rows into one. Phase 7 balance: HP 6 -> 5. Marco measured 90.3% under greedy and 91.5% under greedy-cautious over 330 games a Harvester -- the only Harvester in the set whose win rate does not move when the opponent learns to retreat, which is what makes it a property of the card rather than of the measuring bot. Both forms move together so the transformation still grants no heal. Phase 7 redesign. Attack 2 -> 1 and the Strike exhaust narrowed to CREATURES; the Root-Induced form loses the exhaust outright and keeps 2 attack. Measured: the exhaust was worth 36 points of win rate and the stat line about 1, and two thirds of the 36 was exhausting the enemy HARVESTER -- which denied them move, strike and summon arrows for a whole turn (Q30), every turn, for free. Transformation is the counterplay: Marco flips when the ENEMY Harvester does, so the opponent chooses when he trades control for damage.",
   "id": "marco_root_induced",
   "name_key": "card.marco_root_induced.name",
   "subtitle_key": "card.marco_root_induced.subtitle",
@@ -50,23 +50,6 @@
           },
           "params": {
             "self_damage": 1
-          }
-        }
-      ]
-    },
-    {
-      "trigger": "ON_STRIKE",
-      "text_key": "card.marco_root_induced.effect.2.text",
-      "once_per_turn": false,
-      "quick": false,
-      "cost": null,
-      "condition": null,
-      "atoms": [
-        {
-          "effect": "EXHAUST",
-          "target": {
-            "select": "event",
-            "role": "defender"
           }
         }
       ]
