@@ -53,14 +53,23 @@ sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 import numpy as np  # noqa: E402
 
 from aedyn_climb.rl import (  # noqa: E402
-    action_index as ai, agreement, dataset, manifest, teacher,
+    action_index as ai, agreement, dataset, manifest, observation as obs, teacher,
 )
 
 RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
 
-#: Rows reserved per game in the aggregate buffer. A game averages ~210 decisions; the headroom
-#: costs memory that is allocated either way and saves a round being truncated by a long game.
-ROWS_PER_GAME = 260
+#: Rows reserved per game in the aggregate buffer.
+#:
+#: **This is what silently truncates a DAgger run when it is too low**, and it was. 260 was set
+#: against greedy's ~210 decisions a game. `greedy-cautious` retreats instead of trading, so its
+#: games run LONGER -- measured at 374 rows a game, 44% over the reservation. Round 1 of a
+#: 600/4x100 run therefore ate 96% of the buffer on its own, round 2 got the crumbs and rounds 3
+#: and 4 collected nothing at all, leaving a plain behaviour clone. Which is exactly the shape the
+#: header above says does not improve play.
+#:
+#: 460 covers the measured 374 with room for a teacher that stalls more still. The headroom costs
+#: memory that is allocated either way; a truncated round costs the whole point of the run.
+ROWS_PER_GAME = 460
 
 
 def _fit(policy, optimiser, data, rows, args, epochs: int, device) -> None:
@@ -173,7 +182,7 @@ def train(args: argparse.Namespace) -> int:
     scratch = (RUNS_DIR / args.run / "observations.raw") if args.memmap else None
     store = np.float16 if args.half else np.float32
     aggregate = dataset.Aggregate(total_games * ROWS_PER_GAME, path=scratch, dtype=store)
-    gigabytes = total_games * ROWS_PER_GAME * 8259 * np.dtype(store).itemsize / 1e9
+    gigabytes = total_games * ROWS_PER_GAME * obs.size() * np.dtype(store).itemsize / 1e9
     print(f"observations: {'disk ' + str(scratch) if scratch else 'RAM'}, "
           f"{np.dtype(store).name}, {gigabytes:.1f} GB")
     scored: dict = {}
