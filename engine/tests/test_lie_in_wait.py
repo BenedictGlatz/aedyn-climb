@@ -26,7 +26,8 @@ from typing import Any
 
 import boards
 import aedyn_climb as ac
-from aedyn_climb import effective, registry, state as st
+from aedyn_climb import effective, registry, state as st, summoning
+from aedyn_climb.effects import triggering
 
 WATCHER = "craxolobster"
 INTRUDER = "chomper"
@@ -172,9 +173,16 @@ def test_a_conqueror_advance_triggers_the_opponents_lie_in_wait() -> None:
     assert fired[0]["event"]["intruder"] == conqueror
 
 
-def test_an_effect_summon_into_range_triggers_lie_in_wait() -> None:
-    """An effect-summon bypasses `movement.resolve_summon` entirely, so it bypassed the only
-    snapshot there was. A creature that arrives out of nowhere is still a creature arriving."""
+def test_a_summon_into_range_does_not_trigger_lie_in_wait() -> None:
+    """Summoning is placement, not movement, and the keyword says *moves or is moved*.
+
+    Ruled deliberately, against the reading the name suggests -- a trap that snaps at whatever
+    appears in it is perfectly good lore. The card that decides it is **Bronn's Shieldog**, a
+    CONTINUOUS summon that re-appears every other turn forever with nobody acting: an enemy
+    watcher covering the tile in front of Bronn would collect a permanent effect every two turns
+    for the rest of the game, off nobody's decision. Summoning is also the one action a developing
+    player cannot decline, so punishing it is a lockout with no counterplay.
+    """
     state = boards.scenario(p1=[(WATCHER, (2, 5))],
                             harvesters=("bronn", "eery"),
                             harvester_tiles=((2, 3), (4, 0)))
@@ -183,9 +191,10 @@ def test_an_effect_summon_into_range_triggers_lie_in_wait() -> None:
 
     _resolve(state, bronn, _effect_index(state, bronn, "SUMMON"), resolver=0)
 
-    fired = _lie_in_waits(state)
-    assert len(fired) == 1, "the summoned creature landed inside the watcher's range"
-    assert fired[0]["source"] == watcher
+    arrival = st.occupant(state, {"x": 2, "y": 4})
+    assert arrival is not None, "the Shieldog did arrive, inside the watcher's range"
+    assert effective.in_range_of(state, watcher, arrival)
+    assert _lie_in_waits(state) == [], "but it appeared there rather than walking in"
 
 
 # --- the negatives, which is where the rule actually lives ------------------------------------
@@ -246,7 +255,9 @@ def test_every_relocating_atom_is_listed() -> None:
         "movement atoms with a handler but no Lie in Wait check: "
         f"{sorted(runnable - effects._RELOCATING_ATOMS)}"
     )
-    assert "SUMMON" in effects._RELOCATING_ATOMS, "an effect-summon puts a card on a tile"
+    assert "SUMMON" not in effects._RELOCATING_ATOMS, (
+        "a summoned card appeared rather than moved, and Lie in Wait watches for movement"
+    )
     assert "WHIRL" not in effects._RELOCATING_ATOMS, (
         "Whirl turns a card around. It changes the WATCHER's range rather than moving anybody, "
         "which is the false positive the gate exists to keep out."
@@ -295,3 +306,56 @@ def test_a_swap_that_moves_only_the_watcher_triggers_nothing() -> None:
     assert st.instance(state, sitting)["tile"] == {"x": 2, "y": 1}, "the enemy did not move"
     assert effective.in_range_of(state, watcher, sitting)
     assert _lie_in_waits(state) == [], "the watcher arrived, not the intruder"
+
+
+def test_the_summon_step_does_not_trigger_lie_in_wait_either() -> None:
+    """The same ruling on the other summon path. There are three -- the Summon Step, an effect
+    inside a chain, and the continuous check that maintains Bronn's Shieldog -- and before this
+    they disagreed with each other, which is most of the argument for the ruling."""
+    state = boards.scenario(p1=[(WATCHER, (2, 2))], p0_hand=[INTRUDER],
+                            harvesters=("ember", "eery"),
+                            harvester_tiles=((2, 0), (4, 5)), active=0, step="summon")
+    watcher = boards.find(state, WATCHER, owner=1)
+    assert {"x": 2, "y": 1} in summoning.summon_tiles(state, 0), "Ember's arrow reaches (2,1)"
+
+    state = ac.apply(state, boards.action(state, type="SUMMON",
+                                          tile={"x": 2, "y": 1}))
+
+    arrival = st.occupant(state, {"x": 2, "y": 1})
+    assert arrival is not None and effective.in_range_of(state, watcher, arrival)
+    assert _lie_in_waits(state) == [], "summoned into range, and nothing fired"
+
+
+def test_a_continuous_summon_cannot_farm_a_lie_in_wait() -> None:
+    """The case the ruling is really about, and the reason lore lost to the table.
+
+    Bronn's Shieldog is maintained by a state-based check (Q36): it appears the instant the tile
+    in front of him is free and leaves when the condition lapses, so over a game it arrives again
+    and again with nobody choosing anything. If arriving fired Lie in Wait, an enemy watcher
+    parked on that tile would collect a PERMANENT `-1/0/0` every other turn, for ever, for free.
+    """
+    state = boards.scenario(p1=[(WATCHER, (2, 5))], harvesters=("bronn", "eery"),
+                            harvester_tiles=((2, 3), (4, 0)), active=0)
+    fires: list[str] = []
+    original = triggering.fire_on
+
+    def spy(inner, iid, trigger, event=None):
+        if trigger == "ON_ENEMY_ENTERS_RANGE":
+            fires.append(iid)
+        return original(inner, iid, trigger, event)
+
+    triggering.fire_on = spy
+    try:
+        arrivals = 0
+        for _ in range(6):
+            if state["winner"] is not None:
+                break
+            state = boards.settle(ac.apply(state, boards.action(state, type="BEGIN_STEP",
+                                                                step="movement")))
+            arrivals += int(st.occupant(state, {"x": 2, "y": 4}) is not None)
+            state = boards.settle(ac.apply(state, boards.action(state, type="END_TURN")))
+    finally:
+        triggering.fire_on = original
+
+    assert arrivals >= 2, "the Shieldog really does come back, which is the whole worry"
+    assert fires == [], "and no amount of coming back feeds the watcher"

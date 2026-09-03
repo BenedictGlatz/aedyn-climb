@@ -62,15 +62,19 @@ HANDLERS: dict[str, Callable[..., list[str]]] = {
 #: standing in range without anybody having moved -- Zenzon's `GAIN_ROOT` + `UNTAP` is the live
 #: case, and WHIRL and EXTEND_RANGE are the same class. No relocation, no snapshot.
 #:
-#: The Movement and Summon Steps take their own snapshot in `movement.py`; this covers the other
-#: half, which is every relocation an EFFECT causes. Both are *Moved by Effect* per Q21, and
+#: `SUMMON` is deliberately absent: a summoned card did not move into anybody's range, it appeared
+#: there, and Lie in Wait watches for movement. `enemies_entering_range` enforces the same thing
+#: from the other side by requiring the intruder to have been standing somewhere before.
+#:
+#: The Movement Step takes its own snapshot in `movement.py`; this covers the other half, which is
+#: every relocation an EFFECT causes. Both are *Moved by Effect* per Q21, and
 #: `keywords.json` says so on SWAP ("one Swap can trigger two LIE_IN_WAIT effects"), on CONQUEROR
 #: and on the bare MOVE atom.
 #:
 #: Known limitation, written down rather than guarded: an effect whose single row both relocates a
 #: card and changes somebody's range would conflate the two. No card in the set does -- nothing
 #: mixes these atoms with UNTAP / EXHAUST / WHIRL / EXTEND_RANGE in one row.
-_RELOCATING_ATOMS = frozenset({"MOVE", "TELEPORT", "PUSH", "SWAP", "SUMMON"})
+_RELOCATING_ATOMS = frozenset({"MOVE", "TELEPORT", "PUSH", "SWAP"})
 
 
 def context_for(state: State, frame: dict[str, Any]) -> Context:

@@ -238,14 +238,14 @@ def resolve_summon(state: State, frame: dict[str, Any]) -> None:
     if tile is None or not st.is_free(state, tile) or st.zone_of(state, iid) != "hand":
         return
 
-    before = chain.snapshot_ranges(state)
+    # No range snapshot: a summoned card did not move into anybody's range, it appeared there,
+    # and Lie in Wait watches for movement. See `triggering.enemies_entering_range`.
     zones.enter_field(state, iid, tile, board.facing_for(frame["resolver"]), frame["resolver"],
                       exhausted=summoning.enters_exhausted(state, iid))
     st.instance(state, iid)["summoned_this_turn"] = True
     triggering.fire_on(state, iid, "ENTER")
     triggering.fire_on(state, st.harvester(state, frame["resolver"]), "ON_SUMMON",
                        {"source": iid})
-    chain.note_movement(state, before)
 
 
 def marker_check(state: State, iid: str) -> bool:

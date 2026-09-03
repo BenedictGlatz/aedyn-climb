@@ -2417,11 +2417,28 @@ were wrong with it were rules rather than rendering.
       **watcher** to a stationary enemy now fires nothing, which is the same ruling seen from the
       other side and is the harder of the two tests.
 
-      **Left alone, and flagged rather than assumed: a summon still fires it.** A card that has
-      just arrived was not standing anywhere before, so it counts as arriving under the new test
-      too -- which preserves what `movement.resolve_summon` has done since Phase 3. Strictly,
-      appearing is not *moving*, so whether a summon into range should trigger Lie in Wait is a
-      real question. It was not the question asked and the answer was not inherited silently.
+      **A summon does NOT fire it, decided immediately afterwards.** Flagged rather than
+      inherited, and then answered: appearing is not *moving*, and the keyword says *moves or is
+      moved*. Lorewise the other reading is better -- you lie in wait and snap at whatever enters
+      -- and it lost to two things at the table.
+
+      The first is **Bronn's Shieldog**, a continuous summon maintained by a state-based check
+      (Q36): it appears the instant the tile in front of him is free and leaves when the condition
+      lapses, so over a game it arrives again and again with nobody choosing anything. If arriving
+      fired Lie in Wait, an enemy watcher parked on that tile would collect a PERMANENT -1/0/0
+      every other turn, for ever, for free. That is a farm, not an ambush.
+
+      The second is that **summoning is the one action a developing player cannot decline**, so
+      punishing it is a lockout with no counterplay but *do not develop*.
+
+      It also **collapsed three paths onto one answer by deleting code rather than wiring a
+      fourth**. The Summon Step snapshotted, an effect-summon inside a chain snapshotted after
+      Q69, and `checks._ensure_summoned` -- which calls `cardflow.summon` directly and is how the
+      Shieldog is maintained -- never did. Three summons, three behaviours. Now none of them fire,
+      and `enemies_entering_range` enforces it from the other side too: an intruder that was not
+      standing anywhere before did not move, whatever route put it on the board.
+
+      No card text changes. *Moves or is moved into this card's range* already said so.
 
       `rules_hash` did not move, which is worth stating out loud because this **is** a rules
       change: the fixed battery never happens to walk a watcher into a stationary enemy. The two

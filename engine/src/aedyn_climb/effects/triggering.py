@@ -154,9 +154,16 @@ def enemies_entering_range(state: State, before: RangeSnapshot) -> None:
     in *Wait*, and the four cards that carry it are ambushers; walking into somebody is not lying
     in wait for them.
 
-    So a trigger needs both halves of the snapshot: the intruder is newly visible **and** it is
-    standing somewhere other than where it was. A card that has just arrived on the field was not
-    standing anywhere before, which is why an effect-summon into range still counts as arriving.
+    So a trigger needs both halves of the snapshot: the intruder is newly visible **and** it was
+    standing somewhere else on the field before. **A card that has just arrived triggers nothing**
+    -- it was not standing anywhere, so it did not move, and *moves or is moved* is what the
+    keyword says. Summoning is placement, not movement.
+
+    That is a ruling and not an accident. Lorewise a trap that snaps at whatever appears in it
+    reads perfectly well, but Bronn's Shieldog is a CONTINUOUS summon: it re-appears every other
+    turn, forever, with nobody acting. An enemy Lie in Wait creature covering the tile in front of
+    Bronn would collect a permanent effect every two turns for the rest of the game, from nobody
+    doing anything -- and summoning is the one action a developing player cannot decline.
 
     One Swap can still fire two of these, since both cards genuinely moved.
     """
@@ -169,8 +176,10 @@ def enemies_entering_range(state: State, before: RangeSnapshot) -> None:
                 continue
             if not cards.is_creature(st.card_id(state, iid)):
                 continue
-            if before.tiles.get(iid) == _where(inst):
-                # Newly in range, but it never moved -- the watcher came to it.
+            was_at = before.tiles.get(iid)
+            if was_at is None or was_at == _where(inst):
+                # Newly in range, but it did not move into it: either it has only just arrived on
+                # the field, or the watcher is the one that came to it.
                 continue
             if effective.in_range_of(state, watcher, iid):
                 fire_on(state, watcher, "ON_ENEMY_ENTERS_RANGE", {"intruder": iid})
