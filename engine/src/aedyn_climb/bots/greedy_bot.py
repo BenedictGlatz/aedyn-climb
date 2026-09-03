@@ -72,10 +72,6 @@ class GreedyBot:
         self.tie_break = tie_break
         self.danger_aware = danger_aware
         self._rng = random.Random(seed)
-        #: Coverage is the same for every move scored against one board, and `_move` runs once per
-        #: offered path -- dozens in an open Movement Step. Keyed on the state's identity, because
-        #: scoring never mutates it and a new decision is a new object.
-        self._cover: tuple[int, int, dict] | None = None
 
     def __call__(self, view: State, actions: list[Action], player: int) -> Action:
         return self.choose(view, actions, player)[0]
@@ -198,6 +194,13 @@ class GreedyBot:
         Chomper covers and leave it there, and a policy cloned from it learns exactly that. The
         term is written as `danger(where it stands) - danger(where it is going)`, so walking into
         range and walking out of it are one expression with two signs.
+
+        Coverage is recomputed per call and deliberately NOT memoised. It was, keyed on
+        `id(state)` -- and CPython recycles an id once the object is freed, which `play_match`
+        does on every action. A new state landing on a dead one's address then read back coverage
+        full of instances that no longer existed, and the next lookup raised `KeyError` some
+        thousands of games later. A cache keyed on identity needs the identity to be stable, and
+        a state's is not.
         """
         inst = st.find(state, action["iid"])
         if inst is None or inst.get("tile") is None:
@@ -220,18 +223,10 @@ class GreedyBot:
         test `analysis/exposure.py` measures with. A bot judged by that probe against a different
         definition would be measuring the gap between two definitions rather than the play.
         """
-        cover = self._coverage(state, 1 - player)
+        cover = exposure.coverage(state, 1 - player)
         if not exposure.kills_here(state, iid, (tile["x"], tile["y"]), cover):
             return 0.0
         return DANGER_HARVESTER if iid == st.harvester(state, player) else DANGER_CREATURE
-
-    def _coverage(self, state: State, side: int) -> dict:
-        cached = self._cover
-        if cached is not None and cached[0] == id(state) and cached[1] == side:
-            return cached[2]
-        cover = exposure.coverage(state, side)
-        self._cover = (id(state), side, cover)
-        return cover
 
     def __repr__(self) -> str:
         careful = ", danger_aware=True" if self.danger_aware else ""

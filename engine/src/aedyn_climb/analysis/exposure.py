@@ -83,8 +83,13 @@ def kills_here(state: State, iid: str, tile: tuple[int, int],
     hp = effective.remaining_hp(state, iid)
     if hp <= 0:
         return False
+    # An attacker named by `enemy_cover` may have left the board since the map was built -- a
+    # caller is allowed to compute coverage once and ask about several tiles, and a chain can
+    # resolve in between. A card that is gone threatens nothing, so it is skipped rather than
+    # raising: this is a diagnostic and a bot heuristic, and neither should be able to end a game.
     return any(effective.stats(state, attacker)["attack"] >= hp
-               for attacker in enemy_cover.get(tile, ()))
+               for attacker in enemy_cover.get(tile, ())
+               if st.on_field(state, attacker))
 
 
 def _destination(action: Action) -> tuple[int, int] | None:

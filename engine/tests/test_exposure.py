@@ -152,3 +152,28 @@ def test_summaries_merge_and_keep_the_first_example() -> None:
     assert total.movement_step_skipped == 2
     assert total.first_walk_in["turn"] == 3, "the earliest example is the one worth opening"
     assert "walked into range" in exposure.report(total)
+
+
+def test_kills_here_skips_an_attacker_that_has_left_the_board() -> None:
+    """A caller may build one coverage map and ask it about several tiles, and a chain can resolve
+    in between. A card that is gone threatens nothing.
+
+    This is the shape of a crash that killed a fifteen-hour training run: `GreedyBot` memoised
+    coverage on `id(state)`, CPython recycled the id of a freed state, and a stale map sent
+    `KeyError` up through a worker and took the whole process pool with it. The memo is gone --
+    that was the bug -- and this is the second line of defence, because neither a diagnostic nor a
+    bot heuristic should be able to end a game.
+    """
+    state = boards.scenario(p0=[(PREY, (2, 1))], p1=[(KILLER, (2, 2))],
+                            harvester_tiles=((0, 5), (4, 5)))
+    prey = boards.find(state, PREY, owner=0)
+    killer = boards.find(state, KILLER, owner=1)
+    cover = exposure.coverage(state, 1)
+    assert exposure.kills_here(state, prey, (2, 1), cover), "lethal while the Chomper is there"
+
+    st.instance(state, killer)["zone"] = "drained"
+
+    assert exposure.kills_here(state, prey, (2, 1), cover) is False
+    stale = dict(cover)
+    stale[(2, 1)] = list(stale.get((2, 1), [])) + ["a_card_that_never_existed"]
+    assert exposure.kills_here(state, prey, (2, 1), stale) is False, "and an unknown id is skipped"
