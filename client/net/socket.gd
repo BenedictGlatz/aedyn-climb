@@ -62,6 +62,24 @@ const DEFAULT_URL := "ws://127.0.0.1:8765"
 ## that never misses a frame is a promise the transport cannot make.
 const INBOUND_BUFFER_BYTES := 2 * 1024 * 1024
 
+## How long a handshake may take before it is abandoned and the peer thrown away.
+##
+## **A `WebSocketPeer` pointed at a port nobody is listening on does not fail promptly on Windows.**
+## It sits in `STATE_CONNECTING` for the better part of a dozen seconds while TCP retries the SYN,
+## and only then reports the refusal. Everything in the client that waits for a socket asks
+## `is_connecting()` before reopening -- deliberately, so that two loops cannot tear down each
+## other's handshake (`server_process.gd` documents the deadlock) -- so one hung attempt occupies
+## the entire wait, and a server that finished importing the engine a second later is never knocked
+## on again. The client then reports no engine against an engine that is running and listening.
+##
+## That was the bug behind a Play screen stuck on "asking the engine which bots it has": nothing was
+## broken except that the first knock arrived a moment too early and there was never a second one.
+##
+## A loopback handshake takes milliseconds. Past this it is not slow, it is not happening -- so the
+## peer is dropped and the next `open()` gets a fresh one. Nothing is emitted: a connection that
+## never opened cannot have closed, and `closed` is what tells a table its game went away.
+const HANDSHAKE_SECONDS := 1.5
+
 ## Which seat this screen is currently a player OF, or -1 for "whatever arrives".
 ##
 ## **Only a shared screen ever sets this.** One client holding both seats is sent two STATE frames
@@ -94,6 +112,8 @@ var seats := PackedStringArray()
 
 var _peer: WebSocketPeer = null
 var _last_state: int = WebSocketPeer.STATE_CLOSED
+## How long the current handshake has been going. Reset whenever the peer is not shaking hands.
+var _handshaking := 0.0
 
 
 func open(url: String = DEFAULT_URL) -> Error:
@@ -110,6 +130,7 @@ func open(url: String = DEFAULT_URL) -> Error:
 		return started
 	# OK only means the handshake began; `opened` fires when the peer actually reaches STATE_OPEN.
 	_last_state = WebSocketPeer.STATE_CONNECTING
+	_handshaking = 0.0
 	return OK
 
 
@@ -120,6 +141,7 @@ func close() -> void:
 	policies = PackedStringArray()
 	seats = PackedStringArray()
 	_last_state = WebSocketPeer.STATE_CLOSED
+	_handshaking = 0.0
 
 
 func is_open() -> bool:
@@ -171,7 +193,7 @@ func feed(state: Dictionary, legal: Array, blocked: Array = []) -> void:
 ## `WebSocketPeer` is driven by hand -- nothing arrives until `poll()` is called -- so this runs
 ## every frame rather than on a Timer. A timer would only add latency and a second clock to reason
 ## about, and `_process` is what the single-threaded web export wants anyway.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _peer == null:
 		return
 	_peer.poll()
@@ -180,12 +202,32 @@ func _process(_delta: float) -> void:
 	if now != _last_state:
 		_on_transition(now)
 		_last_state = now
+	# Checked after the transition, so a handshake that succeeded on this very frame is never
+	# thrown away for having taken too long to do it.
+	if _peer != null and _abandon_stale_handshake(delta):
+		return
 
 	# Drain EVERY packet, not one per frame. A single accepted action broadcasts to both seats, so
 	# a hotseat connection holding both receives two STATE frames back to back; reading one per
 	# frame looks fine for a whole game and then quietly falls a state behind.
 	while _peer != null and _peer.get_available_packet_count() > 0:
 		_receive(_peer.get_packet().get_string_from_utf8())
+
+
+## Drop a handshake that is not going to finish. See `HANDSHAKE_SECONDS`. Returns whether the peer
+## was thrown away, because the caller must not go on to read packets off it.
+func _abandon_stale_handshake(delta: float) -> bool:
+	if _peer.get_ready_state() != WebSocketPeer.STATE_CONNECTING:
+		_handshaking = 0.0
+		return false
+	_handshaking += delta
+	if _handshaking < HANDSHAKE_SECONDS:
+		return false
+	_peer.close()
+	_peer = null
+	_last_state = WebSocketPeer.STATE_CLOSED
+	_handshaking = 0.0
+	return true
 
 
 func _on_transition(now: int) -> void:

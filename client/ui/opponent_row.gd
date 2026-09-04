@@ -8,6 +8,11 @@
 ## nothing to say about a name nobody sent. Before SERVER_INFO arrives a single dead chip says so,
 ## which is "not yet" about the bots rather than about the whole choice; the player modes are the
 ## client's own and are offered immediately, because they never depended on the answer.
+##
+## **That chip is also where a wait that has run out is admitted.** "Not yet" is only true for a
+## few seconds; after that it is a lie about a server that is not coming, and the caller passes the
+## sentence that replaced it. The chip stays dead either way -- there is still nothing to press --
+## but it stops describing a state the screen is no longer in.
 class_name OpponentRow
 extends HFlowContainer
 
@@ -35,15 +40,15 @@ func mode() -> String:
 ## server. They are drawn dead rather than dropped: a mode that vanished from the list would be a
 ## menu that is silently different on the web, and `menu_check.gd` asserts on what is offered.
 func show_opponents(policies: PackedStringArray, human_modes: Array,
-		unavailable: PackedStringArray = PackedStringArray()) -> void:
+		unavailable: PackedStringArray = PackedStringArray(), waiting: String = "") -> void:
 	for child in get_children():
 		child.queue_free()
 	_pills = {}
 	if policies.is_empty():
-		var waiting := Pill.button(tr("ui.play.connecting"), func() -> void: pass, false,
-			Pill.MUTED)
-		waiting.live = false
-		add_child(waiting)
+		var chip := Pill.button(waiting if waiting != "" else tr("ui.play.connecting"),
+			func() -> void: pass, false, Pill.MUTED)
+		chip.live = false
+		add_child(chip)
 	for policy in policies:
 		_add(str(policy), tr("ui.policy.%s" % policy), unavailable)
 	for record in human_modes:

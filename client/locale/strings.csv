@@ -279,11 +279,10 @@ card.eery_root_induced.effect.1.text,Lie in Wait effects trigger twice.
 card.marco.name,Marco
 card.marco.subtitle,Outer Ring Hunter
 card.marco.transformation.text,Enter Root-Induced State when the enemy Harvester does so too.
-card.marco.effect.1.text,Strike: Exhaust the attacked card.
+card.marco.effect.1.text,Strike: Exhaust the attacked creature.
 card.marco_root_induced.name,Marco
 card.marco_root_induced.subtitle,Root-Induced
 card.marco_root_induced.effect.1.text,Dive (1).
-card.marco_root_induced.effect.2.text,Strike: Exhaust the attacked card.
 card.butch.name,Butch
 card.butch.subtitle,Executive of the Sunken
 card.butch.transformation.text,Enter Root-Induced State when the enemy Harvester does so too.
@@ -423,10 +422,14 @@ ui.play.shared,Someone beside you
 ui.play.host,Someone on the network
 ui.play.join,Join a game
 ui.play.connecting,asking the engine which bots it has…
+ui.play.no_engine,The engine is not answering. Start it yourself from the repo root: python engine/tools/serve.py
+ui.play.no_engine_web,No engine at that address. A browser cannot start one — run it on a machine you can reach and type its address below.
+ui.play.pick_opponent,Choose an opponent first.
 ui.play.chosen,Playing against {opponent}.
 ui.play.start,Deal
 ui.play.back,Back
 ui.policy.greedy,the greedy bot
+ui.policy.greedy-cautious,the cautious greedy bot
 ui.policy.random,the random bot
 ui.handover.pass,Pass the device to player {seat}
 ui.handover.hint,Their hand is hidden until they are ready.

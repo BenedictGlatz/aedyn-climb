@@ -26,6 +26,11 @@ signal chosen()
 
 const SUBTITLE_SIZE := 15
 
+## How little of the deck list may be left when the window is short. Below this the column stops
+## giving ground and the list scrolls inside itself instead, because a list squeezed to one row is
+## not a choice a player can make.
+const MIN_LIST_HEIGHT := 180.0
+
 ## Every deck on offer, in the order they are drawn: `[{label, cards, harvester}]`. The standard
 ## decks first, one per playable Harvester, then everything kept.
 var _offered: Array[Dictionary] = []
@@ -39,6 +44,7 @@ func _init(gap: int = Palette.GAP) -> void:
 	name = "BagChoice"
 	add_theme_constant_override("separation", gap)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
 
 	_subtitle = Label.new()
 	_subtitle.add_theme_font_size_override("font_size", SUBTITLE_SIZE)
@@ -46,9 +52,23 @@ func _init(gap: int = Palette.GAP) -> void:
 	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_subtitle)
 
+	# **The list scrolls, and it has to.** A deck per playable Harvester plus everything kept is
+	# already more than a window's worth, and an unbounded column does not simply crop: a
+	# `VBoxContainer` asks for the full height of its rows, so the column grew past the bottom of
+	# the screen and took the address field, the status line and Deal itself with it. The decks
+	# nobody could reach were the smaller half of that bug.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size.y = MIN_LIST_HEIGHT
+	add_child(scroll)
+
 	_rows = VBoxContainer.new()
+	# Fills the viewport's width, or every row would shrink to its own minimum and the list would
+	# read as a ragged column rather than as a list.
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override("separation", 8)
-	add_child(_rows)
+	scroll.add_child(_rows)
 
 
 func _ready() -> void:

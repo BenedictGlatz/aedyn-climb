@@ -39,15 +39,12 @@ const HUMAN_MODES: Array[Dictionary] = [
 
 const TITLE_SIZE := 46
 const HEADING_SIZE := 15
-const NOTE_SIZE := 16
 
 var _policies := PackedStringArray()
 var _opponents: OpponentRow
 var _seats: Array[BagChoice] = []
 var _their_column: Control
-var _address: LineEdit
-var _address_row: HBoxContainer
-var _status: Label
+var _footer: PlayFooter
 
 
 func _init() -> void:
@@ -134,29 +131,17 @@ func _build() -> void:
 		_seats[index].select_index(index)
 		_seats[index].chosen.connect(_refresh)
 
-	_address_row = HBoxContainer.new()
-	_address_row.add_theme_constant_override("separation", int(Palette.GAP))
-	column.add_child(_address_row)
-	var where := Label.new()
-	where.text = tr("ui.play.address")
-	where.add_theme_font_size_override("font_size", NOTE_SIZE)
-	where.add_theme_color_override("font_color", Palette.INK_DIM)
-	_address_row.add_child(where)
-	_address = LineEdit.new()
-	_address.text = Net.DEFAULT_URL
-	_address.custom_minimum_size.x = 380
-	_address_row.add_child(_address)
-
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", int(Palette.GAP))
-	column.add_child(buttons)
-	buttons.add_child(Pill.button(tr("ui.play.start"), _start, true))
-	buttons.add_child(Pill.button(tr("ui.play.back"), cancelled.emit, false, Pill.MUTED))
-	_status = Label.new()
-	_status.add_theme_font_size_override("font_size", NOTE_SIZE)
-	_status.add_theme_color_override("font_color", Palette.INK_DIM)
-	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	buttons.add_child(_status)
+	# The address, the two buttons and the line that says what is happening -- including whether
+	# there is an engine at all, which this screen used to assume rather than check.
+	_footer = PlayFooter.new()
+	_footer.deal_pressed.connect(_start)
+	_footer.back_pressed.connect(cancelled.emit)
+	# The engine started answering, or stopped: either way the opponent row is drawing the wrong
+	# thing, because "no engine" and "not yet" are different rows.
+	_footer.engine_changed.connect(func() -> void:
+		_build_opponents()
+		_refresh())
+	column.add_child(_footer)
 
 
 ## The title, and the way to the bag screen. `Manage bags` rather than a `+` on one seat's column,
@@ -188,6 +173,9 @@ func _masthead() -> Control:
 func _seat_column(seat: int) -> Control:
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Takes the height it is given rather than the height its list wants: the deck list scrolls
+	# inside `BagChoice`, and a column that grew to fit it pushed the footer off the screen.
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", int(Palette.GAP))
 	_heading(column, "ui.play.bag_%d" % seat)
 	var choice := BagChoice.new()
@@ -202,7 +190,10 @@ func _build_opponents() -> void:
 	var unavailable := PackedStringArray()
 	if not ServerProcess.available():
 		unavailable.append(HOST)
-	_opponents.show_opponents(_policies, HUMAN_MODES, unavailable)
+	# The dead chip says WHY there are no bots, once there is a why. Before that it says "not yet",
+	# which is `OpponentRow`'s own default.
+	_opponents.show_opponents(_policies, HUMAN_MODES, unavailable,
+		"" if _footer == null else _footer.engine_note())
 
 
 func _choose(_mode: String) -> void:
@@ -218,19 +209,19 @@ func _refresh() -> void:
 	# would be sending a SET_LOADOUT for a seat this client does not hold.
 	var mode := _opponents.mode()
 	_their_column.visible = mode == SHARED or mode not in [HOST, JOIN]
-	_address_row.visible = mode == JOIN or OS.has_feature("web")
+	_footer.show_address(mode == JOIN)
 	# Before anything is chosen the line says what is happening rather than pretending a choice was
 	# made -- "playing against asking the engine" is a sentence nobody meant.
 	if mode == "":
-		_status.text = tr("ui.play.connecting")
+		_footer.say(tr("ui.play.connecting"))
 	elif _their_column.visible:
-		_status.text = tr("ui.play.chosen").format({"opponent": _label_of(mode)})
+		_footer.say(tr("ui.play.chosen").format({"opponent": _label_of(mode)}))
 	elif mode == HOST:
 		# A truer sentence for a host than "their bag comes over the network": the point is that
 		# the person who joins brings a whole start, Harvester and all.
-		_status.text = tr("ui.play.host_note")
+		_footer.say(tr("ui.play.host_note"))
 	else:
-		_status.text = tr("ui.play.theirs_remote")
+		_footer.say(tr("ui.play.theirs_remote"))
 
 
 ## What to call an opponent. A policy the server named but nobody wrote a string for shows its raw
@@ -252,6 +243,10 @@ func _manage() -> void:
 func _start() -> void:
 	var mode := _opponents.mode()
 	if mode == "":
+		# **Say so rather than swallowing the press.** Nothing is chosen only when no bot has been
+		# offered yet, which is exactly when a player is most likely to press Deal and conclude the
+		# whole screen is broken -- which is what it looked like.
+		_footer.say(tr("ui.play.pick_opponent"))
 		return
 	var human := mode in [SHARED, HOST, JOIN]
 	start_chosen.emit({
@@ -265,7 +260,7 @@ func _start() -> void:
 			else {"kind": "bot", "policy": mode, "seat": 1}),
 		"bags": [_seats[0].bag(),
 			_seats[1].bag() if _their_column.visible else PackedStringArray()],
-		"server": _address.text.strip_edges(),
+		"server": _footer.address(),
 		"host": mode == HOST,
 	})
 
