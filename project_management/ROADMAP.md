@@ -2181,6 +2181,25 @@ cloning ceiling that previously capped the student at 59.8%.
       Yu-Gi-Oh. **[`design-ladder.md`](../shared/docs/design-ladder.md) is the guidance for this**,
       and its measurement says the set is short of *interaction* rather than of synergy: 41% of
       cards are on the engine rung and only 10% can act on the opponent's turn.
+- [ ] **Put the trained agent on the Play menu.** A playtester can face `greedy`,
+      `greedy-cautious` and `random` and nothing that has learned anything, because nothing wires a
+      checkpoint into a bot seat. **The client is already right** and needs no change: it draws
+      `sorted(bots.POLICIES)` out of `SERVER_INFO`, so an opponent appears by being registered.
+      This is engine and server work alone. Deliberately AFTER the retrain, because whatever gets
+      wired now is a checkpoint the next run invalidates -- `manifest.compatible` refuses across
+      `card_set_hash` and `rules_hash` both, and the Harvester pass above will move the first.
+      `bot_seat.py` promises that "an RL policy added to `POLICIES` in Phase 6 needs no change
+      here". That assumed the agent speaks envelopes, and it does not, so three things have to be
+      settled first. **A policy is a name and a checkpoint is a path**: `POLICIES[name](seed)`
+      takes a seed, not a run, and `engine/data/runs/` holds fifteen runs of a dozen checkpoints
+      each -- something has to pin which one is *the* agent, either a `--agent <path>` flag on the
+      server or the manifest. **An index is not an envelope**: `BotSeat` calls
+      `policy(view, offered, seat) -> envelope` while the agent emits an index, and
+      `action_index.lookup` is handed the god state in `env.Match` rather than the view -- so the
+      adapter belongs in the server beside `session.state`, or `lookup` has to be shown to work
+      off a view. **And it is heavy**: registering it in `bots.POLICIES` pulls torch and
+      sb3-contrib into the server's import path, which `policy_named` imports lazily on purpose to
+      keep `session.py` and the protocol tests clear of the bots.
 
 ### Phase 7: the defensive half, which nothing had been measuring
 
@@ -2352,6 +2371,133 @@ So what remains between the clone and its teacher is capacity, optimisation and 
 information. One nuance worth keeping: logits are computed from the observation alone and masked
 afterwards, so the network must hold ONE preference ordering that answers correctly under every
 mask it meets. That is learnable, and it is a harder ask than predicting a label.
+
+---
+
+### Phase 7: the finish was never a training problem
+
+The 10M agent reached winning positions and then failed to close them: 15.8% of unanswerable
+one-strike wins were still on the table when its turn ended, against 0% for both greedy bots. The
+bar set for a bot worth playtesting against was **under 10%**. Three explanations were checked and
+two were ruled out by measurement before anything was built.
+
+**Not the discount.** `gamma` is 0.999 and a seat makes about 230 decisions a game, so the terminal
+reward is still worth 0.79 at move one. There is no horizon to fix.
+
+**Not the copy.** `apply` deep-copies the state, but that is **18%** of its cost; a pickle
+round-trip is 2.7x faster than `deepcopy` and would buy about 11% overall. Not a lever.
+
+**It is lookahead.** PPO learns a reactive mapping from position to action. A win that takes three
+coordinated actions is a *conjunction*, and at 0.13% of decisions being decisive, exploration
+essentially never samples all three in the right order. More steps does not fix that, which is what
+the plateau had been saying.
+
+#### Why searching inside a turn is legitimate when AlphaZero is not
+
+`CLAUDE.md` rules out AlphaZero because hands are hidden and decks are shuffled. **That is right
+across turns and wrong inside one.** While `active_player` is yours, every decision is yours, the
+engine is deterministic (hard rule 3) and `apply` is a pure function over plain data (hard rule 4).
+Your own turn is a perfect-information planning problem and the objection does not reach it. The
+one approximation is that the opponent PASSES every response window -- the same assumption
+`analysis/lethal.py` already makes to decide whether a line is *unanswerable*.
+
+Measured turn shape, which is the whole cost model: **12.8 decisions per turn**, branching **11.9**,
+and per child node `apply` 0.79ms + `legal_actions` 0.26 + `view` 0.40 + `encode` 0.20 = **1.65ms**,
+of which the observation side is 36%.
+
+#### What it produced, and the two bugs found on the way
+
+The first measured run said the search made things **worse** -- 14.3% missed became 46.9%. Isolating
+the search from the seat that drives it showed `plan_turn` finding **25 of 25** forced wins when it
+is actually asked, so the fault was in the wiring, not the idea. Two distinct causes:
+
+* **The plan went stale.** `SearchOpponent` plans once per turn and follows the line, which is what
+  makes it affordable. But a 12-wide beam cannot keep a winning line alive through eighteen levels
+  of pruning, and the critic has no way to know a win is fifteen actions away. On `seed 900000` the
+  agent held an 18-action plan and played `ACTIVATE` past **fourteen consecutive offers** of an
+  unanswerable win, because nothing reconsidered the position once the plan was committed.
+* **The prior pruned the root.** `PolicyPrior` ranks a node's offers so the beam expands only the
+  top few, which is a 4.8x speedup (4.47s to 0.93s per turn). Applied at the root it also threw away
+  a win the policy happened to rank sixth. Pruning the root buys no depth -- the root is one node --
+  while discarding everything available right now.
+
+Both are fixed, and neither fix is a hand-written finisher. **The root is never pruned**, and when a
+forced win appears that the plan is not going for, the plan is discarded and the search runs again:
+a staleness detector that never chooses the strike, leaving the decision to the search.
+
+Same 40 matches, same seeds, 10M checkpoint against greedy:
+
+| | win rate | forced wins missed | s/game |
+|---|---|---|---|
+| plain | 75.0% | 4/28 (**14.3%**) | 1.8 |
+| search | 77.5% | 3/32 (**9.4%**) | 42.9 |
+
+**Under the 10% bar**, with the win rate not paid for. 0 fallbacks and 0 replans across the 40.
+
+#### The result that decides what happens next
+
+    critic calibration  V +0.417 in wins vs +0.098 in losses (gap +0.318)
+
+**The value head ranks positions correctly.** That was the load-bearing assumption: a flat or
+inverted gap would have meant the beam was sorting noise and the approach was dead. It is not, which
+is what makes expert iteration worth the compute.
+
+Shipped as `rl/search.py` (the beam), `rl/search_policy.py` (the seat), `tools/search_probe.py` (the
+measurement) and `tests/test_search.py` -- 11 cases, including a win that **requires two actions**,
+which is the case a reactive policy structurally cannot reach.
+
+---
+
+### Phase 7: what is left, in the order it should be done
+
+- [ ] **Expert iteration -- clone from the search, not from greedy.** This is the payoff and the
+      actual best practice for the problem. The cloning ceiling is **59.8%** because it is the
+      ceiling of a hand-written heuristic; search plus critic has no such ceiling and improves each
+      round as the critic does. `tools/clone_greedy.py --teacher` already selects a teacher by name,
+      so the work is a `SearchOpponent`-shaped teacher in `rl/teacher.py` and the parallelism to
+      afford it. Budget: at ~11s of agent time per game, 5,000 games of search-quality labels is
+      roughly **1.3 hours on 12 cores** -- far cheaper than the 10-hour PPO runs that moved nothing.
+- [ ] **Make the search affordable enough to measure with.** 42.9s/game is fine for playtesting and
+      too slow for the 1,440-game matrix. Two known wins, neither taken: `search_probe.py` never
+      calls `checkpoint.single_threaded()`, so torch spawned about nine threads and thrashed
+      (10,832s of CPU against 660s of wall clock); and nothing runs the games in parallel the way
+      `eval_agent.py` does.
+- [ ] **The beam is still too narrow for long turns.** The staleness detector covers the symptom
+      that was measured -- a win appearing mid-plan -- but the cause is that an 18-action turn
+      outruns a 12-wide beam. Worth trying: commit only the first few actions of a plan and
+      re-search, rather than committing the whole turn. Costs more searches per turn; bounds the
+      staleness instead of detecting one case of it.
+- [ ] **Decide what the playtest opponent is.** `FinisherOpponent` was built for this and measured
+      not to move the balance table (largest Harvester delta 6.8 against +-7.5 of noise at 44 games
+      each). `SearchOpponent` is strictly better and strictly slower. One of them goes on the Play
+      menu; they should not both stay.
+- [ ] **Never quote a searching agent at a card.** A searching agent is a different measuring
+      instrument, and this project already measured what that costs: Harvester numbers moved fifteen
+      points when the opponent merely learned to retreat. Freeze one agent for balance work and say
+      which one on the table.
+- [ ] **The Harvester convergence pass** (Doralu, Tharo, Ricon, Nobb) was deferred until a
+      trustworthy agent existed. That condition is closer but not met -- it wants the retrain above,
+      not the 10M checkpoint.
+- [ ] **One `UNENCODABLE ACTION` incident** in the phase7 run, written to
+      `engine/data/incidents/unencodable_45028199_984.json`. An abandoned episode is a masking or
+      codec gap and should be read before the next long run.
+
+#### Margin-weight and oversample sweep, unspent
+
+Four clones at 400 games, `DECISIVE` agreement on the same 146 held-out decisions in round 1:
+
+| config | matched round 1 | student-driven round 2 |
+|---|---|---|
+| baseline (mw 1, os 1) | 40.4% | 51.0% |
+| margin-weight 3 | 50.0% | 59.0% |
+| oversample 8 | **68.5%** | 57.4% |
+| both | **68.5%** | **64.7%** |
+
+Oversampling is the lever and the +28 is far outside the ~4% standard error at n=146; margin weight
+adds a little on top. The cost is about 5 points of aggregate agreement (86.6% to 81.4%), which is
+the right trade given that aggregate agreement was already measured to predict nothing. **Recommended
+if a greedy-taught clone is run again: `--margin-weight 3 --oversample 8`.** It may be moot if the
+teacher becomes the search.
 
 ---
 
