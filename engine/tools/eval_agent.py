@@ -128,6 +128,9 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
         else:
             opponent.act(match)
 
+    if probe is not None:
+        # Closes the last turn: a win still on the table when the game ended is a miss.
+        probe.finish()
     record = {
         "setup": setup.as_json(),
         "outcome": match.outcome(),

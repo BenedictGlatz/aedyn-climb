@@ -112,7 +112,11 @@ class LethalProbe:
     """Positions where an unanswerable one-strike win was on the table."""
 
     taken: int = 0
-    """...and it was taken."""
+    """...and it was taken at the first opportunity."""
+
+    taken_after_a_detour: int = 0
+    """...and it was taken later in the SAME turn, after doing something else first. Not a miss:
+    banking a Fruit before swinging costs nothing and is often right."""
 
     contested_offered: int = 0
     """Positions where the win existed but the opponent held a response."""
@@ -122,27 +126,65 @@ class LethalProbe:
     first_miss: dict[str, Any] | None = None
     """Turn, Harvester HP and what was played instead, for the first unanswerable miss."""
 
+    #: The win currently on the table, held until the turn ends. Not part of the summary.
+    _open: Any = None
+
     def watch(self, state: State, legal: list[Action], chosen: Action) -> None:
         """Look at one decision, before it is applied.
 
         `chosen` is the envelope the policy is about to play, which is the one the caller already
         decoded -- passing it in rather than re-deriving it here keeps this from having any opinion
         about how a policy addresses its actions.
+
+        **A verdict is deferred to the end of the turn, and this is the whole accuracy of the
+        metric.** A player holding a winning strike may bank a Fruit or activate something first
+        and swing later in the same Strike Step, which loses nothing and is frequently correct.
+        Judging each decision on its own booked that as a declined win: measured against a 10M
+        checkpoint, 67 of 191 lethal decisions read as missed, of which 52 were won later the same
+        turn and only 8 were never taken at all. 35% against a true 4%. Every missed-lethal figure
+        recorded before this correction is inflated the same way.
         """
         player = chosen["player"]
+        turn = (state["turn"], player)
+        if self._open is not None and self._open[0] != turn:
+            self._settle()
+
         lines = lethal_lines(state, player, legal)
         if not lines:
             return
         unanswerable = [line for line, answerable in lines if not answerable]
         took = any(line["action"] == chosen["action"] for line, _ in lines)
-        if unanswerable:
-            self.offered += 1
-            self.taken += int(took)
-            if not took and self.first_miss is None:
-                self.first_miss = self._miss(state, player, unanswerable[0], chosen)
-        else:
+
+        if not unanswerable:
             self.contested_offered += 1
             self.contested_taken += int(took)
+            return
+
+        if took:
+            if self._open is not None:
+                self.taken_after_a_detour += 1
+                self._open = None
+            else:
+                self.offered += 1
+                self.taken += 1
+            return
+
+        if self._open is None:
+            # Held open until the turn ends: the player may still take it.
+            self.offered += 1
+            self._open = (turn, self._miss(state, player, unanswerable[0], chosen))
+
+    def _settle(self) -> None:
+        """A turn ended with a win still on the table. Now it is a miss."""
+        if self._open is None:
+            return
+        if self.first_miss is None:
+            self.first_miss = self._open[1]
+        self._open = None
+
+    def finish(self) -> None:
+        """Close the last turn. A caller that forgets this under-counts by at most one."""
+        self._settle()
 
     @staticmethod
     def _miss(state: State, player: int, line: Action, chosen: Action) -> dict[str, Any]:
@@ -160,6 +202,7 @@ class LethalProbe:
     def add(self, other: "LethalProbe") -> None:
         self.offered += other.offered
         self.taken += other.taken
+        self.taken_after_a_detour += other.taken_after_a_detour
         self.contested_offered += other.contested_offered
         self.contested_taken += other.contested_taken
         if self.first_miss is None:
@@ -167,13 +210,22 @@ class LethalProbe:
 
     @property
     def missed(self) -> int:
-        return self.offered - self.taken
+        """Wins still on the table when a turn ENDED.
+
+        Taking one after a detour is not a miss, and neither is one that is still open -- the
+        player may yet swing this turn, and reading it as a blunder before the turn is over is the
+        error this probe was corrected for.
+        """
+        return (self.offered - self.taken - self.taken_after_a_detour
+                - (1 if self._open is not None else 0))
 
     def summary(self) -> dict[str, Any]:
         """A plain dict, so it crosses a process boundary with the rest of a match record."""
+        self._settle()
         return {
             "offered": self.offered,
             "taken": self.taken,
+            "taken_after_a_detour": self.taken_after_a_detour,
             "contested_offered": self.contested_offered,
             "contested_taken": self.contested_taken,
             "first_miss": self.first_miss,
@@ -189,6 +241,7 @@ def merge(summaries: Any) -> LethalProbe:
         total.add(LethalProbe(
             offered=int(summary.get("offered", 0)),
             taken=int(summary.get("taken", 0)),
+            taken_after_a_detour=int(summary.get("taken_after_a_detour", 0)),
             contested_offered=int(summary.get("contested_offered", 0)),
             contested_taken=int(summary.get("contested_taken", 0)),
             first_miss=summary.get("first_miss")))
@@ -203,7 +256,9 @@ def report(total: LethalProbe) -> str:
     lines = []
     if total.offered:
         rate = 100.0 * total.missed / total.offered
-        lines.append(f"lethal (unanswerable): {total.taken}/{total.offered} taken, "
+        lines.append(f"lethal (unanswerable): {total.taken + total.taken_after_a_detour}/"
+                     f"{total.offered} taken ({total.taken_after_a_detour} of them after doing "
+                     f"something else first, which costs nothing), "
                      f"{total.missed} missed ({rate:.1f}%)")
     else:
         lines.append("lethal (unanswerable): none offered")

@@ -93,10 +93,13 @@ def test_a_card_they_cannot_answer_with_leaves_the_line_unanswerable() -> None:
 
 
 def test_the_probe_counts_a_declined_win_as_missed() -> None:
+    """`finish()` closes the turn. Until it does the win is still on the table, because the player
+    may take it later in the same Strike Step -- see the deferral tests below."""
     state = position(damage=2)
     probe = lethal.LethalProbe()
 
     probe.watch(state, legal.legal_actions(state), something_else(state))
+    probe.finish()
 
     assert (probe.offered, probe.taken, probe.missed) == (1, 0, 1)
     assert probe.contested_offered == 0
@@ -134,8 +137,8 @@ def test_an_ordinary_position_costs_nothing_and_counts_nothing() -> None:
 
     probe.watch(state, legal.legal_actions(state), strike(state))
 
-    assert probe.summary() == {"offered": 0, "taken": 0, "contested_offered": 0,
-                               "contested_taken": 0, "first_miss": None}
+    assert probe.summary() == {"offered": 0, "taken": 0, "taken_after_a_detour": 0,
+                               "contested_offered": 0, "contested_taken": 0, "first_miss": None}
 
 
 def test_summaries_merge_across_matches() -> None:
@@ -153,3 +156,43 @@ def test_summaries_merge_across_matches() -> None:
     assert (total.offered, total.taken, total.missed) == (2, 1, 1)
     assert total.first_miss == missed.first_miss
     assert "1/2 taken" in lethal.report(total)
+
+
+def test_taking_the_win_after_doing_something_else_first_is_not_a_miss() -> None:
+    """The correction that changed the number from 35% to 4%.
+
+    A player holding a winning strike may bank a Fruit or activate something and swing later in
+    the same Strike Step. Nothing is lost -- it is frequently the better line -- but a probe that
+    judges each decision on its own books it as a declined win. Measured against a 10M checkpoint,
+    67 of 191 lethal decisions read as missed, 52 of which were won later that same turn.
+    """
+    state = position(damage=2)
+    probe = lethal.LethalProbe()
+    offers = legal.legal_actions(state)
+
+    probe.watch(state, offers, something_else(state))
+    assert probe.missed == 0, "still open -- the turn has not ended"
+    probe.watch(state, offers, strike(state))
+    probe.finish()
+
+    assert (probe.offered, probe.taken, probe.taken_after_a_detour) == (1, 0, 1)
+    assert probe.missed == 0
+    assert probe.first_miss is None, "nothing to open a replay at; the game was won"
+
+
+def test_a_win_left_on_the_table_when_the_turn_ends_is_a_miss() -> None:
+    """The other half: deferring the verdict must not swallow a real blunder. A new turn closes
+    the old one, so the count lands without anybody having to call `finish`."""
+    state = position(damage=2)
+    probe = lethal.LethalProbe()
+
+    probe.watch(state, legal.legal_actions(state), something_else(state))
+    later = position(damage=2)
+    later["turn"] = state["turn"] + 1
+    probe.watch(later, legal.legal_actions(later), strike(later))
+    probe.finish()
+
+    assert probe.missed == 1, "the first turn ended with the win still there"
+    assert probe.taken == 1, "and the second turn took its own"
+    assert probe.taken_after_a_detour == 0
+    assert probe.first_miss is not None
