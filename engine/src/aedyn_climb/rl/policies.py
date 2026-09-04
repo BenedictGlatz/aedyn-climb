@@ -68,6 +68,49 @@ class ModelOpponent:
         match.step(int(index))
 
 
+class FinisherOpponent:
+    """A checkpoint with a hand-written finisher: if a forced win is on the table, take it.
+
+    **For playtesting, not for balance runs**, and the split is the whole point of it existing
+    under its own name. greedy and greedy-cautious take 100% of unanswerable one-strike wins
+    (0 missed of 103 and 114); the 10M agent leaves 15.8% of them on the table when its turn ends.
+    A human meeting that loses a game they had already won, which is the most annoying flaw an
+    opponent can have, and it is one rule to fix.
+
+    It must NOT be used to measure cards. An override that always cashes a kill shortens games and
+    systematically favours aggressive lines -- the same distortion `CLAUDE.md` bans HP-differential
+    shaping for, arriving by a different door. Whether it actually moves a balance table is an
+    empirical question and worth answering rather than assuming; run the Harvester table with and
+    without and compare.
+
+    Only *unanswerable* wins are taken. A line the opponent still holds a response to is left to
+    the policy, because declining one of those can be correct and a rule that grabbed them would
+    be playing worse, not better.
+    """
+
+    def __init__(self, model: Any, name: str, deterministic: bool = True) -> None:
+        self.name = name
+        self._model = model
+        self._deterministic = deterministic
+        self.finishes = 0
+
+    def act(self, match: Match) -> None:
+        from ..analysis import lethal
+
+        player = match.player_to_act()
+        offers = match.legal()
+        for envelope, answerable in lethal.lethal_lines(match.state, player, offers):
+            if not answerable:
+                self.finishes += 1
+                match.step_envelope(envelope)
+                return
+        vector = obs.encode(match.view(player))
+        mask = np.array(match.mask(), dtype=bool)
+        index, _ = self._model.predict(vector, action_masks=mask,
+                                       deterministic=self._deterministic)
+        match.step(int(index))
+
+
 class RandomIndexOpponent:
     """Uniform over the mask. Not the same thing as `BotOpponent("random")`: that one is uniform
     over the ENVELOPES the engine listed, this one is uniform over the canonical indices. They
