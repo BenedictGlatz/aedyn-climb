@@ -2448,8 +2448,95 @@ which is the case a reactive policy structurally cannot reach.
 
 ---
 
+### Phase 7: the search assumes the opponent does nothing, and that is not true
+
+`search.settle` PASSES every window the opponent is offered. `legal.quick_responses` builds those
+offers from the opponent's **hand**, so what the search is assuming away is a card it cannot see.
+Every line the beam scores is therefore scored as though it will be answered by nothing.
+
+**`analysis/lethal.py` does NOT share this and the distinction is the whole design.** It plays the
+line and reads the engine's own offers, so `answerable` is the engine's answer to "could they have
+done anything about it" rather than a guess -- which it can do because it is a god-state diagnostic
+that already knows the hand. The 9.4% figure is honest. The blind spot is in the AGENT, which has
+to reach the same judgement from a redacted view, and cannot do it by reading their hand.
+
+**How wrong it is today, exactly.** Three cards in the 80-card Aedyn carry `quick: true` --
+Bulwark Shieldfruit (3 copies, absorb 1), Fire Berries (2, +2 attack) and Vortex Bloom (3, +1 Root
+and Whirl). None is a starter, so an opponent who has bought none cannot interfere at all and the
+optimistic assumption is not an approximation but a fact. That is the reason to measure before
+building: the fix is only worth its cost on the fraction of turns where a live threat exists.
+
+**Why the deduction is exact here rather than a guess.** `view.py` redacts three things -- both
+deck orders, the Aedyn, and the opponent's hand. Buying is public, the Drained and Decay zones are
+public, the field is public, and both hand and deck are countable. So `owned - visible` is the
+unaccounted set, its split between hand and deck is a known pair of counts, and the hypergeometric
+answer is available rather than approximated. The variance model is what keeps it sharp: a 10-card
+bag cycling every two turns means the unaccounted set stays small and resolves quickly.
+
+**Build it off the data, not off the three cards.** The card set is going to grow more Quick
+effects -- `design-ladder.md` measures the set as short of *interaction*, and this is what
+interaction means -- so the tracker reads `effect["quick"]` and derives the rest. A Quick card
+added later must need no code change here.
+
+#### What the tracker measured, and why the next two items are now on hold
+
+`tools/quick_threat_probe.py`, 200 games of greedy against greedy, 3,446 turns sampled at the
+start of each one. Then the same question asked of the engine directly rather than of the tracker
+-- `legal.quick_responses` for the inactive player, over 1,470 turns:
+
+    opponent could have responded at turn start   0 / 1470   (0.0%)
+    quick card in their hand                      0 / 1470   (0.0%)
+    quick card of theirs on the field             0 / 1470   (0.0%)
+
+**Zero. Not rare -- absent.** Against the current bot pool the assumption in `search.settle` is
+not an approximation, it is a fact, and a discount built on top of it would cost compute to
+change nothing. The measurement was built to be able to say this, and it says it.
+
+**Why zero rather than low.** The opponent owns 1.37 Quick cards on average, so they do buy them;
+their hand holds 1.27 cards when the turn passes to you, so they do keep cards. They just never
+keep THOSE cards: greedy scores immediate value and a Fruit in hand is always worth eating now.
+**A bot that never holds anything back cannot hold a response back either** -- which is a fact
+about the teacher, not about the game, and it is exactly the reflex a search-taught agent or a
+human playtester would not share.
+
+**So the tracker ships and the two items that depend on it wait.** Rerun the probe when either of
+the two things that would move this changes:
+
+* **the opponent changes.** An agent taught by search, or any human, holds a Bulwark Shieldfruit
+  for the strike it answers. The number above is a property of greedy.
+* **the card set changes.** Three Quick cards out of 80 is what `design-ladder.md` means by the
+  set being short of *interaction*; a card pass that fixes that moves this number by design.
+
+For the record, the tracker's own behaviour on that run: it flagged `live` on 22.3% of turns --
+every one a false alarm in this population, since it can only ever say "they own one and I cannot
+see it" -- with a mean `chance` of 5.7% against an observed 0%. Over-cautious rather than wrong,
+and the caution is the safe direction. `held but never known about` was **0**, which is the check
+that nothing is being missed on the other side.
+
+---
+
 ### Phase 7: what is left, in the order it should be done
 
+- [x] **A Quick-response tracker, and measure before building on it.** `analysis/quick_threat.py`
+      and `tools/quick_threat_probe.py`. Ownership is read from the `buy_card` events the view does
+      not redact, with a memory of public sightings for the Starter Bag case the log cannot cover;
+      the unaccounted count is per card id, and the odds it is in hand rather than deck are
+      hypergeometric. Built from the VIEW and it refuses any other document -- reading hidden zones
+      here is how an agent starts cheating, and then the balance table measures the cheat.
+      **Result below: 0 of 1,470 turns.**
+- [ ] **Teach the search to expect an answer.** ON HOLD, and the measurement is the reason.
+      `settle` passes for the opponent and against greedy that is simply true. Build it when the
+      probe says otherwise -- an agent that declines to act whenever the opponent *might* hold
+      something is worse than one that ignores the risk, and this project has already measured what
+      a merely more cautious opponent does to a balance table (Harvester numbers moved fifteen
+      points). A line the tracker rates as answerable should score lower, never be refused.
+- [ ] **Risk-discount the trades, not just the finish.** ON HOLD behind the same number, and the
+      bigger win when it moves. Missing a lethal costs a turn; attacking into an unseen Fire
+      Berries loses the creature and the tempo, and happens far more often. Whether a held card
+      could actually be USED is a legality question, not a card question -- every Fruit needs a
+      Consumer (Q11) and the Consumer may be the opponent's own card, so "they have no creatures"
+      does not make them safe. Put the hypothetical card in their hand and ask `legal_actions`,
+      which answers it for cards that do not exist yet.
 - [ ] **Expert iteration -- clone from the search, not from greedy.** This is the payoff and the
       actual best practice for the problem. The cloning ceiling is **59.8%** because it is the
       ceiling of a hand-written heuristic; search plus critic has no such ceiling and improves each
