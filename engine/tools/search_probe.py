@@ -137,14 +137,14 @@ def _play_job(job: tuple) -> dict:
     agent holds a torch model and does not survive a pickle, and the counters are all the caller
     wanted from it.
     """
-    label, seed, pair, seat, opponent_name, width, budget, expand = job
+    label, seed, pair, seat, opponent_name, width, budget, expand, rethink = job
     model, device = _WORKER["model"], str(_WORKER["device"])
     setup = MatchSetup(seed=seed, harvesters=tuple(pair))
     if label == "plain":
         agent = ModelOpponent(model, "plain")
     else:
         agent = SearchOpponent(model, "search", device=device,
-                               width=width, budget=budget, expand=expand)
+                               width=width, budget=budget, expand=expand, rethink=rethink)
     record = play(agent, BotOpponent(opponent_name, seed), setup, seat)
     record["values"] = list(getattr(agent, "values", []))
     record["cost"] = {
@@ -185,8 +185,8 @@ def run(args: argparse.Namespace) -> None:
 
     results = {}
     for label in ("plain", "search"):
-        jobs = [(label, seed, pair, seat, args.opponent, args.width, args.budget, args.expand)
-                for seed, pair, seat in setups]
+        jobs = [(label, seed, pair, seat, args.opponent, args.width, args.budget,
+                 args.expand, args.rethink) for seed, pair, seat in setups]
         started = time.perf_counter()
         records = _results(jobs, args.jobs, str(args.model), args.device, model)
         results[label] = summarise(label, records, time.perf_counter() - started)
@@ -220,6 +220,10 @@ def main() -> None:
                         help="expand only the policy's top-N actions per node. Off by default; "
                              "it is a cost lever, and a winning action pruned away is a win lost")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--no-rethink", dest="rethink", action="store_false", default=True,
+                        help="turn off the staleness detector. An ABLATION, not a tuning knob: "
+                             "it is the one behaviour that changed between the numbers recorded "
+                             "in the roadmap and the code that was committed after them")
     parser.add_argument("--jobs", type=int, default=0,
                         help="worker processes; 0 means one per core, 1 disables multiprocessing")
     args = parser.parse_args()

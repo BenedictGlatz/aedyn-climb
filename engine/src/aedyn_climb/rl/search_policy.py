@@ -38,7 +38,7 @@ class SearchOpponent:
 
     def __init__(self, model: Any, name: str, *, device: str = "cpu",
                  width: int = 16, budget: int = 3000, expand: int | None = None,
-                 deterministic: bool = True) -> None:
+                 deterministic: bool = True, rethink: bool = True) -> None:
         self.name = name
         self._model = model
         self._device = device
@@ -46,6 +46,11 @@ class SearchOpponent:
         self._budget = budget
         self._expand = expand
         self._deterministic = deterministic
+        #: Whether `_outcome_appeared` runs. **An ablation switch, not a tuning knob.** The
+        #: staleness detector is the one behaviour that changed between the measurement recorded
+        #: in the roadmap and the code that was committed eight hours later, so being able to turn
+        #: it off is what makes that difference testable rather than argued about.
+        self._rethink = rethink
         self._evaluate = search.CriticEvaluator(model, device)
         # The prior is only worth its own forward pass when it is actually pruning something.
         self._prior = search.PolicyPrior(model, device) if expand else None
@@ -64,7 +69,8 @@ class SearchOpponent:
 
     def act(self, match: Match) -> None:
         player = match.player_to_act()
-        if self._stale(match, player) or self._outcome_appeared(match, player):
+        if self._stale(match, player) or (self._rethink
+                                          and self._outcome_appeared(match, player)):
             self._queue = []
         if not self._queue:
             plan = search.plan_turn(match.state, player, self._evaluate,
