@@ -38,7 +38,8 @@ class SearchOpponent:
 
     def __init__(self, model: Any, name: str, *, device: str = "cpu",
                  width: int = 16, budget: int = 3000, expand: int | None = None,
-                 deterministic: bool = True, rethink: bool = True) -> None:
+                 deterministic: bool = True, rethink: bool = True,
+                 prune_root: bool = False) -> None:
         self.name = name
         self._model = model
         self._device = device
@@ -51,6 +52,8 @@ class SearchOpponent:
         #: in the roadmap and the code that was committed eight hours later, so being able to turn
         #: it off is what makes that difference testable rather than argued about.
         self._rethink = rethink
+        #: Ablation only -- see `search.plan_turn`.
+        self._prune_root = prune_root
         self._evaluate = search.CriticEvaluator(model, device)
         # The prior is only worth its own forward pass when it is actually pruning something.
         self._prior = search.PolicyPrior(model, device) if expand else None
@@ -75,7 +78,8 @@ class SearchOpponent:
         if not self._queue:
             plan = search.plan_turn(match.state, player, self._evaluate,
                                     width=self._width, budget=self._budget,
-                                    prior=self._prior, expand=self._expand)
+                                    prior=self._prior, expand=self._expand,
+                                    prune_root=self._prune_root)
             self.searches += 1
             self.nodes += plan.nodes
             self.values.append(plan.value)

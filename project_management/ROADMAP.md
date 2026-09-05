@@ -2448,6 +2448,93 @@ which is the case a reactive policy structurally cannot reach.
 
 ---
 
+### Phase 7 CORRECTION: the search numbers above are not reproducible
+
+**The two figures the section above is built on -- 77.5% win rate and 9.4% missed finishes --
+were never produced by the code that was committed.** The logs they were read from are timestamped
+`13:40` and `14:42` on 4 September; commit `37fdc82`, which added the search, is `22:15`. Eight
+hours of working-tree changes sit between the measurement and the artefact, and were not recorded.
+Their fingerprint is visible in the logs: they print two counters where the committed
+`SearchOpponent` has three.
+
+Re-measured on the same checkpoint (`final.zip`, MD5 identical), the same forty seeds and matched
+settings, sixteen workers. **The plain half reproduces to the digit** -- 75.0%, 4/28 missed, 25.4
+turns -- so the harness, the seeds and the setups are not the difference. Six search
+configurations:
+
+| config | win rate | forced wins offered | missed | game length |
+|---|---|---|---|---|
+| plain, no search | 75.0% | 28 | 4 (14.3%) | 25.4 |
+| **recorded in the section above** | **77.5%** | 32 | **3 (9.4%)** | 25.7 |
+| prune root, rethink | 77.5% | 47 | 18 (38.3%) | 23.6 |
+| prune root, no rethink | 77.5% | 41 | 14 (34.1%) | 23.6 |
+| no prune, no rethink | 67.5% | 29 | 5 (17.2%) | 31.4 |
+| no prune, rethink (**the committed default**) | 65.0% | 27 | 4 (14.8%) | 31.4 |
+| no prune, no expand, rethink | 40.0% | 13 | **0 (0.0%)** | 35.4 |
+
+**The win rate half reproduces exactly and only with root pruning** -- 77.5% in all three pruning
+configurations, which is not a coincidence at three for three. **The finishing half reproduces in
+none of the six.** So the recorded pair was never a pair: something else differed as well, and it
+is gone.
+
+#### What the six runs say that the two did not
+
+**Winning and finishing move in OPPOSITE directions, robustly.** Pruning the root buys the win
+rate and wrecks the finish; expanding it fully fixes the finish and wrecks the win rate; the
+widest search finishes perfectly (0.0%) and wins 40% of its games. No setting tested gets both.
+
+**So "the root is never pruned" is not a free bug fix.** It is real -- a win the policy ranked
+sixth did fall out of the beam -- but its cost was never measured, and it is **ten points of win
+rate**. The committed default is the weakest win rate of the pruning-free configurations and is
+no better at finishing than not searching at all (14.8% against plain's 14.3%).
+
+**On the committed code, searching is worse than not searching.** That is the headline the section
+above should have carried, and every downstream plan resting on "the search is the better teacher"
+has to be re-read against it.
+
+#### Why, measured rather than guessed -- `tools/critic_probe.py`
+
+The search ranks positions with the value head, so the value head was measured at the job the
+search actually gives it. 60 games, 12,099 labelled positions, AUC against the eventual result
+(0.5 is a coin flip):
+
+| turns | critic | HP differential |
+|---|---|---|
+| 0-4 | 0.560 | 0.599 |
+| 5-9 | 0.576 | 0.686 |
+| 10-14 | 0.593 | 0.730 |
+| 15-19 | 0.691 | 0.718 |
+| 20-24 | **0.971** | 0.686 |
+| 25-29 | 0.956 | 0.846 |
+| 30+ | 0.942 | 0.844 |
+| **all** | **0.681** | **0.713** |
+
+**The critic is an excellent late-game judge and a poor early-game one**, and a one-line
+subtraction beats it overall and everywhere before turn 20. The 10M-step value head is worth less
+than Harvester HP differential for exactly the stretch of the game where the position is still
+being decided.
+
+**The mechanism is sibling spread: 0.089.** A beam never compares positions across games -- it
+ranks the CHILDREN of one position against each other, and those differ by nine per cent of the
+critic's overall range. Ranking near-identical options with a near-noise signal is what the beam
+is being asked to do for the first fifteen turns, and it explains every symptom at once: longer
+games, fewer winning positions reached, and the widest search performing worst.
+
+It also explains the pruning trade-off, which is the same fact from the other side. **The policy
+prior's ordering is informative and the critic's is not**, so pruning to the prior's top few keeps
+the good ordering, and expanding the root fully replaces it with a near-random one.
+
+**One hypothesis is dead and can be stopped being worried about.** `CriticEvaluator` documents a
+concern that a beam leaf is an off-turn position while PPO fitted the value head on on-turn ones,
+and calls it "worth watching rather than assuming away". Watched: on-turn 0.651, off-turn 0.709.
+Off-turn is BETTER. The distribution shift is not the problem.
+
+**Ablation switches, not tuning knobs.** `--prune-root` and `--no-rethink` on `search_probe.py`
+exist so this question can be re-asked rather than re-argued. Neither changes the default and
+`test_search`'s eleven cases pass in every combination.
+
+---
+
 ### Phase 7: the search assumes the opponent does nothing, and that is not true
 
 `search.settle` PASSES every window the opponent is offered. `legal.quick_responses` builds those
@@ -2537,6 +2624,19 @@ that nothing is being missed on the other side.
       Consumer (Q11) and the Consumer may be the opponent's own card, so "they have no creatures"
       does not make them safe. Put the hypothetical card in their hand and ask `legal_actions`,
       which answers it for cards that do not exist yet.
+- [ ] **Fix the evaluator, not the search.** The measurement above says the beam is ranking
+      children that differ by 9% of the critic's range with a signal worth 0.56 AUC before turn 15.
+      Widening, deepening or re-planning all spend compute on that same signal. A value head
+      trained by REGRESSION on outcomes optimises the ranking directly, can be fitted on the
+      off-turn positions a beam actually scores, and costs no rollouts -- and `critic_probe.py`
+      falsifies it in minutes rather than in search runs: if early-game AUC does not clear 0.56 and
+      the spread ratio does not clear 0.089, it is not worth plugging in.
+- [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and on
+      the committed code the search is WORSE than the policy it wraps. Cloning from it now would
+      teach a network to stall. The premise is repaired by the item above, not by more games.
+- [ ] **Decide what the search default should be, once the critic can carry it.** Today the choice
+      is between winning and finishing and the committed default picks neither well. Do not settle
+      this by taste while the evaluator is the binding constraint.
 - [ ] **Expert iteration -- clone from the search, not from greedy.** This is the payoff and the
       actual best practice for the problem. The cloning ceiling is **59.8%** because it is the
       ceiling of a hand-written heuristic; search plus critic has no such ceiling and improves each

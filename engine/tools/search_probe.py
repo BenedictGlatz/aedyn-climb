@@ -137,14 +137,15 @@ def _play_job(job: tuple) -> dict:
     agent holds a torch model and does not survive a pickle, and the counters are all the caller
     wanted from it.
     """
-    label, seed, pair, seat, opponent_name, width, budget, expand, rethink = job
+    label, seed, pair, seat, opponent_name, width, budget, expand, rethink, prune_root = job
     model, device = _WORKER["model"], str(_WORKER["device"])
     setup = MatchSetup(seed=seed, harvesters=tuple(pair))
     if label == "plain":
         agent = ModelOpponent(model, "plain")
     else:
         agent = SearchOpponent(model, "search", device=device,
-                               width=width, budget=budget, expand=expand, rethink=rethink)
+                               width=width, budget=budget, expand=expand, rethink=rethink,
+                               prune_root=prune_root)
     record = play(agent, BotOpponent(opponent_name, seed), setup, seat)
     record["values"] = list(getattr(agent, "values", []))
     record["cost"] = {
@@ -186,7 +187,8 @@ def run(args: argparse.Namespace) -> None:
     results = {}
     for label in ("plain", "search"):
         jobs = [(label, seed, pair, seat, args.opponent, args.width, args.budget,
-                 args.expand, args.rethink) for seed, pair, seat in setups]
+                 args.expand, args.rethink, args.prune_root)
+                for seed, pair, seat in setups]
         started = time.perf_counter()
         records = _results(jobs, args.jobs, str(args.model), args.device, model)
         results[label] = summarise(label, records, time.perf_counter() - started)
@@ -220,6 +222,9 @@ def main() -> None:
                         help="expand only the policy's top-N actions per node. Off by default; "
                              "it is a cost lever, and a winning action pruned away is a win lost")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--prune-root", action="store_true", default=False,
+                        help="ABLATION: prune the root as well, which is the bug the "
+                             "committed code fixed. Only for reproducing an old run")
     parser.add_argument("--no-rethink", dest="rethink", action="store_false", default=True,
                         help="turn off the staleness detector. An ABLATION, not a tuning knob: "
                              "it is the one behaviour that changed between the numbers recorded "

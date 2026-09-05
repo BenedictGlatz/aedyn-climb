@@ -152,7 +152,8 @@ class PolicyPrior:
 
 def plan_turn(state: State, player: int, evaluate: Evaluator, *,
               width: int = 16, budget: int = 3000, max_depth: int = 40,
-              prior: Any = None, expand: int | None = None) -> Plan:
+              prior: Any = None, expand: int | None = None,
+              prune_root: bool = False) -> Plan:
     """Search this turn and return the best line of play found.
 
     A beam search: expand every node on the frontier over all of its legal actions, score the
@@ -182,7 +183,10 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
         # dozen applies. Pruning it, by contrast, throws away outcomes that are available RIGHT NOW
         # if the policy happens to rank them low -- measured on `seed 900000`, where an unanswerable
         # win sat outside the policy's top five and the beam therefore never looked at it.
-        cap = None if depth == 0 else expand
+        # `prune_root` restores the pre-fix behaviour and exists only so the fix can be
+        # MEASURED rather than believed. Never turn it on outside an ablation: it is the bug
+        # that let a win the policy ranked sixth fall out of the beam at depth one.
+        cap = expand if (prune_root or depth > 0) else None
         for node, ranked in zip(frontier, offers):
             if nodes >= budget:
                 truncated = True
