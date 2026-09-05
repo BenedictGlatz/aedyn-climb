@@ -2533,6 +2533,50 @@ Off-turn is BETTER. The distribution shift is not the problem.
 exist so this question can be re-asked rather than re-argued. Neither changes the default and
 `test_search`'s eleven cases pass in every combination.
 
+#### And then the evaluator was replaced, and the search stopped losing games
+
+Everything above diagnosed a weak value head. `rl/value_net.py` and `tools/train_critic.py` fit
+one to the question a beam actually asks -- given a position, who won -- by regression on outcomes
+rather than as a by-product of a policy gradient. On the shared benchmark it scores **0.821 AUC
+against the old 0.681**, past the 0.713 that a subtraction scores, with sibling spread up from
+**0.089 to 0.122**; its best bucket, 0.832, is the off-turn case a beam leaf lands in and the case
+PPO was weakest on.
+
+Wired in as leaf scoring only -- the prior and the fallback policy still come from the checkpoint,
+so nothing else can explain a move. **200 games**, which is what the numbers above should have
+been measured on all along:
+
+| | win rate | forced wins missed | game length | s/game |
+|---|---|---|---|---|
+| plain, no search | 66.0% | 7/127 (5.5%) | 24.0 | 0.2 |
+| search + value net | **70.0%** | **0/130 (0.0%)** | 29.7 | 5.5 |
+
+**The finishing result is decisive and the win rate is not.** Zero misses in 130 chances against a
+5.5% base rate is p = 0.0006; four points of win rate on 200 paired games is about one standard
+error and is reported as *no longer worse* rather than as better. It was positive in both samples
+and negative in neither, which is worth exactly that much and no more.
+
+**Note how far the 40-game baseline moved.** Plain play measured 75.0% over 40 games and 66.0%
+over 200. Every search number recorded before this section rests on 40 games, which is why the
+originals could not be reproduced and why nothing here should be quoted at that size again.
+
+**The trade-off dissolved rather than being balanced.** Winning and finishing pulled against each
+other in all six earlier configurations because both halves were one weak signal seen twice. With
+a signal worth ranking, the beam takes every forced win AND stops throwing games away -- and does
+it for **703 applies per turn against 833**, because it is no longer thrashing between options it
+could not tell apart.
+
+**`value_features` was worth 0.015 of the 0.140.** The data volume did the rest: 400 games scored
+0.668 and 4,000 scored 0.806. The scalars are kept because a subtraction beating a 10M-step network
+is a statement about the input -- `observation.py` carries HP spatially, so comparing two
+Harvesters means learning to find a plane, locate two cells and subtract out of 8,349 mostly-zero
+inputs -- but they are a rounding error next to having enough games.
+
+**One shift to expect, not a surprise.** The net was fitted on greedy-vs-greedy positions and is
+being used by an agent playing greedy. A searching agent generates a different distribution, so
+the first round of expert iteration should retrain it on its own games rather than assume these
+numbers carry.
+
 ---
 
 ### Phase 7: the search assumes the opponent does nothing, and that is not true
@@ -2624,13 +2668,17 @@ that nothing is being missed on the other side.
       Consumer (Q11) and the Consumer may be the opponent's own card, so "they have no creatures"
       does not make them safe. Put the hypothetical card in their hand and ask `legal_actions`,
       which answers it for cards that do not exist yet.
-- [ ] **Fix the evaluator, not the search.** The measurement above says the beam is ranking
-      children that differ by 9% of the critic's range with a signal worth 0.56 AUC before turn 15.
-      Widening, deepening or re-planning all spend compute on that same signal. A value head
-      trained by REGRESSION on outcomes optimises the ranking directly, can be fitted on the
-      off-turn positions a beam actually scores, and costs no rollouts -- and `critic_probe.py`
-      falsifies it in minutes rather than in search runs: if early-game AUC does not clear 0.56 and
-      the spread ratio does not clear 0.089, it is not worth plugging in.
+- [x] **Fix the evaluator, not the search.** `rl/value_net.py`, `rl/value_features.py`,
+      `tools/train_critic.py`, `tools/critic_probe.py`. 0.821 AUC against 0.681, and the search now
+      takes 130 of 130 forced wins instead of losing games. Measured above.
+- [ ] **Re-test the search defaults now that the trade-off is gone.** The six-way table above was
+      measured against the old value head, so `--prune-root` and `--expand` were both being asked
+      to compensate for a signal that could not rank. Whatever is chosen becomes the Play-menu
+      opponent, so settle it on 200 games, not 40.
+- [ ] **Retrain the value net on the searcher's own games.** It was fitted on greedy-vs-greedy and
+      is being used by an agent playing greedy; a searching agent generates a different
+      distribution. This is the expert-iteration loop applied to the CRITIC, and it is the cheap
+      half -- no rollouts, and `critic_probe` falsifies a round in minutes.
 - [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and on
       the committed code the search is WORSE than the policy it wraps. Cloning from it now would
       teach a network to stall. The premise is repaired by the item above, not by more games.
