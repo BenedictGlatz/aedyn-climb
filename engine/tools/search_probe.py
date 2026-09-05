@@ -110,40 +110,94 @@ def calibration(records: list[dict]) -> None:
           f"{statistics.mean(lost):+.3f} in losses (gap {gap:+.3f}, {verdict})")
 
 
+#: Set once per worker process by `_init_worker`. A torch model cannot be sent through a job
+#: argument, so it is loaded in the worker from a path -- the same arrangement `eval_agent` and
+#: `teacher` both use.
+_WORKER: dict[str, object] = {}
+
+
+def _init_worker(model_path: str, device: str) -> None:
+    """**`single_threaded` first, and it is the whole reason this pool is worth having.**
+
+    Torch spreads one forward pass across every physical core. The beam scores a batch of a few
+    hundred small observations at a time -- nowhere near enough arithmetic to divide up, and with
+    one worker per core each of them asking for every core, the run spends its time contending
+    rather than computing. Measured before this existed: 10,832 seconds of CPU against 660 of wall
+    clock on a 40-game run, which is sixteen cores fighting over one job's worth of work.
+    """
+    checkpoint.single_threaded()
+    _WORKER["model"] = checkpoint.load_for_play(model_path, device)
+    _WORKER["device"] = device
+
+
+def _play_job(job: tuple) -> dict:
+    """One match in a worker, agent and opponent both built here.
+
+    The searcher's counters are read out into the record rather than the agent being returned: an
+    agent holds a torch model and does not survive a pickle, and the counters are all the caller
+    wanted from it.
+    """
+    label, seed, pair, seat, opponent_name, width, budget, expand = job
+    model, device = _WORKER["model"], str(_WORKER["device"])
+    setup = MatchSetup(seed=seed, harvesters=tuple(pair))
+    if label == "plain":
+        agent = ModelOpponent(model, "plain")
+    else:
+        agent = SearchOpponent(model, "search", device=device,
+                               width=width, budget=budget, expand=expand)
+    record = play(agent, BotOpponent(opponent_name, seed), setup, seat)
+    record["values"] = list(getattr(agent, "values", []))
+    record["cost"] = {
+        "searches": getattr(agent, "searches", 0), "nodes": getattr(agent, "nodes", 0),
+        "fallbacks": getattr(agent, "fallbacks", 0), "replans": getattr(agent, "replans", 0),
+        "rethinks": getattr(agent, "rethinks", 0),
+    }
+    return record
+
+
+def _results(jobs: list[tuple], workers: int, model_path: str, device: str, model):
+    """Serial when `--jobs 1`, so a traceback is a traceback rather than a pool error.
+
+    The serial path deliberately does NOT call `single_threaded`: one process doing the whole run
+    is exactly the case where torch's own threads are free money, and thread count is process-wide
+    state that a tool should not rewrite behind a user who asked for one process.
+    """
+    if workers == 1:
+        _WORKER["model"], _WORKER["device"] = model, device
+        return [_play_job(job) for job in jobs]
+    from concurrent.futures import ProcessPoolExecutor
+
+    with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker,
+                             initargs=(model_path, device)) as pool:
+        return list(pool.map(_play_job, jobs, chunksize=1))
+
+
 def run(args: argparse.Namespace) -> None:
-    model = checkpoint.load_for_play(args.model, device=args.device)
+    # Loaded in the parent only so that the serial path has a model to use; the workers load their
+    # own from the path, because a model does not cross a process boundary.
+    model = checkpoint.load_for_play(args.model, device=args.device) if args.jobs == 1 else None
     setups = []
     for i, pair in enumerate(pairs(args.pairs)):
         for k in range(args.repeats):
-            setups.append((MatchSetup(seed=args.seed + 1000 * i + k, harvesters=pair), k % 2))
+            setups.append((args.seed + 1000 * i + k, list(pair), k % 2))
     setups = setups[:args.games]
-    print(f"{len(setups)} matches, checkpoint {args.model}")
+    print(f"{len(setups)} matches, checkpoint {args.model}, {args.jobs} worker(s)")
 
     results = {}
     for label in ("plain", "search"):
-        records, searchers = [], []
+        jobs = [(label, seed, pair, seat, args.opponent, args.width, args.budget, args.expand)
+                for seed, pair, seat in setups]
         started = time.perf_counter()
-        for setup, seat in setups:
-            if label == "plain":
-                agent = ModelOpponent(model, "plain")
-            else:
-                agent = SearchOpponent(model, "search", device=args.device,
-                                       width=args.width, budget=args.budget,
-                                       expand=args.expand)
-                searchers.append(agent)
-            opponent = BotOpponent(args.opponent, setup.seed)
-            record = play(agent, opponent, setup, seat)
-            record["values"] = list(getattr(agent, "values", []))
-            records.append(record)
+        records = _results(jobs, args.jobs, str(args.model), args.device, model)
         results[label] = summarise(label, records, time.perf_counter() - started)
-        if searchers:
-            # Summed across every game, not read off the last one -- a fresh searcher is built per
-            # match so that its plan queue cannot leak between games.
-            searches = sum(s.searches for s in searchers)
+        if label == "search":
+            # Summed across every game: a fresh searcher is built per match so that its plan queue
+            # cannot leak between games, and no single one of them speaks for the run.
+            cost = {key: sum(r["cost"][key] for r in records) for key in records[0]["cost"]}
             print(f"    search cost         "
-                  f"{sum(s.nodes for s in searchers) / max(1, searches):,.0f} applies/turn, "
-                  f"{sum(s.fallbacks for s in searchers)} fallbacks, "
-                  f"{sum(s.replans for s in searchers)} replans")
+                  f"{cost['nodes'] / max(1, cost['searches']):,.0f} applies/turn, "
+                  f"{cost['fallbacks']} fallbacks, {cost['replans']} replans, "
+                  f"{cost['rethinks']} rethinks")
             calibration(records)
 
     a, b = results["plain"], results["search"]
@@ -166,7 +220,14 @@ def main() -> None:
                         help="expand only the policy's top-N actions per node. Off by default; "
                              "it is a cost lever, and a winning action pruned away is a win lost")
     parser.add_argument("--device", default="cpu")
-    run(parser.parse_args())
+    parser.add_argument("--jobs", type=int, default=0,
+                        help="worker processes; 0 means one per core, 1 disables multiprocessing")
+    args = parser.parse_args()
+    if args.jobs <= 0:
+        import os
+
+        args.jobs = os.cpu_count() or 1
+    run(args)
 
 
 if __name__ == "__main__":
