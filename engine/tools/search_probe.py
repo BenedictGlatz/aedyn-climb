@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from aedyn_climb import setup as game_setup  # noqa: E402
 from aedyn_climb.analysis import lethal as lethal_probe  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
-from aedyn_climb.rl import checkpoint  # noqa: E402
+from aedyn_climb.rl import checkpoint, value_net  # noqa: E402
 from aedyn_climb.rl.env import Match, Stalled  # noqa: E402
 from aedyn_climb.rl.policies import BotOpponent, ModelOpponent  # noqa: E402
 from aedyn_climb.rl.search_policy import SearchOpponent  # noqa: E402
@@ -116,7 +116,7 @@ def calibration(records: list[dict]) -> None:
 _WORKER: dict[str, object] = {}
 
 
-def _init_worker(model_path: str, device: str) -> None:
+def _init_worker(model_path: str, device: str, value_path: str | None = None) -> None:
     """**`single_threaded` first, and it is the whole reason this pool is worth having.**
 
     Torch spreads one forward pass across every physical core. The beam scores a batch of a few
@@ -128,6 +128,15 @@ def _init_worker(model_path: str, device: str) -> None:
     checkpoint.single_threaded()
     _WORKER["model"] = checkpoint.load_for_play(model_path, device)
     _WORKER["device"] = device
+    _WORKER["evaluator"] = _make_evaluator(value_path, device)
+
+
+def _make_evaluator(value_path: str | None, device: str):
+    """`None` leaves `SearchOpponent` on the checkpoint's own value head."""
+    if not value_path:
+        return None
+    net, meta = value_net.load(Path(value_path), device)
+    return value_net.NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
 
 
 def _play_job(job: tuple) -> dict:
@@ -145,7 +154,8 @@ def _play_job(job: tuple) -> dict:
     else:
         agent = SearchOpponent(model, "search", device=device,
                                width=width, budget=budget, expand=expand, rethink=rethink,
-                               prune_root=prune_root)
+                               prune_root=prune_root,
+                               evaluator=_WORKER.get("evaluator"))
     record = play(agent, BotOpponent(opponent_name, seed), setup, seat)
     record["values"] = list(getattr(agent, "values", []))
     record["cost"] = {
@@ -156,7 +166,8 @@ def _play_job(job: tuple) -> dict:
     return record
 
 
-def _results(jobs: list[tuple], workers: int, model_path: str, device: str, model):
+def _results(jobs: list[tuple], workers: int, model_path: str, device: str, model,
+             value_path: str | None = None):
     """Serial when `--jobs 1`, so a traceback is a traceback rather than a pool error.
 
     The serial path deliberately does NOT call `single_threaded`: one process doing the whole run
@@ -165,11 +176,12 @@ def _results(jobs: list[tuple], workers: int, model_path: str, device: str, mode
     """
     if workers == 1:
         _WORKER["model"], _WORKER["device"] = model, device
+        _WORKER["evaluator"] = _make_evaluator(value_path, device)
         return [_play_job(job) for job in jobs]
     from concurrent.futures import ProcessPoolExecutor
 
     with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker,
-                             initargs=(model_path, device)) as pool:
+                             initargs=(model_path, device, value_path)) as pool:
         return list(pool.map(_play_job, jobs, chunksize=1))
 
 
@@ -182,7 +194,8 @@ def run(args: argparse.Namespace) -> None:
         for k in range(args.repeats):
             setups.append((args.seed + 1000 * i + k, list(pair), k % 2))
     setups = setups[:args.games]
-    print(f"{len(setups)} matches, checkpoint {args.model}, {args.jobs} worker(s)")
+    print(f"{len(setups)} matches, checkpoint {args.model}, {args.jobs} worker(s)"
+          + (f", leaves scored by {args.value_net}" if args.value_net else ""))
 
     results = {}
     for label in ("plain", "search"):
@@ -190,7 +203,8 @@ def run(args: argparse.Namespace) -> None:
                  args.expand, args.rethink, args.prune_root)
                 for seed, pair, seat in setups]
         started = time.perf_counter()
-        records = _results(jobs, args.jobs, str(args.model), args.device, model)
+        records = _results(jobs, args.jobs, str(args.model), args.device, model,
+                           None if args.value_net is None else str(args.value_net))
         results[label] = summarise(label, records, time.perf_counter() - started)
         if label == "search":
             # Summed across every game: a fresh searcher is built per match so that its plan queue
@@ -222,6 +236,10 @@ def main() -> None:
                         help="expand only the policy's top-N actions per node. Off by default; "
                              "it is a cost lever, and a winning action pruned away is a win lost")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--value-net", type=Path, default=None,
+                        help="score leaves with a train_critic.py net instead of the "
+                             "checkpoint value head. The prior and the fallback policy "
+                             "still come from the checkpoint")
     parser.add_argument("--prune-root", action="store_true", default=False,
                         help="ABLATION: prune the root as well, which is the bug the "
                              "committed code fixed. Only for reproducing an old run")

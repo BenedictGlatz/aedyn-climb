@@ -39,7 +39,7 @@ class SearchOpponent:
     def __init__(self, model: Any, name: str, *, device: str = "cpu",
                  width: int = 16, budget: int = 3000, expand: int | None = None,
                  deterministic: bool = True, rethink: bool = True,
-                 prune_root: bool = False) -> None:
+                 prune_root: bool = False, evaluator: Any = None) -> None:
         self.name = name
         self._model = model
         self._device = device
@@ -54,7 +54,11 @@ class SearchOpponent:
         self._rethink = rethink
         #: Ablation only -- see `search.plan_turn`.
         self._prune_root = prune_root
-        self._evaluate = search.CriticEvaluator(model, device)
+        # The evaluator can be swapped while the model stays: the PRIOR and the fallback
+        # policy still come from the checkpoint, and only the leaf scoring changes. That
+        # split is what lets a better value net be measured without also changing which
+        # actions the beam considers -- two variables at once would explain nothing.
+        self._evaluate = evaluator or search.CriticEvaluator(model, device)
         # The prior is only worth its own forward pass when it is actually pruning something.
         self._prior = search.PolicyPrior(model, device) if expand else None
         self._queue: list[Action] = []

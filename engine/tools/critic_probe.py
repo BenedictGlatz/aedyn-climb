@@ -44,7 +44,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from aedyn_climb import bots, effective, game, setup as game_setup, state as st  # noqa: E402
-from aedyn_climb.rl import checkpoint  # noqa: E402
+from aedyn_climb.rl import checkpoint, value_net  # noqa: E402
 from aedyn_climb.rl.search import CriticEvaluator, settle  # noqa: E402
 
 TURN_CAP = 200
@@ -208,7 +208,11 @@ def _fmt(value: float | None) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("model")
+    parser.add_argument("model", nargs="?", default=None,
+                        help="a PPO checkpoint .zip, or omit it and pass --value-net")
+    parser.add_argument("--value-net", type=Path, default=None,
+                        help="measure a train_critic.py net instead, on the same games and "
+                             "the same buckets -- the only like-for-like comparison")
     parser.add_argument("--games", type=int, default=60)
     parser.add_argument("--seed", type=int, default=900_000)
     parser.add_argument("--policy", default="greedy", choices=sorted(bots.POLICIES))
@@ -218,7 +222,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     checkpoint.single_threaded()
-    evaluate = CriticEvaluator(checkpoint.load_for_play(args.model, args.device), args.device)
+    if args.value_net is not None:
+        net, meta = value_net.load(args.value_net, args.device)
+        evaluate = value_net.NetEvaluator(net, args.device,
+                                          scalars=bool(meta.get('scalars')))
+        described = f"value net {args.value_net} ({meta.get('positions', '?')} positions)"
+    elif args.model is not None:
+        evaluate = CriticEvaluator(checkpoint.load_for_play(args.model, args.device), args.device)
+        described = f"checkpoint {args.model}"
+    else:
+        parser.error("give a checkpoint or --value-net")
     rng = random.Random(args.seed)
     harvesters = game_setup.playable_harvesters()
     samples: list[Sample] = []
