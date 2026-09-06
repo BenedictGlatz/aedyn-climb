@@ -83,7 +83,21 @@ def collect_game(job: tuple) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None
     return np.stack(rows), labels, np.array(turns, dtype=np.int16)
 
 
-def collect(games: int, seed: int, policy: str, stride: int, jobs: int, scalars: bool):
+#: Rows a game can contribute before the store refuses more. Measured at ~108 at stride 4 with
+#: both seats recorded, so this is generous by three times -- it exists to size a file, not to cap
+#: a game, and a run that overflows it loses the tail of its last games rather than crashing.
+ROWS_PER_GAME = 320
+
+
+def collect(games: int, seed: int, policy: str, stride: int, jobs: int, scalars: bool,
+            scratch: Path | None = None):
+    """Play the games and stack the rows.
+
+    **`scratch` is what makes a big run possible at all.** A row is 8,349 float16s, so a million
+    positions is 17 GB and the concatenation briefly needs twice that -- past this machine before
+    the interesting sizes start. With a path, the rows go into a `np.memmap` instead and RAM holds
+    only the labels. The same trade `clone_greedy --memmap` makes, for the same reason.
+    """
     rng = random.Random(seed)
     harvesters = game_setup.playable_harvesters()
     todo = [(seed + n, [rng.choice(harvesters), rng.choice(harvesters)], policy, stride,
@@ -99,11 +113,22 @@ def collect(games: int, seed: int, policy: str, stride: int, jobs: int, scalars:
             results = list(pool.map(collect_game, todo, chunksize=2))
 
     kept = [(n, r) for n, r in enumerate(results) if r is not None]
-    x = np.concatenate([r[0] for _n, r in kept])
     y = np.concatenate([r[1] for _n, r in kept])
     turns = np.concatenate([r[2] for _n, r in kept])
     owner = np.concatenate([np.full(len(r[1]), n, dtype=np.int32) for n, r in kept])
-    return x, y, turns, owner
+
+    if scratch is None:
+        return np.concatenate([r[0] for _n, r in kept]), y, turns, owner
+
+    scratch.parent.mkdir(parents=True, exist_ok=True)
+    width = kept[0][1][0].shape[1]
+    store = np.memmap(scratch, dtype=np.float16, mode="w+", shape=(len(y), width))
+    at = 0
+    for _n, r in kept:
+        store[at:at + len(r[1])] = r[0]
+        at += len(r[1])
+    store.flush()
+    return store, y, turns, owner
 
 
 def auc(scores: np.ndarray, labels: np.ndarray) -> float | None:
@@ -221,6 +246,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--jobs", type=int, default=0)
     parser.add_argument("--out", type=Path, default=Path("engine/data/runs/value1.pt"))
+    parser.add_argument("--memmap", type=Path, default=None,
+                        help="hold observations in this file instead of RAM. Required past about "
+                             "half a million positions on a 32 GB machine")
     args = parser.parse_args(argv)
     if args.jobs <= 0:
         import os
@@ -229,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
 
     started = time.perf_counter()
     x, y, turns, owner = collect(args.games, args.seed, args.policy, args.stride,
-                                 args.jobs, args.scalars)
+                                 args.jobs, args.scalars, args.memmap)
     print(f"collected {len(y):,} positions from {len(np.unique(owner))} games "
           f"in {time.perf_counter() - started:.0f}s "
           f"({x.nbytes / 1e9:.2f} GB as float16)", flush=True)
