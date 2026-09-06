@@ -82,6 +82,15 @@ class Plan:
     found rather than a complete turn. Not an error: a partial plan is still played, and the
     caller replans when it runs out."""
 
+    first_gap: float = 0.0
+    """How far the chosen FIRST action outscored the best line starting with any other one.
+
+    A margin, in the sense `rl/teacher.py` means it: how much the decision mattered. Measured at
+    the root rather than between whole lines, because the root is the only place the search is
+    actually choosing -- everything deeper is a consequence of that choice. Zero when the root
+    offered nothing to compare against.
+    """
+
 
 def settle(state: State, player: int) -> Node | None:
     """Pass every window the OPPONENT is offered, until it is `player`'s decision again.
@@ -170,6 +179,10 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
     frontier = [root]
     best: Node | None = None
     best_value = -np.inf
+    #: Best value seen for each distinct first action, so the root margin can be read off at the
+    #: end. Keyed by the action's position in the root's offers, which is stable within a search.
+    by_first: dict[int, float] = {}
+    root_order: dict[int, int] = {}
     nodes = 0
     depth = 0
     truncated = False
@@ -201,11 +214,16 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
                 if landed is None:
                     continue
                 landed.line = node.line + [envelope]
+                if depth == 0:
+                    root_order[id(landed)] = len(root_order)
                 children.append(landed)
         if not children:
             break
 
         scores = evaluate([child.state for child in children], player)
+        if depth == 0:
+            for child, value in zip(children, scores):
+                by_first[root_order[id(child)]] = float(value)
         depth += 1
 
         # A line that has ended competes for the answer but is never expanded again.
@@ -232,7 +250,12 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
         # Nothing ended a turn and nothing scored -- no legal action at all. Say so honestly
         # rather than inventing a line; the caller falls back to its policy.
         return Plan(line=[], value=0.0, nodes=nodes, depth=depth, truncated=truncated)
-    return Plan(line=best.line, value=best_value, nodes=nodes, depth=depth, truncated=truncated)
+    gap = 0.0
+    if len(by_first) > 1:
+        ranked = sorted(by_first.values(), reverse=True)
+        gap = float(ranked[0] - ranked[1])
+    return Plan(line=best.line, value=best_value, nodes=nodes, depth=depth,
+                truncated=truncated, first_gap=gap)
 
 
 class CriticEvaluator:

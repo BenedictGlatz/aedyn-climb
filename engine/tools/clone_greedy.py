@@ -105,6 +105,21 @@ def train(args: argparse.Namespace) -> int:
           f"{np.dtype(store).name}, {gigabytes:.1f} GB")
     scored: dict = {}
     collected = 0
+    # Built once and handed to every round. The search teacher needs two networks, and a network
+    # cannot ride in a job tuple -- `teacher._init_driver` loads them per worker from these paths.
+    search_spec = None
+    if args.teacher == "search":
+        if not (args.teacher_model and args.teacher_value_net):
+            parser_error = ("--teacher search needs --teacher-model and --teacher-value-net: "
+                            "the beam scores leaves with the value net and orders them with the "
+                            "checkpoint's policy head")
+            raise SystemExit(parser_error)
+        search_spec = {"model": str(args.teacher_model),
+                       "value_net": str(args.teacher_value_net),
+                       "width": args.teacher_width, "budget": args.teacher_budget,
+                       "expand": args.teacher_expand}
+        print(f"teacher: turn search, width {args.teacher_width}, expand {args.teacher_expand}, "
+              f"leaves scored by {args.teacher_value_net}")
 
     for round_number in range(args.rounds):
         later = round_number > 0
@@ -115,7 +130,8 @@ def train(args: argparse.Namespace) -> int:
         print(f"\nROUND {round_number + 1}/{args.rounds} -- {games} games driven by {who}")
         added = aggregate.add(*teacher.collect(
             games, args.jobs, counts, args.seed + 100_000 * round_number, args.gamma,
-            args.tie_break, driver=driver, first_game=collected, teacher=args.teacher))
+            args.tie_break, driver=driver, first_game=collected, teacher=args.teacher,
+            search_spec=search_spec))
         collected += games
         print(f"  +{added} decisions, {aggregate.filled} in the set")
         if added == 0:
@@ -164,6 +180,16 @@ def main(argv: list[str] | None = None) -> int:
                              "greedy-cautious beats greedy 62.3%%, which raises the ceiling a "
                              "clone can reach -- a perfect clone of plain greedy tops out at "
                              "59.8%% against it")
+    parser.add_argument("--teacher-model", default=None,
+                        help="checkpoint the search teacher takes its action PRIOR from "
+                             "(--teacher search)")
+    parser.add_argument("--teacher-value-net", default=None,
+                        help="train_critic.py net the search teacher scores LEAVES with. This is "
+                             "what lifts the ceiling: a clone cannot beat its teacher, and the "
+                             "old ceiling was a hand-written heuristic's")
+    parser.add_argument("--teacher-width", type=int, default=16)
+    parser.add_argument("--teacher-budget", type=int, default=3000)
+    parser.add_argument("--teacher-expand", type=int, default=4)
     parser.add_argument("--games", type=int, default=600,
                         help="games in round 1, the ones greedy drives")
     parser.add_argument("--rounds", type=int, default=4,

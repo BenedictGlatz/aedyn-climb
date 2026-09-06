@@ -42,6 +42,14 @@ ACTION_LIMIT = 3000
 #: is a memory bound rather than a throughput one -- see the note in `collect`.
 DRIVEN_WORKERS = 6
 
+#: Worker cap while the SEARCH teacher is labelling. Higher than `DRIVEN_WORKERS` because the
+#: trade is different: a search worker holds a checkpoint and a value net (~0.5 GB together) but
+#: spends almost all of its time in `apply`, so throughput scales with workers where a driven
+#: collection is bound by the model. Measured at roughly 190 seconds of worker time per game with
+#: BOTH seats searching, which is what makes this cap the difference between a run that finishes
+#: overnight and one that does not.
+SEARCH_WORKERS = 10
+
 
 def ordered_pairs() -> list[tuple[str, str]]:
     harvesters = game_setup.playable_harvesters()
@@ -59,12 +67,33 @@ def bags_for(pair: tuple[str, str], counts: dict[str, int] | None):
 _DRIVER: dict[str, Any] = {}
 
 
-def _init_driver(model_path: str | None) -> None:
+def _init_driver(model_path: str | None, search_spec: dict[str, Any] | None = None) -> None:
     if model_path:
         from .checkpoint import load_for_play, single_threaded
 
         single_threaded()
         _DRIVER["model"] = load_for_play(model_path)
+    if search_spec:
+        # The search teacher carries networks, which cannot ride in a job tuple, so it is built
+        # once per worker exactly as the driver is. `single_threaded` matters more here than
+        # anywhere: every worker is about to run a beam.
+        from pathlib import Path
+
+        from .checkpoint import load_for_play, single_threaded
+        from .search import PolicyPrior
+        from .search_teacher import make as make_search_teacher
+        from .value_net import NetEvaluator, load as load_value_net
+
+        single_threaded()
+        checkpoint = load_for_play(search_spec["model"])
+        net, meta = load_value_net(Path(search_spec["value_net"]))
+        _DRIVER["teacher_factory"] = make_search_teacher({
+            "evaluator": NetEvaluator(net, "cpu", scalars=bool(meta.get("scalars"))),
+            "prior": PolicyPrior(checkpoint, "cpu") if search_spec.get("expand") else None,
+            "width": search_spec.get("width", 16),
+            "budget": search_spec.get("budget", 3000),
+            "expand": search_spec.get("expand", 4),
+        })
 
 
 def one_game(job: tuple) -> tuple[np.ndarray, ...]:
@@ -90,7 +119,8 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
     match = Match(setup)
     # Which greedy is teaching. `greedy-cautious` is the same bot with a danger term in `_move`,
     # and it takes the same two arguments -- so the teacher is a name rather than a class here.
-    make = bot_registry.POLICIES[teacher_name]
+    make = (_DRIVER["teacher_factory"] if teacher_name == "search"
+            else bot_registry.POLICIES[teacher_name])
     bots = (make(seed * 2, tie_break), make(seed * 2 + 1, tie_break))
     driver = _DRIVER.get("model") if student_seat is not None else None
     rows_obs, rows_act, rows_mask, rows_player, rows_margin = [], [], [], [], []
@@ -99,6 +129,11 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
         player = match.player_to_act()
         view = match.view(player)
         legal = match.legal()
+        # A teacher that plans rather than reacts needs the position, not just the view. It is a
+        # LABELLER, not a seat -- the same split `analysis/lethal.py` makes -- and the student
+        # still trains on `view` alone, so nothing hidden reaches it.
+        if getattr(bots[player], "needs_state", False):
+            bots[player].see(match.state)
         acceptable, margin = bots[player].tied_best(view, legal, player)
         envelope = (acceptable[0] if tie_break == "first"
                     else acceptable[bots[player]._rng.randrange(len(acceptable))])
@@ -165,7 +200,8 @@ def _returns(players: list[int], winner: int | None, gamma: float) -> np.ndarray
 def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
             gamma: float, tie_break: str = "first", log: Any = sys.stderr,
             driver: str | None = None, first_game: int = 0,
-            teacher: str = "greedy") -> tuple[np.ndarray, ...]:
+            teacher: str = "greedy",
+            search_spec: dict[str, Any] | None = None) -> tuple[np.ndarray, ...]:
     """Every decision from `games` games, as one array each.
 
     Returns `(observations, actions, masks, returns, game_of, margins, accept)`. All of it is held in RAM,
@@ -201,9 +237,14 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
     # run at round five with a BrokenProcessPool -- a worker was OOM-killed and took the pool with
     # it, four rounds in. The collection is engine-bound anyway, so the workers given up here cost
     # little; a run that dies costs everything before it.
-    workers = min(jobs, DRIVEN_WORKERS) if driver else jobs
+    if search_spec:
+        workers = min(jobs, SEARCH_WORKERS)
+    elif driver:
+        workers = min(jobs, DRIVEN_WORKERS)
+    else:
+        workers = jobs
     with ProcessPoolExecutor(max_workers=workers, initializer=_init_driver,
-                             initargs=(driver,)) as pool:
+                             initargs=(driver, search_spec)) as pool:
         for number, result in enumerate(pool.map(one_game, work, chunksize=4)):
             if len(result[1]):
                 for slot, array in enumerate(result):
