@@ -78,20 +78,25 @@ say "STAGE 2  cloning from the turn search (time-boxed to 6h)"
 if [ ! -f "$TEACHER_MODEL" ] || [ ! -f "$VALUE_NET" ]; then
   echo "  MISSING teacher inputs; skipping"
 else
-  # Sized from a measurement rather than a guess: one search costs 0.48s at width 12 / expand 3,
-  # a turn takes one search, and a game runs about sixty of them across both seats -- so roughly
-  # 29 seconds of worker time per game. Eight workers rather than sixteen because a DAgger round
-  # holds the student's checkpoint AND the teacher's two networks in every worker, and a run that
-  # dies of memory at round three costs everything before it.
+  # **Sized from whole games, not from one search.** A single `plan_turn` costs 0.48s, and the
+  # first sizing multiplied that by an assumed sixty searches per game and got 29 seconds. Two
+  # timed games then said 440 seconds -- 0.53s per DECISION across 720-930 decisions, so the plan
+  # is being re-derived far more often than once a turn. At 1,200 games and eight workers that is
+  # 12.5 hours for ROUND ONE, which would have spent the night and saved no checkpoint at all.
+  #
+  # So: 300 games, twelve workers. Round 1 has no driver and each worker holds only the teacher's
+  # two networks, and a DAgger round adds the student's checkpoint on top -- still inside memory
+  # at twelve. Why the search replans per decision is worth finding, and is not worth finding at
+  # two in the morning with a run to launch.
   timeout 21600 python -u engine/tools/clone_greedy.py \
     --run "$CLONE_RUN" \
     --teacher search \
     --teacher-model "$TEACHER_MODEL" \
     --teacher-value-net "$VALUE_NET" \
     --teacher-width 12 --teacher-expand 3 --teacher-budget 2000 \
-    --games 1200 --rounds 3 --dagger-games 400 \
+    --games 300 --rounds 3 --dagger-games 100 \
     --epochs 4 --margin-weight 3 --oversample 8 \
-    --memmap --half --jobs 8
+    --memmap --half --jobs 12
   echo "  clone stage exit: $?  (124 means the time box, not a crash --"
   echo "   the checkpoint from the last completed round is still on disk)"
 fi
