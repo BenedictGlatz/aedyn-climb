@@ -103,32 +103,61 @@ def collect(games: int, seed: int, policy: str, stride: int, jobs: int, scalars:
     todo = [(seed + n, [rng.choice(harvesters), rng.choice(harvesters)], policy, stride,
              scalars) for n in range(games)]
 
-    results = []
+    # **Streamed into the store, not collected and then written.** The first version of this
+    # gathered every game's rows into a list and only afterwards copied them to the memmap, which
+    # meant peak RAM was the whole dataset either way -- the file bought nothing and a 20,000-game
+    # run walked the machine down to 1 GB free. Rows now go to disk as each game returns, and RAM
+    # holds only the labels.
+    store = None
+    if scratch is not None:
+        scratch.parent.mkdir(parents=True, exist_ok=True)
+        width = value_net.input_size(scalars)
+        store = np.memmap(scratch, dtype=np.float16, mode="w+",
+                          shape=(games * ROWS_PER_GAME, width))
+
+    rows: list[np.ndarray] = []
+    labels: list[np.ndarray] = []
+    stages: list[np.ndarray] = []
+    owners: list[np.ndarray] = []
+    at = 0
+    kept_games = 0
+
+    pool = None
     if jobs == 1:
-        results = [collect_game(job) for job in todo]
+        stream = (collect_game(job) for job in todo)
     else:
         from concurrent.futures import ProcessPoolExecutor
 
-        with ProcessPoolExecutor(max_workers=jobs) as pool:
-            results = list(pool.map(collect_game, todo, chunksize=2))
+        pool = ProcessPoolExecutor(max_workers=jobs)
+        stream = pool.map(collect_game, todo, chunksize=2)
+    try:
+        for result in stream:
+            if result is None:
+                continue
+            block, label, turn = result
+            if store is not None:
+                if at + len(label) > len(store):
+                    print("  store full; stopping collection early", file=sys.stderr)
+                    break
+                store[at:at + len(label)] = block
+            else:
+                rows.append(block)
+            labels.append(label)
+            stages.append(turn)
+            owners.append(np.full(len(label), kept_games, dtype=np.int32))
+            at += len(label)
+            kept_games += 1
+    finally:
+        if pool is not None:
+            pool.shutdown()
 
-    kept = [(n, r) for n, r in enumerate(results) if r is not None]
-    y = np.concatenate([r[1] for _n, r in kept])
-    turns = np.concatenate([r[2] for _n, r in kept])
-    owner = np.concatenate([np.full(len(r[1]), n, dtype=np.int32) for n, r in kept])
-
-    if scratch is None:
-        return np.concatenate([r[0] for _n, r in kept]), y, turns, owner
-
-    scratch.parent.mkdir(parents=True, exist_ok=True)
-    width = kept[0][1][0].shape[1]
-    store = np.memmap(scratch, dtype=np.float16, mode="w+", shape=(len(y), width))
-    at = 0
-    for _n, r in kept:
-        store[at:at + len(r[1])] = r[0]
-        at += len(r[1])
+    y = np.concatenate(labels)
+    turns = np.concatenate(stages)
+    owner = np.concatenate(owners)
+    if store is None:
+        return np.concatenate(rows), y, turns, owner
     store.flush()
-    return store, y, turns, owner
+    return store[:at], y, turns, owner
 
 
 def auc(scores: np.ndarray, labels: np.ndarray) -> float | None:
