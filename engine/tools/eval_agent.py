@@ -87,7 +87,7 @@ def make_opponent(spec: str, seed: int, device: str):
 
 def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
              deterministic: bool = True, watch_lethal: bool = True,
-             watch_exposure: bool = True) -> dict:
+             watch_exposure: bool = True, searcher=None) -> dict:
     """One match: the agent in `agent_seat`, the opponent in the other.
 
     **Deterministic by default, and it has to match how the opponent plays.** `ModelOpponent`
@@ -111,22 +111,36 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     exposed = exposure_probe.ExposureProbe() if watch_exposure else None
     while not match.over:
         player = match.player_to_act()
-        if player == agent_seat:
-            vector = obs.encode(match.view(player))
-            mask = np.array(match.mask(), dtype=bool)
-            index, _ = model.predict(vector, action_masks=mask,
-                                     deterministic=deterministic)
-            if probe is not None or exposed is not None:
-                # Before stepping, and against the same cached offer table the mask was built
-                # from -- so what the probes read is exactly what the policy was choosing among.
-                offers, chosen = match.legal(), match.indices()[int(index)]
-                if probe is not None:
-                    probe.watch(match.state, offers, chosen)
-                if exposed is not None:
-                    exposed.watch(match.state, offers, chosen)
-            match.step(int(index))
-        else:
+        if player != agent_seat:
             opponent.act(match)
+            continue
+        if searcher is not None:
+            # **The probes read the position BEFORE the action, as they do on the plain path.**
+            # A searching seat delivers one action per call like any other, so what changes here
+            # is only who chose it -- which is the point: the telemetry has to stay comparable
+            # between a searching agent and a plain one or the two runs cannot be read together.
+            position, offers, before = match.state, match.legal(), len(match.log)
+            searcher.act(match)
+            if (probe is not None or exposed is not None) and len(match.log) > before:
+                chosen = match.log[before]
+                if probe is not None:
+                    probe.watch(position, offers, chosen)
+                if exposed is not None:
+                    exposed.watch(position, offers, chosen)
+            continue
+        vector = obs.encode(match.view(player))
+        mask = np.array(match.mask(), dtype=bool)
+        index, _ = model.predict(vector, action_masks=mask,
+                                 deterministic=deterministic)
+        if probe is not None or exposed is not None:
+            # Before stepping, and against the same cached offer table the mask was built
+            # from -- so what the probes read is exactly what the policy was choosing among.
+            offers, chosen = match.legal(), match.indices()[int(index)]
+            if probe is not None:
+                probe.watch(match.state, offers, chosen)
+            if exposed is not None:
+                exposed.watch(match.state, offers, chosen)
+        match.step(int(index))
 
     if probe is not None:
         # Closes the last turn: a win still on the table when the game ended is a miss.
@@ -144,10 +158,34 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     return record
 
 
-def _init_worker(model_path: str, device: str) -> None:
+def _init_worker(model_path: str, device: str, search: dict | None = None) -> None:
     checkpoint.single_threaded()
     _WORKER["model"] = checkpoint.load_for_play(model_path, device)
     _WORKER["device"] = device
+    _WORKER["search"] = search
+
+
+def _make_searcher(model, device: str):
+    """A `SearchOpponent` for the AGENT seat, or `None` to leave it playing the plain policy.
+
+    **The value net scores leaves; the checkpoint still supplies the prior and the fallback.**
+    Keeping that split is what makes a searching run comparable to a plain one -- the actions on
+    offer are the same, only the choosing changes.
+    """
+    spec = _WORKER.get("search")
+    if not spec:
+        return None
+    from pathlib import Path as _Path
+
+    from aedyn_climb.rl.search_policy import SearchOpponent
+    from aedyn_climb.rl.value_net import NetEvaluator, load as load_value_net
+
+    evaluator = None
+    if spec.get("value_net"):
+        net, meta = load_value_net(_Path(spec["value_net"]), device)
+        evaluator = NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
+    return SearchOpponent(model, "search", device=device, width=spec["width"],
+                          budget=spec["budget"], expand=spec["expand"], evaluator=evaluator)
 
 
 def _play_job(job: tuple) -> dict:
@@ -161,7 +199,8 @@ def _play_job(job: tuple) -> dict:
     try:
         record = play_one(_WORKER["model"], opponent, setup, seat, str(_WORKER["device"]),
                           deterministic=deterministic, watch_lethal=watch_lethal,
-                          watch_exposure=watch_exposure)
+                          watch_exposure=watch_exposure,
+                          searcher=_make_searcher(_WORKER["model"], str(_WORKER["device"])))
     except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
         return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
                 "agent_seat": seat, "match_id": number,
@@ -201,7 +240,15 @@ def run(args: argparse.Namespace) -> int:
     wins = losses = unfinished = crashes = 0
     records = []
     started = time.time()
-    for record in _results(jobs, args.jobs, str(args.model), args.device, model):
+    search_spec = None
+    if args.search:
+        search_spec = {"value_net": None if args.search_value_net is None
+                       else str(args.search_value_net),
+                       "width": args.search_width, "budget": args.search_budget,
+                       "expand": args.search_expand}
+        print(f"agent plans its turns: width {args.search_width}, expand {args.search_expand}, "
+              f"leaves by {args.search_value_net or 'the checkpoint value head'}", file=sys.stderr)
+    for record in _results(jobs, args.jobs, str(args.model), args.device, model, search_spec):
         records.append(record)
         seat = record["agent_seat"]
         if record["outcome"] == "crash":
@@ -245,15 +292,16 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _results(jobs, workers: int, model_path: str, device: str, model):
+def _results(jobs, workers: int, model_path: str, device: str, model, search=None):
     if workers == 1:
         _WORKER["model"], _WORKER["device"] = model, device
+        _WORKER["search"] = search
         yield from (_play_job(job) for job in jobs)
         return
     from concurrent.futures import ProcessPoolExecutor
 
     with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker,
-                             initargs=(model_path, device)) as pool:
+                             initargs=(model_path, device, search)) as pool:
         yield from pool.map(_play_job, jobs, chunksize=2)
 
 
@@ -270,6 +318,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--notes", default="")
+    parser.add_argument("--search", action="store_true", default=False,
+                        help="the AGENT plans each turn with a beam instead of choosing one "
+                             "action at a time. Slower per game and measurably stronger -- and a "
+                             "DIFFERENT measuring instrument, so say so on anything quoted from it")
+    parser.add_argument("--search-value-net", type=Path, default=None,
+                        help="train_critic.py net to score leaves with; without it the beam falls "
+                             "back to the checkpoint's own value head, which was measured worse")
+    parser.add_argument("--search-width", type=int, default=16)
+    parser.add_argument("--search-budget", type=int, default=3000)
+    parser.add_argument("--search-expand", type=int, default=4)
     parser.add_argument("--seed", type=int, default=500_000)
     parser.add_argument("--device", default="cpu",
                         help="cpu is faster here: batch-of-one inference in many workers beats "
