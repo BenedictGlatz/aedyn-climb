@@ -18,6 +18,12 @@ about going first and nothing about the Harvesters.
 `--swap-seats` plays every pairing from both sides with the agent alternating seats, so an
 agent's Harvester numbers are not confounded with the seat it happened to sit in.
 
+**Four probes ride along**, all watching the agent and none of them stored: `lethal` (wins it
+declined), `exposure` (kills it walked into), `reach` (strikes it could have repositioned to make)
+and `feeding` (Fruits handed to the opponent for nothing). Playing and watching one match lives in
+`eval_match.py`; this file schedules them and adds up what they said. `reach` is the expensive one
+and the only one worth turning off inside a time-boxed stage.
+
 **Games run across processes**, like `selfplay.py`, and for the same reason -- the engine is pure
 functions over plain data (hard rule 4), so there is no shared mutable anything to get wrong. The
 model runs on the **CPU** in each worker by default: inference here is one tiny MLP forward pass
@@ -35,18 +41,17 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
+sys.path.insert(0, str(REPO_ROOT / "engine" / "tools"))
+
 from aedyn_climb import cards, setup as game_setup  # noqa: E402
-from aedyn_climb.analysis import (exposure as exposure_probe,  # noqa: E402
-                                  lethal as lethal_probe, results_db)
-from aedyn_climb.bots.match import MatchSetup  # noqa: E402
+from aedyn_climb.analysis import results_db  # noqa: E402
 from aedyn_climb.rl import checkpoint, manifest as manifest_lib  # noqa: E402
-from aedyn_climb.rl.env import Match  # noqa: E402
-from aedyn_climb.rl.policies import BotOpponent, ModelOpponent, RandomIndexOpponent  # noqa: E402
+
+# Playing and watching one match lives next door -- see `eval_match.py` for why the two were
+# split. `PROBES` names what may be watched; this file only decides which of them are on.
+from eval_match import PROBES, REPORTS, init_worker, play_job, set_worker  # noqa: E402
 
 DEFAULT_DB = REPO_ROOT / "engine" / "data" / "results.db"
-
-#: Loaded once per worker process. A model reloaded per game would dominate the run time.
-_WORKER: dict[str, object] = {}
 
 
 def _model_name(path) -> str:
@@ -75,140 +80,6 @@ def bags_for(pair: tuple[str, str], counts: dict[str, int] | None):
                  for harvester in pair)
 
 
-def make_opponent(spec: str, seed: int, device: str):
-    """`random`, `greedy`, `random-index`, or `model:<path>`."""
-    if spec.startswith("model:"):
-        path = Path(spec.split(":", 1)[1])
-        return ModelOpponent(checkpoint.load_for_play(path, device), path.stem)
-    if spec == "random-index":
-        return RandomIndexOpponent(seed)
-    return BotOpponent(spec, seed)
-
-
-def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
-             deterministic: bool = True, watch_lethal: bool = True,
-             watch_exposure: bool = True, searcher=None) -> dict:
-    """One match: the agent in `agent_seat`, the opponent in the other.
-
-    **Deterministic by default, and it has to match how the opponent plays.** `ModelOpponent`
-    takes its argmax, so evaluating the subject by SAMPLING made the same checkpoint play two
-    different strengths depending on which side of the table it sat -- an unfair comparison that
-    cost the subject whatever the sampling noise was worth. Greedy is near-deterministic too, up
-    to its tie-breaking.
-
-    `watch_lethal` counts the one-strike wins the AGENT was offered and whether it took them, and
-    `watch_exposure` is its defensive twin: the kills it walked into and the retreats it declined.
-    Both watch the subject only -- the opponent's blunders are not this run's question. See `analysis/lethal.py` for what counts as one and why the contested ones are kept
-    apart. It costs an `apply` per strike-at-a-Harvester offer, which is nothing until the
-    position is one where it matters.
-    """
-    import numpy as np
-
-    from aedyn_climb.rl import observation as obs
-
-    match = Match(setup, telemetry=True)
-    probe = lethal_probe.LethalProbe() if watch_lethal else None
-    exposed = exposure_probe.ExposureProbe() if watch_exposure else None
-    while not match.over:
-        player = match.player_to_act()
-        if player != agent_seat:
-            opponent.act(match)
-            continue
-        if searcher is not None:
-            # **The probes read the position BEFORE the action, as they do on the plain path.**
-            # A searching seat delivers one action per call like any other, so what changes here
-            # is only who chose it -- which is the point: the telemetry has to stay comparable
-            # between a searching agent and a plain one or the two runs cannot be read together.
-            position, offers, before = match.state, match.legal(), len(match.log)
-            searcher.act(match)
-            if (probe is not None or exposed is not None) and len(match.log) > before:
-                chosen = match.log[before]
-                if probe is not None:
-                    probe.watch(position, offers, chosen)
-                if exposed is not None:
-                    exposed.watch(position, offers, chosen)
-            continue
-        vector = obs.encode(match.view(player))
-        mask = np.array(match.mask(), dtype=bool)
-        index, _ = model.predict(vector, action_masks=mask,
-                                 deterministic=deterministic)
-        if probe is not None or exposed is not None:
-            # Before stepping, and against the same cached offer table the mask was built
-            # from -- so what the probes read is exactly what the policy was choosing among.
-            offers, chosen = match.legal(), match.indices()[int(index)]
-            if probe is not None:
-                probe.watch(match.state, offers, chosen)
-            if exposed is not None:
-                exposed.watch(match.state, offers, chosen)
-        match.step(int(index))
-
-    if probe is not None:
-        # Closes the last turn: a win still on the table when the game ended is a miss.
-        probe.finish()
-    record = {
-        "setup": setup.as_json(),
-        "outcome": match.outcome(),
-        "winner": match.winner,
-        "turns": match.state["turn"],
-        "agent_seat": agent_seat,
-        "lethal": None if probe is None else probe.summary(),
-        "exposure": None if exposed is None else exposed.summary(),
-        **match.tally.summary(),
-    }
-    return record
-
-
-def _init_worker(model_path: str, device: str, search: dict | None = None) -> None:
-    checkpoint.single_threaded()
-    _WORKER["model"] = checkpoint.load_for_play(model_path, device)
-    _WORKER["device"] = device
-    _WORKER["search"] = search
-
-
-def _make_searcher(model, device: str):
-    """A `SearchOpponent` for the AGENT seat, or `None` to leave it playing the plain policy.
-
-    **The value net scores leaves; the checkpoint still supplies the prior and the fallback.**
-    Keeping that split is what makes a searching run comparable to a plain one -- the actions on
-    offer are the same, only the choosing changes.
-    """
-    spec = _WORKER.get("search")
-    if not spec:
-        return None
-    from pathlib import Path as _Path
-
-    from aedyn_climb.rl.search_policy import SearchOpponent
-    from aedyn_climb.rl.value_net import NetEvaluator, load as load_value_net
-
-    evaluator = None
-    if spec.get("value_net"):
-        net, meta = load_value_net(_Path(spec["value_net"]), device)
-        evaluator = NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
-    return SearchOpponent(model, "search", device=device, width=spec["width"],
-                          budget=spec["budget"], expand=spec["expand"], evaluator=evaluator)
-
-
-def _play_job(job: tuple) -> dict:
-    """One match in a worker. Returns a plain dict either way: an exception here would lose the
-    reproduction, so a failure is packed up and returned like any other result."""
-    (number, pair, seat, seed, bags, opponent_spec, opponent_seed, deterministic,
-     watch_lethal, watch_exposure) = job
-    setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
-                       bags=None if bags is None else tuple(list(b) for b in bags))
-    opponent = make_opponent(opponent_spec, opponent_seed, str(_WORKER["device"]))
-    try:
-        record = play_one(_WORKER["model"], opponent, setup, seat, str(_WORKER["device"]),
-                          deterministic=deterministic, watch_lethal=watch_lethal,
-                          watch_exposure=watch_exposure,
-                          searcher=_make_searcher(_WORKER["model"], str(_WORKER["device"])))
-    except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
-        return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
-                "agent_seat": seat, "match_id": number,
-                "error": f"{type(error).__name__}: {error}"}
-    record["match_id"] = number
-    return record
-
-
 def run(args: argparse.Namespace) -> int:
     model = checkpoint.load_for_play(args.model, args.device)
     run_dir = Path(args.model).parent
@@ -227,6 +98,10 @@ def run(args: argparse.Namespace) -> int:
                 "swap_seats": args.swap_seats, "deterministic": args.deterministic,
                 "parent_run": manifest.get("run_id")})
 
+    # One tuple rather than a flag per probe on every job. See `eval_match.PROBES`: the point of
+    # the registry is that adding a probe is a flag here and nothing else.
+    probes = tuple(name for name in PROBES if getattr(args, name))
+
     jobs = []
     for number in range(args.games):
         pair = pairs[number % len(pairs)]
@@ -234,8 +109,7 @@ def run(args: argparse.Namespace) -> int:
         bags = bags_for(pair, counts)
         jobs.append((number, list(pair), seat, args.seed + number,
                      None if bags is None else [list(b) for b in bags],
-                     args.opponent, args.seed + number, args.deterministic, args.lethal,
-                     args.exposure))
+                     args.opponent, args.seed + number, args.deterministic, probes))
 
     wins = losses = unfinished = crashes = 0
     records = []
@@ -269,13 +143,11 @@ def run(args: argparse.Namespace) -> int:
     rate = f"{100 * wins / decided:.1f}%" if decided else "n/a"
     print(f"\nagent vs {args.opponent}: {wins}-{losses}, win rate {rate} of {decided} decided")
     print(f"unfinished {unfinished} ({100 * unfinished / max(args.games, 1):.1f}%)")
-    if args.lethal:
+    for name in probes:
         # Printed rather than stored: `results.db` has fixed columns, and a schema migration for a
         # diagnostic is a bigger commitment than the diagnostic has earned. Read it off the run.
-        print(lethal_probe.report(lethal_probe.merge(r.get("lethal") for r in records)))
-    if args.exposure:
-        print(exposure_probe.report(
-            exposure_probe.merge(r.get("exposure") for r in records)))
+        merge, report = REPORTS[name]
+        print(report(merge(record.get(name) for record in records)))
     print(f"card set {manifest.get('card_set_hash', '?')}")
     print(f"wrote {args.db} as run '{args.run_id}'")
     if crashes:
@@ -294,15 +166,14 @@ def run(args: argparse.Namespace) -> int:
 
 def _results(jobs, workers: int, model_path: str, device: str, model, search=None):
     if workers == 1:
-        _WORKER["model"], _WORKER["device"] = model, device
-        _WORKER["search"] = search
-        yield from (_play_job(job) for job in jobs)
+        set_worker(model, device, search)
+        yield from (play_job(job) for job in jobs)
         return
     from concurrent.futures import ProcessPoolExecutor
 
-    with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker,
+    with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
                              initargs=(model_path, device, search)) as pool:
-        yield from pool.map(_play_job, jobs, chunksize=2)
+        yield from pool.map(play_job, jobs, chunksize=2)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -346,6 +217,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exposure", action="store_true", default=True,
                         help="count the kills the agent walked into and the retreats it declined")
     parser.add_argument("--no-exposure", dest="exposure", action="store_false")
+    parser.add_argument("--reach", action="store_true", default=True,
+                        help="count the strikes on the enemy Harvester the agent could have MOVED "
+                             "into range for and did not. The expensive probe: turn it off inside "
+                             "a time-boxed stage")
+    parser.add_argument("--no-reach", dest="reach", action="store_false")
+    parser.add_argument("--feeding", action="store_true", default=True,
+                        help="count the Fruits fed to an opponent's card for nothing (free)")
+    parser.add_argument("--no-feeding", dest="feeding", action="store_false")
     parser.add_argument("--progress-every", type=int, default=50)
     args = parser.parse_args(argv)
     if args.jobs <= 0:
