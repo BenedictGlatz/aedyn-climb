@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from aedyn_climb import setup as game_setup  # noqa: E402
 from aedyn_climb.analysis import lethal as lethal_probe  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
-from aedyn_climb.rl import checkpoint, value_net  # noqa: E402
+from aedyn_climb.rl import checkpoint, search, value_net  # noqa: E402
 from aedyn_climb.rl.env import Match, Stalled  # noqa: E402
 from aedyn_climb.rl.policies import BotOpponent, ModelOpponent  # noqa: E402
 from aedyn_climb.rl.search_policy import SearchOpponent  # noqa: E402
@@ -131,10 +131,24 @@ def _init_worker(model_path: str, device: str, value_path: str | None = None) ->
     _WORKER["evaluator"] = _make_evaluator(value_path, device)
 
 
+#: `--value-net none` scores every non-terminal leaf at zero.
+NULL_EVALUATOR = "none"
+
+
 def _make_evaluator(value_path: str | None, device: str):
-    """`None` leaves `SearchOpponent` on the checkpoint's own value head."""
+    """`None` leaves `SearchOpponent` on the checkpoint's own value head.
+
+    **`"none"` is the control the search never had.** `search.terminal_evaluator` scores a finished
+    game at +-1 and everything else at zero, so a beam using it can still find a forced win and has
+    no opinion whatever about anything else. That is the floor every value net has to beat, and
+    until it is run there is no way to tell a critic that steers from one that merely rides along
+    -- or, worse, one that steers wrongly, which `critic_probe`'s sibling-spread ratio of 0.125
+    says is the live possibility.
+    """
     if not value_path:
         return None
+    if value_path == NULL_EVALUATOR:
+        return search.terminal_evaluator
     net, meta = value_net.load(Path(value_path), device)
     return value_net.NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
 
@@ -237,7 +251,8 @@ def main() -> None:
                         help="expand only the policy's top-N actions per node. Off by default; "
                              "it is a cost lever, and a winning action pruned away is a win lost")
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--value-net", type=Path, default=None,
+    parser.add_argument("--value-net", default=None,
+                        metavar="PATH|none",
                         help="score leaves with a train_critic.py net instead of the "
                              "checkpoint value head. The prior and the fallback policy "
                              "still come from the checkpoint")

@@ -2712,9 +2712,19 @@ that nothing is being missed on the other side.
       fixed, and the reach miss rate sat at 91.8% either way, because getting a move looked at
       cannot help when the thing scoring it has no resolution at that scale.
 
-      And the search actively HURTS rather than merely failing to help -- plain 51.4%, searching
-      41.7% against the post-Q72 greedy -- which is the signature of a ranking that is worse than
-      the policy prior it overrides, not one that is merely narrow.
+      **The critic is nonetheless doing most of the work, which the control finally establishes.**
+      `search_probe --value-net none` scores every non-terminal leaf at zero, so the beam can still
+      find a forced win and has no opinion about anything else. It scores **5.6%** (8 of 144)
+      against `value3`'s 41.7% and the plain policy's 51.4%. So the ranking is not noise and not
+      worse than nothing -- it carries most of what makes the search playable at all, and still
+      loses to the policy's own judgement. "Worse than the prior it overrides" was the wrong
+      reading; "much better than nothing and not yet good enough" is the right one.
+
+      **Read that control with its limitation.** Under a flat evaluator every unfinished line ties
+      at zero, so the beam keeps whichever the prior happened to rank first and the only lines that
+      can win the final comparison are ones that ENDED the turn -- it hands back the shortest turn
+      it found. 5.6% is therefore a floor for "the beam with no evaluator", not a clean estimate of
+      "the beam with an uninformative one". It bounds the question rather than settling it.
 - [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and on
       the committed code the search is WORSE than the policy it wraps. Cloning from it now would
       teach a network to stall. The premise is repaired by the item above, not by more games.
