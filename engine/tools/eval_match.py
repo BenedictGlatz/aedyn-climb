@@ -110,7 +110,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     whether it took them; `exposure` is its defensive twin, the kills it walked into; `reach` is
     the offensive one, the strikes it could have repositioned to make; `feeding` counts Fruits
     handed to the opponent for nothing. The first three cost `apply` calls -- `lethal` about 3.5%
-    of a run and `reach` somewhat more -- and `feeding` costs nothing at all.
+    of a run and `reach` about 1.2%, measured -- and `feeding` costs nothing at all.
     """
     import numpy as np
 
@@ -188,7 +188,9 @@ def make_searcher(model, device: str):
         net, meta = load_value_net(Path(spec["value_net"]), device)
         evaluator = NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
     return SearchOpponent(model, "search", device=device, width=spec["width"],
-                          budget=spec["budget"], expand=spec["expand"], evaluator=evaluator)
+                          budget=spec["budget"], expand=spec["expand"],
+                          promote_unlocks=spec.get("promote_unlocks", True),
+                          evaluator=evaluator)
 
 
 def play_job(job: tuple) -> dict:

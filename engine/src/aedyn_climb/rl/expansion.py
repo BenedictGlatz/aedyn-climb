@@ -1,0 +1,122 @@
+"""What a node's children are: the prior that ranks them, and the cut that keeps some.
+
+Split out of `search.py` -- which is the beam itself, and was over the 300-line limit -- because
+this is a separate question with its own answer. The beam decides how far to look and what to keep;
+this decides what it is allowed to look AT, which is where every pruning bug this module has had
+so far has lived.
+
+Nothing here is a rule. `PolicyPrior` is a cost lever and `_expanded` overrides it in exactly one
+place, and both only ever change what gets LOOKED at -- what gets chosen is still the critic's
+ranking of real resulting positions.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+
+from .. import board, effective, game, state as st
+
+State = dict[str, Any]
+Action = dict[str, Any]
+
+
+class PolicyPrior:
+    """Orders a node's legal actions by what the policy head thinks of them.
+
+    **This is a cost lever, not a quality one, and the distinction matters.** The beam has to score
+    every child it generates, and a child costs an `apply`, a `legal_actions`, a `view` and an
+    `encode` -- measured at 1.65ms together, of which the observation side is 36%. Expanding all
+    twelve-odd offers at every node therefore buys most of its width in moves nobody would play.
+    Ranking first and expanding the top few costs one encode per FRONTIER node instead of one per
+    child, which is roughly a twelvefold smaller tax for the same pruning.
+
+    The prior only decides what gets *looked at*. What gets *chosen* is still the critic's ranking
+    of real resulting positions, so a forced win the policy rates poorly is still found -- provided
+    the winning action survives into the top `expand`. That is the failure mode to watch, and it is
+    why `expand` defaults generously rather than to two or three.
+    """
+
+    def __init__(self, model: Any, device: str = "cpu") -> None:
+        self._model = model
+        self._device = device
+
+    def __call__(self, nodes: list[Node], player: int) -> list[list[Action]]:
+        import torch
+
+        from . import action_index as ai, observation as obs
+
+        vectors = np.asarray([obs.encode(game.view(node.state, player)) for node in nodes],
+                             dtype=np.float32)
+        masks = np.asarray([ai.mask(node.state, node.legal) for node in nodes], dtype=bool)
+        with torch.no_grad():
+            batch = torch.as_tensor(vectors, device=self._device)
+            distribution = self._model.policy.get_distribution(
+                batch, action_masks=torch.as_tensor(masks, device=self._device))
+            logits = distribution.distribution.logits.cpu().numpy()
+
+        ordered: list[list[Action]] = []
+        for row, node in zip(logits, nodes):
+            table = ai.lookup(node.state, node.legal)
+            scored = sorted(table.items(), key=lambda pair: row[pair[0]], reverse=True)
+            ordered.append([envelope for _index, envelope in scored])
+        return ordered
+
+
+#: How many MOVEs the `expand` cut may not drop, on top of whatever it kept.
+#: Two, because a Movement Step rarely offers more than that many destinations which put anything
+#: new in range, and a cap is what stops a promotion rule from quietly becoming a wider beam.
+PROMOTE_UNLOCKS = 2
+
+
+def unlocking_moves(state: State, ranked: list[Action], player: int) -> list[Action]:
+    """The MOVEs in `ranked` whose destination puts an enemy card inside the mover's own pattern.
+
+    Geometry only -- `effective.covered_tiles_from`, one pattern read per candidate. No `apply`,
+    no forward pass, and no opinion about whether the move is GOOD.
+    """
+    found: list[Action] = []
+    for envelope in ranked:
+        action = envelope["action"]
+        if action["type"] != "MOVE":
+            continue
+        iid = action["iid"]
+        covered = effective.covered_tiles_from(state, iid, action["path"][-1])
+        if not covered:
+            continue
+        for other, inst in st.field(state):
+            if inst["controller"] == player or inst.get("attached_to") is not None:
+                continue
+            if any(board.same_tile(tile, inst["tile"]) for tile in covered):
+                found.append(envelope)
+                break
+    return found
+
+
+def expanded(state: State, ranked: list[Action], cap: int | None, player: int,
+              promote: bool) -> list[Action]:
+    """The children of one node: the prior's top `cap`, plus the unlocking MOVEs it dropped.
+
+    **Moves that change what is strikeable survive the cut.** `expand` trades breadth for depth by
+    trusting the policy's ranking, and the ranking is worst exactly where the search is most
+    useful: a sideways step that puts the enemy Harvester on a diagonal is an action PPO was never
+    rewarded for -- the reward is sparse, and the payoff is two actions away -- so it ranks low and
+    at `expand=4` it is dropped at every node of every Movement Step. The measured effect of that:
+    over the seven recorded games the searching agent struck a Harvester it could only reach by
+    moving on 9 of 85 turns, against 9 of 19 when the shot needed no move.
+
+    This is not a heuristic about which move is best. It is a statement about what the LEAF
+    EVALUATOR cannot see -- it scores end-of-turn positions, where a strike that was never set up
+    looks exactly like a strike that was never available -- and overriding the prior on precisely
+    that is what a prior-based cut is allowed to do. `PolicyPrior`'s own docstring draws the line
+    the same way: the prior decides what gets looked at, the critic still decides what is chosen.
+    """
+    if cap is None:
+        return ranked
+    kept = ranked[:cap]
+    if not promote:
+        return kept
+    dropped = [envelope for envelope in unlocking_moves(state, ranked[cap:], player)]
+    return kept + dropped[:PROMOTE_UNLOCKS]
+

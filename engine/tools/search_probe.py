@@ -146,7 +146,8 @@ def _play_job(job: tuple) -> dict:
     agent holds a torch model and does not survive a pickle, and the counters are all the caller
     wanted from it.
     """
-    label, seed, pair, seat, opponent_name, width, budget, expand, rethink, prune_root = job
+    (label, seed, pair, seat, opponent_name, width, budget, expand, rethink, prune_root,
+     promote_unlocks) = job
     model, device = _WORKER["model"], str(_WORKER["device"])
     setup = MatchSetup(seed=seed, harvesters=tuple(pair))
     if label == "plain":
@@ -154,7 +155,7 @@ def _play_job(job: tuple) -> dict:
     else:
         agent = SearchOpponent(model, "search", device=device,
                                width=width, budget=budget, expand=expand, rethink=rethink,
-                               prune_root=prune_root,
+                               prune_root=prune_root, promote_unlocks=promote_unlocks,
                                evaluator=_WORKER.get("evaluator"))
     record = play(agent, BotOpponent(opponent_name, seed), setup, seat)
     record["values"] = list(getattr(agent, "values", []))
@@ -200,7 +201,7 @@ def run(args: argparse.Namespace) -> None:
     results = {}
     for label in ("plain", "search"):
         jobs = [(label, seed, pair, seat, args.opponent, args.width, args.budget,
-                 args.expand, args.rethink, args.prune_root)
+                 args.expand, args.rethink, args.prune_root, args.promote_unlocks)
                 for seed, pair, seat in setups]
         started = time.perf_counter()
         records = _results(jobs, args.jobs, str(args.model), args.device, model,
@@ -243,6 +244,10 @@ def main() -> None:
     parser.add_argument("--prune-root", action="store_true", default=False,
                         help="ABLATION: prune the root as well, which is the bug the "
                              "committed code fixed. Only for reproducing an old run")
+    parser.add_argument("--promote-unlocks", action="store_true", default=True,
+                        help="a MOVE that puts something in range survives the --expand cut")
+    parser.add_argument("--no-promote-unlocks", dest="promote_unlocks", action="store_false",
+                        help="ABLATION ONLY: the pre-fix cut, which drops it")
     parser.add_argument("--no-rethink", dest="rethink", action="store_false", default=True,
                         help="turn off the staleness detector. An ABLATION, not a tuning knob: "
                              "it is the one behaviour that changed between the numbers recorded "

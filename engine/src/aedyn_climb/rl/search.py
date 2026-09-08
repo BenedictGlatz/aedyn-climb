@@ -32,9 +32,11 @@ from typing import Any, Protocol
 import numpy as np
 
 from .. import game
-# Re-exported, not merely used: `search.CriticEvaluator` is the name three tools and the test
-# suite already know, and a split that renamed it would be a refactor pretending to be a move.
+# Re-exported, not merely used: `search.CriticEvaluator` and `search.PolicyPrior` are the names
+# three tools and the test suite already know, and a split that renamed them would be a refactor
+# pretending to be a move.
 from .evaluators import CriticEvaluator, terminal_evaluator  # noqa: F401
+from .expansion import PROMOTE_UNLOCKS, PolicyPrior, expanded, unlocking_moves  # noqa: F401
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -119,53 +121,10 @@ def settle(state: State, player: int) -> Node | None:
         state = game.apply(state, passes[0], check=False)
     return None
 
-
-class PolicyPrior:
-    """Orders a node's legal actions by what the policy head thinks of them.
-
-    **This is a cost lever, not a quality one, and the distinction matters.** The beam has to score
-    every child it generates, and a child costs an `apply`, a `legal_actions`, a `view` and an
-    `encode` -- measured at 1.65ms together, of which the observation side is 36%. Expanding all
-    twelve-odd offers at every node therefore buys most of its width in moves nobody would play.
-    Ranking first and expanding the top few costs one encode per FRONTIER node instead of one per
-    child, which is roughly a twelvefold smaller tax for the same pruning.
-
-    The prior only decides what gets *looked at*. What gets *chosen* is still the critic's ranking
-    of real resulting positions, so a forced win the policy rates poorly is still found -- provided
-    the winning action survives into the top `expand`. That is the failure mode to watch, and it is
-    why `expand` defaults generously rather than to two or three.
-    """
-
-    def __init__(self, model: Any, device: str = "cpu") -> None:
-        self._model = model
-        self._device = device
-
-    def __call__(self, nodes: list[Node], player: int) -> list[list[Action]]:
-        import torch
-
-        from . import action_index as ai, observation as obs
-
-        vectors = np.asarray([obs.encode(game.view(node.state, player)) for node in nodes],
-                             dtype=np.float32)
-        masks = np.asarray([ai.mask(node.state, node.legal) for node in nodes], dtype=bool)
-        with torch.no_grad():
-            batch = torch.as_tensor(vectors, device=self._device)
-            distribution = self._model.policy.get_distribution(
-                batch, action_masks=torch.as_tensor(masks, device=self._device))
-            logits = distribution.distribution.logits.cpu().numpy()
-
-        ordered: list[list[Action]] = []
-        for row, node in zip(logits, nodes):
-            table = ai.lookup(node.state, node.legal)
-            scored = sorted(table.items(), key=lambda pair: row[pair[0]], reverse=True)
-            ordered.append([envelope for _index, envelope in scored])
-        return ordered
-
-
 def plan_turn(state: State, player: int, evaluate: Evaluator, *,
               width: int = 16, budget: int = 3000, max_depth: int = 40,
               prior: Any = None, expand: int | None = None,
-              prune_root: bool = False) -> Plan:
+              prune_root: bool = False, promote_unlocks: bool = True) -> Plan:
     """Search this turn and return the best line of play found.
 
     A beam search: expand every node on the frontier over all of its legal actions, score the
@@ -202,12 +161,15 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
         # `prune_root` restores the pre-fix behaviour and exists only so the fix can be
         # MEASURED rather than believed. Never turn it on outside an ablation: it is the bug
         # that let a win the policy ranked sixth fall out of the beam at depth one.
+        # A move that creates a strike survives the cut for the reason `_expanded` gives.
+        # `promote_unlocks=False` restores the pre-fix behaviour and exists, like `prune_root`,
+        # only so the difference can be MEASURED rather than believed.
         cap = expand if (prune_root or depth > 0) else None
         for node, ranked in zip(frontier, offers):
             if nodes >= budget:
                 truncated = True
                 break
-            for envelope in (ranked if cap is None else ranked[:cap]):
+            for envelope in expanded(node.state, ranked, cap, player, promote_unlocks):
                 if nodes >= budget:
                     truncated = True
                     break

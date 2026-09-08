@@ -119,7 +119,8 @@ def run(args: argparse.Namespace) -> int:
         search_spec = {"value_net": None if args.search_value_net is None
                        else str(args.search_value_net),
                        "width": args.search_width, "budget": args.search_budget,
-                       "expand": args.search_expand}
+                       "expand": args.search_expand,
+                       "promote_unlocks": args.promote_unlocks}
         print(f"agent plans its turns: width {args.search_width}, expand {args.search_expand}, "
               f"leaves by {args.search_value_net or 'the checkpoint value head'}", file=sys.stderr)
     for record in _results(jobs, args.jobs, str(args.model), args.device, model, search_spec):
@@ -199,6 +200,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--search-width", type=int, default=16)
     parser.add_argument("--search-budget", type=int, default=3000)
     parser.add_argument("--search-expand", type=int, default=4)
+    parser.add_argument("--promote-unlocks", action="store_true", default=True,
+                        help="a MOVE that puts something in range survives the --search-expand "
+                             "cut. On by default; the flag exists so it can be turned OFF")
+    parser.add_argument("--no-promote-unlocks", dest="promote_unlocks", action="store_false",
+                        help="ABLATION ONLY: restore the pre-fix cut, which drops the one move "
+                             "that creates a strike because the policy ranks it low")
     parser.add_argument("--seed", type=int, default=500_000)
     parser.add_argument("--device", default="cpu",
                         help="cpu is faster here: batch-of-one inference in many workers beats "

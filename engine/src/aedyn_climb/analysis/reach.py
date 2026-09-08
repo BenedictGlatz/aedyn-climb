@@ -44,12 +44,14 @@ cannot move-then-strike for the rest of that turn however much the policy might 
 * **It says nothing about whether striking was RIGHT.** Walking a 2 HP creature into a 3-attack
   pattern to deal 2 is a real decision, and this counts declining it as a miss. Read it as an upper
   bound on blunders and as something to WATCH across checkpoints rather than as a count of them.
-* **Cost.** This is the expensive probe -- `lethal.py` is about 3.5% of an evaluation and this is
-  more. Turns where the cheap Chebyshev bound rejects every creature spend no `apply` at all; the
-  rest spend one to open the Step plus at most `approach.MOVE_PROBE_CAP` to verify destinations that
-  already passed a geometric filter. Measured over the recorded games at 278 `apply` calls across
-  308 turns, under one a turn. `probe_applies` is reported so that claim can be re-derived from any
-  run rather than believed.
+* **Cost, which was expected to be the problem and is not.** This simulates moves, so it was built
+  to be gated hard: turns where the cheap Chebyshev bound rejects every creature spend no `apply`
+  at all, and the rest spend one to open the Step plus at most `approach.MOVE_PROBE_CAP` to confirm
+  destinations that already passed a geometric filter. **Measured at 1.2%** -- 144 games against
+  greedy ran in 42.9s with every probe off and 43.4s with all four on, spending 1,096 `apply` calls
+  across 1,481 turns, under one a turn, which is *below* `lethal.py`'s ~3.5%. The gate is why, so
+  loosening it is not free. `probe_applies` is reported so the claim can be re-derived from any run
+  rather than believed.
 """
 
 from __future__ import annotations

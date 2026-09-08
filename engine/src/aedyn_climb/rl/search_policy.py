@@ -39,7 +39,8 @@ class SearchOpponent:
     def __init__(self, model: Any, name: str, *, device: str = "cpu",
                  width: int = 16, budget: int = 3000, expand: int | None = None,
                  deterministic: bool = True, rethink: bool = True,
-                 prune_root: bool = False, evaluator: Any = None) -> None:
+                 prune_root: bool = False, promote_unlocks: bool = True,
+                 evaluator: Any = None) -> None:
         self.name = name
         self._model = model
         self._device = device
@@ -54,6 +55,10 @@ class SearchOpponent:
         self._rethink = rethink
         #: Ablation only -- see `search.plan_turn`.
         self._prune_root = prune_root
+        #: Whether a MOVE that puts something in range survives the `expand` cut. On by default;
+        #: `False` is the pre-fix behaviour and exists only so the difference can be measured.
+        #: See `rl/expansion.expanded` for what the cut was losing.
+        self._promote_unlocks = promote_unlocks
         # The evaluator can be swapped while the model stays: the PRIOR and the fallback
         # policy still come from the checkpoint, and only the leaf scoring changes. That
         # split is what lets a better value net be measured without also changing which
@@ -83,7 +88,8 @@ class SearchOpponent:
             plan = search.plan_turn(match.state, player, self._evaluate,
                                     width=self._width, budget=self._budget,
                                     prior=self._prior, expand=self._expand,
-                                    prune_root=self._prune_root)
+                                    prune_root=self._prune_root,
+                                    promote_unlocks=self._promote_unlocks)
             self.searches += 1
             self.nodes += plan.nodes
             self.values.append(plan.value)
