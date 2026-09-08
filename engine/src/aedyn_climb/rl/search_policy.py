@@ -39,7 +39,7 @@ class SearchOpponent:
     def __init__(self, model: Any, name: str, *, device: str = "cpu",
                  width: int = 16, budget: int = 3000, expand: int | None = None,
                  deterministic: bool = True, rethink: bool = True,
-                 prune_root: bool = False, promote_unlocks: bool = True,
+                 prune_root: bool = False, promote_unlocks: bool = False,
                  evaluator: Any = None) -> None:
         self.name = name
         self._model = model
@@ -55,9 +55,9 @@ class SearchOpponent:
         self._rethink = rethink
         #: Ablation only -- see `search.plan_turn`.
         self._prune_root = prune_root
-        #: Whether a MOVE that puts something in range survives the `expand` cut. On by default;
-        #: `False` is the pre-fix behaviour and exists only so the difference can be measured.
-        #: See `rl/expansion.expanded` for what the cut was losing.
+        #: Whether a MOVE that puts something in range survives the `expand` cut. **Off**: it
+        #: measured as a no-op on both the win rate and the reach metric. See
+        #: `rl/expansion.expanded` for the numbers and for why the evaluator is the real limit.
         self._promote_unlocks = promote_unlocks
         # The evaluator can be swapped while the model stays: the PRIOR and the fallback
         # policy still come from the checkpoint, and only the leaf scoring changes. That

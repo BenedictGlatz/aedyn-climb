@@ -2506,31 +2506,39 @@ were wrong with it were rules rather than rendering.
       every number this produces becomes meaningless. Whether to make the gift real instead is
       re-opened as Q74.
 
-- [x] **Q73 — the `expand` cut may not drop a move that changes what is strikeable.**
+- [x] **Q73 — the `expand` cut CAN drop a move that changes what is strikeable, and it does not
+      matter. The bottleneck is the evaluator, not the cut.**
 
-      `rl/search.plan_turn` keeps the prior's top `expand` children at every node below the root.
-      A Movement Step offers fifteen to forty MOVEs, and the one that matters — the sidestep that
-      puts the enemy Harvester on a diagonal — is *by construction* the one the policy ranks
-      worst: the reward is sparse, the payoff is two actions away, and PPO was never rewarded for
-      making one. At `expand=4` it is dropped at every node of every Movement Step.
+      **The hypothesis, which still looks right on paper.** `rl/search.plan_turn` keeps the prior's
+      top `expand` children at every node below the root. A Movement Step offers fifteen to forty
+      MOVEs, and the one that matters — the sidestep that puts the enemy Harvester on a diagonal —
+      is *by construction* the one the policy ranks worst: the reward is sparse, the payoff is two
+      actions away, and PPO was never rewarded for making one. At `expand=4` it is dropped at every
+      node of every Movement Step. That is the shape of the bug the module already fixed once at
+      the root, where an unanswerable win on `seed 900000` sat outside the policy's top five.
 
-      This is the same bug the module already fixed once at the root, where an unanswerable win on
-      `seed 900000` sat outside the policy's top five and the beam never looked at it. The fix has
-      the same shape and the same justification: **the prior decides what is looked at, and it may
-      not be allowed to hide what the leaf evaluator cannot see.** A critic scoring end-of-turn
-      positions cannot tell a strike that was never set up from one that was never available.
+      So `expansion.unlocking_moves` was built to promote such a move past the cut — pure geometry,
+      no `apply`, capped at two — and `test_search_expansion.py` demonstrates it finding a forced
+      win the cut otherwise loses, at the production width of 16 and cut of 4.
 
-      Promotion rather than a wider cap, because a second larger cap for MOVE lets through eight
-      to twelve moves per node of which usually zero matter. `expansion.unlocking_moves` is pure
-      geometry — `effective.covered_tiles_from`, no `apply`, no forward pass — and promotes at
-      most `PROMOTE_UNLOCKS = 2`. `promote_unlocks=False` is an ablation switch in the spirit of
-      `prune_root`, and exists only so the difference can be measured.
+      **It measures as a no-op, twice.** Against greedy over 144 games with `value3` scoring
+      leaves: win rate **41.7% on against 41.0% off**, one game. And on `analysis/reach.py`'s own
+      metric — the number it was built to move — the enemy Harvester went unstruck on **91.8%** of
+      the turns it was reachable-only-by-moving **either way** (293 of 319 against 281 of 306).
 
-      Measured on the boards in `test_search_expansion.py`: at the production width of 16 and cut
-      of 4, with a prior that ranks moves last, the promotion finds a forced win the cut otherwise
-      loses, for well under double the nodes.
+      **Why, and this is the part worth keeping.** The root fix it was modelled on protects a
+      *terminal* win, and `CriticEvaluator` scores those exactly at ±1 — so there, getting the
+      action looked at IS the whole problem. A repositioning move has no terminal value: its worth
+      is entirely the critic's estimate of the position it leads to, and `value3` was fitted on
+      greedy-vs-greedy games in which nobody repositions to attack. **The beam is not failing to
+      look at these moves. It looks, scores them with an evaluator that cannot see what they
+      bought, and ranks them last anyway.** Widening what gets looked at cannot fix an evaluator.
 
-      **`BEGIN_STEP` was deliberately left unprotected in this pass.** The 113-of-308 turns that
-      opened with the Strike Step are a one-ply heuristic's failure far more than a beam's, and
-      one variable at a time is the rule. If the reach probe still reads high for the searching
-      agent, that is the next change and it gets its own measurement.
+      Shipped **off by default**, code and test kept, because the mechanism is real and one flag
+      turns it on the day the critic can tell those positions apart. That day is the roadmap's own
+      open item — retrain the value net on the *searcher's* games rather than greedy's — which
+      this promotes from a nice-to-have to the thing actually in the way.
+
+      **`BEGIN_STEP` was going to be the follow-up and is not worth trying under this critic.**
+      43% of the searching agent's turns still open with the Strike Step, but if promoting a move
+      past the cut buys nothing, promoting a Step will not either.

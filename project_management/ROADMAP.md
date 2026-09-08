@@ -2691,6 +2691,14 @@ that nothing is being missed on the other side.
       is being used by an agent playing greedy; a searching agent generates a different
       distribution. This is the expert-iteration loop applied to the CRITIC, and it is the cheap
       half -- no rollouts, and `critic_probe` falsifies a round in minutes.
+      **Q73 promoted this from a nice-to-have to the thing actually in the way.** A cut that
+      provably drops the one move which creates a strike was fixed, and fixing it changed nothing:
+      the reach miss rate sat at 91.8% with the fix on and 91.8% with it off. The beam is not
+      failing to LOOK at those moves -- it looks, and scores them with an evaluator fitted on games
+      where nobody ever made one. Every other lever on the search is downstream of that, so
+      spending effort on width, cut or Step ordering before this lands is spending it on the wrong
+      variable. The same run re-confirms the line below: plain 51.4%, searching 41.7%, against the
+      post-Q72 greedy.
 - [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and on
       the committed code the search is WORSE than the policy it wraps. Cloning from it now would
       teach a network to stall. The premise is repaired by the item above, not by more games.

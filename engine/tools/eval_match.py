@@ -189,7 +189,7 @@ def make_searcher(model, device: str):
         evaluator = NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
     return SearchOpponent(model, "search", device=device, width=spec["width"],
                           budget=spec["budget"], expand=spec["expand"],
-                          promote_unlocks=spec.get("promote_unlocks", True),
+                          promote_unlocks=spec.get("promote_unlocks", False),
                           evaluator=evaluator)
 
 

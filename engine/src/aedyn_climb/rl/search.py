@@ -124,7 +124,7 @@ def settle(state: State, player: int) -> Node | None:
 def plan_turn(state: State, player: int, evaluate: Evaluator, *,
               width: int = 16, budget: int = 3000, max_depth: int = 40,
               prior: Any = None, expand: int | None = None,
-              prune_root: bool = False, promote_unlocks: bool = True) -> Plan:
+              prune_root: bool = False, promote_unlocks: bool = False) -> Plan:
     """Search this turn and return the best line of play found.
 
     A beam search: expand every node on the frontier over all of its legal actions, score the
@@ -161,9 +161,10 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
         # `prune_root` restores the pre-fix behaviour and exists only so the fix can be
         # MEASURED rather than believed. Never turn it on outside an ablation: it is the bug
         # that let a win the policy ranked sixth fall out of the beam at depth one.
-        # A move that creates a strike survives the cut for the reason `_expanded` gives.
-        # `promote_unlocks=False` restores the pre-fix behaviour and exists, like `prune_root`,
-        # only so the difference can be MEASURED rather than believed.
+        # `promote_unlocks` keeps a MOVE that creates a strike out of the cut. **Off by
+        # default: measured twice against `value3` and it changed neither the win rate nor the
+        # reach metric it was built for.** See `expansion.expanded` for the numbers and for why
+        # the bottleneck turned out to be the evaluator rather than the cut.
         cap = expand if (prune_root or depth > 0) else None
         for node, ranked in zip(frontier, offers):
             if nodes >= budget:

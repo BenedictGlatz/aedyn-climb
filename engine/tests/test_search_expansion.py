@@ -57,7 +57,13 @@ def _moves_last(nodes: list, player: int) -> list:
 
 
 def test_a_move_that_creates_a_strike_survives_a_prior_that_ranks_it_last() -> None:
-    """The fix, at the width and cut the agent actually runs (16 and 4).
+    """What the promotion does, at the width and cut the agent actually runs (16 and 4).
+
+    **This works and still ships OFF**, which is the whole reason to read `expansion.expanded`
+    before touching it: with `terminal_evaluator` the win is scored exactly, so getting the move
+    looked at is the entire problem. With a real critic it is not -- the move's value is an
+    estimate `value3` cannot make -- and the promotion then measures as a no-op. The mechanism is
+    real; the bottleneck is elsewhere.
 
     The same guarantee the root already had, one level down: `expand` is allowed to trust the
     policy about which moves are good, and must not be allowed to hide the ones that change what
@@ -67,11 +73,11 @@ def test_a_move_that_creates_a_strike_survives_a_prior_that_ranks_it_last() -> N
     state = out_of_range()
 
     kept = search.plan_turn(state, 0, search.terminal_evaluator, width=16, budget=6000,
-                            prior=_moves_last, expand=4)
+                            prior=_moves_last, expand=4, promote_unlocks=True)
     dropped = search.plan_turn(state, 0, search.terminal_evaluator, width=16, budget=6000,
-                               prior=_moves_last, expand=4, promote_unlocks=False)
+                               prior=_moves_last, expand=4)
 
-    assert dropped.value < 1.0, "the cut loses this win, which is what the promotion is for"
+    assert dropped.value < 1.0, "the default cut loses this win, which is what promotion is for"
     assert kept.value == pytest.approx(1.0)
     assert replay(state, kept.line)["winner"] == 0
     assert kept.nodes < 2 * dropped.nodes, "and it buys the win without doubling the search"

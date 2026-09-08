@@ -200,9 +200,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--search-width", type=int, default=16)
     parser.add_argument("--search-budget", type=int, default=3000)
     parser.add_argument("--search-expand", type=int, default=4)
-    parser.add_argument("--promote-unlocks", action="store_true", default=True,
-                        help="a MOVE that puts something in range survives the --search-expand "
-                             "cut. On by default; the flag exists so it can be turned OFF")
+    parser.add_argument("--promote-unlocks", action="store_true", default=False,
+                        help="ABLATION: keep a MOVE that puts something in range out of the "
+                             "--search-expand cut. Measured as a no-op on both win rate and reach, "
+                             "so it is OFF by default -- see rl/expansion.expanded")
     parser.add_argument("--no-promote-unlocks", dest="promote_unlocks", action="store_false",
                         help="ABLATION ONLY: restore the pre-fix cut, which drops the one move "
                              "that creates a strike because the policy ranks it low")

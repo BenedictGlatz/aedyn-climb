@@ -240,7 +240,9 @@ Harvester, so the card-level check is gone.
 both in [`closed-questions.md`](closed-questions.md). Q72: Q67's "the choice prices itself"
 premise is false, because Root resets at the top of every turn and the opponent can never spend
 what you hand them -- the legality stays consistent across Fruits and the fix is agent-side and
-measured. Q73: the beam's `expand` cut may not drop a move that changes what is strikeable.
+measured. Q73: the beam's `expand` cut can drop a move that changes what is strikeable and it does not
+matter -- promoting such moves past the cut measured as a no-op on both the win rate and the reach
+metric, because the beam looks at them and its evaluator cannot see what they bought.
 
 **Group H is now empty.**
 

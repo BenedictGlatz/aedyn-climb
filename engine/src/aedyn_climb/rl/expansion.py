@@ -95,22 +95,35 @@ def unlocking_moves(state: State, ranked: list[Action], player: int) -> list[Act
 
 
 def expanded(state: State, ranked: list[Action], cap: int | None, player: int,
-              promote: bool) -> list[Action]:
-    """The children of one node: the prior's top `cap`, plus the unlocking MOVEs it dropped.
+             promote: bool) -> list[Action]:
+    """The children of one node: the prior's top `cap`, plus -- optionally -- the unlocking MOVEs
+    it dropped.
 
-    **Moves that change what is strikeable survive the cut.** `expand` trades breadth for depth by
-    trusting the policy's ranking, and the ranking is worst exactly where the search is most
-    useful: a sideways step that puts the enemy Harvester on a diagonal is an action PPO was never
-    rewarded for -- the reward is sparse, and the payoff is two actions away -- so it ranks low and
-    at `expand=4` it is dropped at every node of every Movement Step. The measured effect of that:
-    over the seven recorded games the searching agent struck a Harvester it could only reach by
-    moving on 9 of 85 turns, against 9 of 19 when the shot needed no move.
+    **Off by default, because it was measured twice and did nothing.** The reasoning that built it
+    still looks right on paper: `expand` trades breadth for depth by trusting the policy's ranking,
+    and the ranking is worst exactly where the search should be most useful, since a sideways step
+    that puts the enemy Harvester on a diagonal pays off two actions later and PPO was never
+    rewarded for making one. At `expand=4` such a move is dropped at every node of every Movement
+    Step, and `test_search_expansion.py` shows a forced win the cut loses and the promotion finds,
+    at the production width of 16 and cut of 4.
 
-    This is not a heuristic about which move is best. It is a statement about what the LEAF
-    EVALUATOR cannot see -- it scores end-of-turn positions, where a strike that was never set up
-    looks exactly like a strike that was never available -- and overriding the prior on precisely
-    that is what a prior-based cut is allowed to do. `PolicyPrior`'s own docstring draws the line
-    the same way: the prior decides what gets looked at, the critic still decides what is chosen.
+    **In real games it changes nothing.** Against greedy over 144 games with `value3` scoring
+    leaves: win rate 41.7% on against 41.0% off (one game), and on `analysis/reach.py`'s own
+    metric -- the one this was built to move -- the enemy Harvester was struck on 8.2% of the turns
+    it was reachable-only-by-moving **either way**, 293 of 319 missed against 281 of 306.
+
+    **The reason is worth keeping, because it says where the real bottleneck is.** The root fix
+    this was modelled on protects a TERMINAL win, and `CriticEvaluator` scores those exactly at
+    +-1 -- so getting the action looked at is the whole problem there. A repositioning move has no
+    terminal value: its worth is entirely the critic's estimate of the position it leads to, and
+    `value3` was fitted on greedy-vs-greedy games where nobody repositions to attack. The beam is
+    not failing to LOOK at these moves. It looks, scores them with an evaluator that cannot see
+    what they bought, and ranks them below everything else. Widening what gets looked at cannot
+    fix an evaluator, which is why this is off and why the roadmap's open item -- retrain the value
+    net on the searcher's own games -- is the thing that would move this number.
+
+    Kept rather than deleted so the hypothesis, its test and its refutation stay together, and so
+    it can be switched on in one flag the day the critic can tell these positions apart.
     """
     if cap is None:
         return ranked

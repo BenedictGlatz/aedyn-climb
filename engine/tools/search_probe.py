@@ -244,8 +244,9 @@ def main() -> None:
     parser.add_argument("--prune-root", action="store_true", default=False,
                         help="ABLATION: prune the root as well, which is the bug the "
                              "committed code fixed. Only for reproducing an old run")
-    parser.add_argument("--promote-unlocks", action="store_true", default=True,
-                        help="a MOVE that puts something in range survives the --expand cut")
+    parser.add_argument("--promote-unlocks", action="store_true", default=False,
+                        help="ABLATION: keep a MOVE that puts something in range out of the "
+                             "--expand cut. Measured as a no-op, so OFF by default")
     parser.add_argument("--no-promote-unlocks", dest="promote_unlocks", action="store_false",
                         help="ABLATION ONLY: the pre-fix cut, which drops it")
     parser.add_argument("--no-rethink", dest="rethink", action="store_false", default=True,
