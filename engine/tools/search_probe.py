@@ -150,7 +150,8 @@ def _make_evaluator(value_path: str | None, device: str):
     if value_path == NULL_EVALUATOR:
         return search.terminal_evaluator
     net, meta = value_net.load(Path(value_path), device)
-    return value_net.NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
+    return value_net.NetEvaluator(net, device, scalars=bool(meta.get("scalars")),
+                                  names=meta.get("scalar_names"))
 
 
 def _play_job(job: tuple) -> dict:

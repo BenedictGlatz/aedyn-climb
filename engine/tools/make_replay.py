@@ -60,6 +60,10 @@ is redacted, and there is no `prices`, since a price is a fact about a buyer and
 one. `state.json` enforces exactly that, so a recording is structurally distinguishable from a
 view that leaks.
 
+**A watcher gets `active_prices` instead** (2.10): what the player NOW TO MOVE would pay, moving
+between seats as the turn does. Not `prices` renamed -- that asks "what do YOU pay" and a watcher
+is nobody. Before it, a recording drew both Observations face up and priced neither.
+
 **`--hidden` restores the old one-seat recording**, and it is the honest tool for the narrower
 question: what did the agent do WITH WHAT IT COULD SEE. A full recording answers "what happened";
 a `--hidden --seat 1` recording answers "what did seat 1 know". Keep it for the second question,
@@ -193,6 +197,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="a checkpoint to play instead of --bot")
     parser.add_argument("--model-seat", default="0", choices=("0", "1", "both"),
                         help="which seat the checkpoint plays; the other is --bot")
+    parser.add_argument("--search-value-net", type=Path, default=None,
+                        help="the model PLANS its turns, scoring leaves with this net -- the seat "
+                             "the balance report was measured with")
+    parser.add_argument("--search-width", type=int, default=16)
+    parser.add_argument("--search-budget", type=int, default=3000)
+    parser.add_argument("--search-expand", type=int, default=4)
     parser.add_argument("--turn-cap", type=int, default=None)
     parser.add_argument("-o", "--out", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -218,7 +228,23 @@ def main(argv: list[str] | None = None) -> int:
         # definitions of how a checkpoint plays, and they would drift.
         from aedyn_climb.rl import checkpoint
 
-        agent = ModelOpponent(checkpoint.load_for_play(args.model), args.model.stem)
+        loaded = checkpoint.load_for_play(args.model)
+        if args.search_value_net is not None:
+            # **The same seat the balance report was measured with.** A replay played by a plain
+            # checkpoint would not reproduce a game the searching agent played -- same setup,
+            # different moves -- and a recording that silently diverges from the run it claims to
+            # come from is worse than no recording.
+            from aedyn_climb.rl.search_policy import SearchOpponent
+            from aedyn_climb.rl.value_net import NetEvaluator, load as load_value_net
+
+            net, meta = load_value_net(args.search_value_net)
+            agent = SearchOpponent(loaded, "search", width=args.search_width,
+                                   budget=args.search_budget, expand=args.search_expand,
+                                   evaluator=NetEvaluator(
+                                       net, "cpu", scalars=bool(meta.get("scalars")),
+                                       names=meta.get("scalar_names")))
+        else:
+            agent = ModelOpponent(loaded, args.model.stem)
         seat_policies = [BotOpponent(args.bot, setup.seed * 2),
                          BotOpponent(args.bot, setup.seed * 2 + 1)]
         for seat in ((0, 1) if args.model_seat == "both" else (int(args.model_seat),)):

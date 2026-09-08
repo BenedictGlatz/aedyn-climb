@@ -88,7 +88,8 @@ def _init_driver(model_path: str | None, search_spec: dict[str, Any] | None = No
         checkpoint = load_for_play(search_spec["model"])
         net, meta = load_value_net(Path(search_spec["value_net"]))
         _DRIVER["teacher_factory"] = make_search_teacher({
-            "evaluator": NetEvaluator(net, "cpu", scalars=bool(meta.get("scalars"))),
+            "evaluator": NetEvaluator(net, "cpu", scalars=bool(meta.get("scalars")),
+                                     names=meta.get("scalar_names")),
             "prior": PolicyPrior(checkpoint, "cpu") if search_spec.get("expand") else None,
             "width": search_spec.get("width", 16),
             "budget": search_spec.get("budget", 3000),

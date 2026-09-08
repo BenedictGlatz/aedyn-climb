@@ -51,7 +51,28 @@ def input_size(scalars: bool) -> int:
     return obs.size() + (vf.size() if scalars else 0)
 
 
-def encode(view: dict[str, Any], scalars: bool) -> np.ndarray:
+def scalar_names_for(size: int) -> tuple[str, ...] | None:
+    """Which scalar columns a net of this input width was fitted on.
+
+    **A saved net records its width and nothing about which columns produced it**, so the width is
+    the only identifier there is. That was harmless while there was one feature set and became a
+    silent brick the moment a second existed: an old net handed six columns it has never seen does
+    not fail, it produces confident nonsense. This turns that into a loud failure, and lets
+    `value3.pt` keep running while a wider net is fitted beside it.
+
+    `None` means the net took the planes alone.
+    """
+    if size == obs.size():
+        return None
+    for candidate in (vf.NAMES, vf.LEGACY_NAMES):
+        if size == obs.size() + len(candidate):
+            return candidate
+    raise ValueError(f"no scalar set produces an input of {size}; the feature set has changed "
+                     f"under a saved net and it cannot be loaded honestly")
+
+
+def encode(view: dict[str, Any], scalars: bool,
+           names: tuple[str, ...] | None = None) -> np.ndarray:
     """One row for the network: the planes, and optionally the scalars alongside them.
 
     **Alongside, never instead.** The planes are what tell two children of the same position
@@ -62,7 +83,7 @@ def encode(view: dict[str, Any], scalars: bool) -> np.ndarray:
     row = obs.encode(view)
     if not scalars:
         return row
-    return np.concatenate([row, vf.encode(view)])
+    return np.concatenate([row, vf.encode(view, names)])
 
 
 def build(size: int | None = None, hidden: tuple[int, ...] = HIDDEN) -> Any:
@@ -106,6 +127,9 @@ def load(path: Path, device: str = "cpu") -> tuple[Any, dict[str, Any]]:
     model.to(device)
     meta = dict(blob.get("meta", {}))
     meta.setdefault("scalars", blob.get("scalars", False))
+    # Resolved from the width rather than trusted from the file: nets saved before this existed
+    # carry no column list at all, and the width is what the first Linear layer actually demands.
+    meta["scalar_names"] = scalar_names_for(int(blob["size"]))
     return model, meta
 
 
@@ -118,10 +142,14 @@ class NetEvaluator:
     makes a comparison between them a comparison of the network alone.
     """
 
-    def __init__(self, model: Any, device: str = "cpu", scalars: bool = False) -> None:
+    def __init__(self, model: Any, device: str = "cpu", scalars: bool = False,
+                 names: tuple[str, ...] | None = None) -> None:
         self._model = model
         self._device = device
         self._scalars = scalars
+        #: Which scalar columns this net was fitted on. `load` puts it in the meta; passing it is
+        #: what lets an older net go on being evaluated after the feature set grows.
+        self._names = names
 
     def __call__(self, states: list[State], player: int) -> np.ndarray:
         import torch
@@ -134,7 +162,8 @@ class NetEvaluator:
             if winner is not None:
                 out[i] = 1.0 if winner == player else -1.0
             else:
-                vectors.append(encode(game.view(state, player), self._scalars))
+                vectors.append(encode(game.view(state, player), self._scalars,
+                                      self._names))
                 where.append(i)
         if vectors:
             with torch.no_grad():

@@ -187,7 +187,8 @@ def make_searcher(model, device: str):
     evaluator = None
     if spec.get("value_net"):
         net, meta = load_value_net(Path(spec["value_net"]), device)
-        evaluator = NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
+        evaluator = NetEvaluator(net, device, scalars=bool(meta.get("scalars")),
+                                 names=meta.get("scalar_names"))
     return SearchOpponent(model, "search", device=device, width=spec["width"],
                           budget=spec["budget"], expand=spec["expand"],
                           promote_unlocks=spec.get("promote_unlocks", False),
