@@ -2705,10 +2705,22 @@ that nothing is being missed on the other side.
       ratio predicts and overall AUC cannot.
 
       That reframes the work. **A wider distribution does not buy resolution**, so more games of a
-      different flavour is the wrong lever; what is needed is an objective that rewards ranking
-      SIBLINGS correctly rather than predicting an outcome -- a pairwise or ranking loss over the
-      children of one position, which is a different fit on data that can be collected the same
-      way. Q73 is the corroboration: a cut that provably drops the one move creating a strike was
+      different flavour is the wrong lever.
+
+      **Half of it turned out to be an input problem, and that half is done** (Q76). The eighteen
+      scalars were blind to MOVEMENT: two children of one position differing only by where a
+      creature stands were identical in every column, so the difference had to be read out of
+      8,349 mostly-zero planes -- the same failure that made the HP scalars necessary. Six columns
+      for what a move changes (threat on each Harvester, bodies standing where one strike kills
+      them, distance to the enemy Harvester) took the sibling ratio from 0.125 to **0.155** and
+      the searching agent from 56.2% to **59.0%**.
+
+      What is left is the structural half: an objective that rewards ranking SIBLINGS rather than
+      predicting an outcome. Note why more features can only go so far -- two children of the same
+      position in the same game carry the *same* outcome label, so outcome regression can only
+      separate them through features that happen to correlate with winning across the whole set.
+      Targets that differ between siblings mean bootstrapping from a deeper search, which is
+      expert iteration applied to the critic. Q73 is the corroboration: a cut that provably drops the one move creating a strike was
       fixed, and the reach miss rate sat at 91.8% either way, because getting a move looked at
       cannot help when the thing scoring it has no resolution at that scale.
 

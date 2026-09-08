@@ -2595,3 +2595,51 @@ were wrong with it were rules rather than rendering.
       ceiling — this stops the search being worse than not searching, which is a different and
       much cheaper problem than making it good.
 
+- [x] **Q76 — half the critic's blindness was an input problem: nothing it was handed changed
+      when a creature moved.**
+
+      Q73 measured the critic's spread between the children of one position at 0.125 of its spread
+      across a whole run, and called the fix an objective that ranks siblings. That is still the
+      structural answer, and it was not the cheap one.
+
+      **What was actually wrong.** `value_features.py` exists because the critic could not find
+      Harvester HP in 8,349 mostly-zero planes, so eighteen scalars were handed to it directly.
+      None of the eighteen moves when a creature does. Work through what separates two children of
+      one position: a strike changes HP and creature counts, a buy changes Root and deck size, a
+      summon changes creature count, a feed changes Root and hand size — and a **move changes
+      nothing at all**. So for the most common kind of sibling pair the critic was back to reading
+      the planes, which is the exact thing the scalars were introduced to stop it having to do.
+
+      **Six columns for what a move changes**: threat on each Harvester and the difference, bodies
+      standing where one enemy strike would kill them, and Chebyshev distance from the nearest own
+      body to the enemy Harvester. All geometry off `effective.covered_tiles`, so it cannot
+      disagree with the rules about what reaches what, and the at-risk test is the one
+      `analysis/exposure.py` scores a policy on so the feature and the metric agree.
+
+      Measured on the same 20,778 positions, and then in play:
+
+      | | value3 | value5 |
+      |---|---|---|
+      | AUC, all positions | 0.736 | 0.745 |
+      | AUC, off-turn (what a beam leaf is) | 0.732 | 0.737 |
+      | sibling spread | 0.0696 | 0.0999 |
+      | **ratio** | **0.125** | **0.155** |
+      | searching agent vs greedy | 56.2% | **59.0%** |
+
+      Sibling spread up 44% against a run-wide spread up 16%. It also ran *faster* despite an 8%
+      dearer encode, because the games got shorter — 21.0 turns against 22.1.
+
+      **Why this route is nearly exhausted.** Two children of the same position in the same game
+      carry the **same outcome label**, so a regression on outcomes can only separate them through
+      features that happen to correlate with winning across the whole dataset. Hand-picking
+      features works exactly as far as one can guess which correlations matter, and 0.155 is not a
+      fixed critic. Targets that genuinely differ between siblings require bootstrapping from a
+      deeper search, which is Q73's answer and still open.
+
+      **It also nearly broke every earlier net, silently.** A saved net records its input width and
+      nothing about which columns produced it. Adding a column therefore invalidates `value3.pt` —
+      the one the search actually ran on — and not loudly: an old net handed six columns it has
+      never seen returns confident nonsense rather than raising. `value_net.scalar_names_for`
+      resolves the column set from the width, `LEGACY_NAMES` keeps the old eighteen addressable,
+      and an unrecognisable width now raises. Worth remembering the next time a column is added.
+
