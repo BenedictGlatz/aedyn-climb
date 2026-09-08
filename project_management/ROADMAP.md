@@ -1858,6 +1858,18 @@ what the numbers say.
       `engine/data/incidents/` files are action-space encoding gaps, which are a different bug
       class and were handled where they happened. Mill farming stays open under Phase 7, where
       it is listed against an agent that can actually play.
+- [x] **A third probe: the strikes the agent could have WALKED to** (`analysis/reach.py`, plus
+      `analysis/approach.py`, which asks the engine, and `analysis/feeding.py` beside them).
+      `lethal` counts the wins a policy walked past and `exposure` the losses it walked into;
+      neither could see a policy that never repositions in order to attack, which turned out to be
+      the larger hole. Over seven recorded games of the searching agent the enemy Harvester was
+      already a legal target on 19 turns and went unstruck on 10 (53%), and was reachable **only
+      after moving** on 85 turns and went unstruck on 76 (89%) -- the Crimson Nightstalker in
+      `ricon_vs_doralu` sat directly behind it for consecutive turns without ever sidestepping onto
+      a diagonal. 113 of 308 turns opened with the Strike Step, after which move-then-strike is
+      impossible. `feeding` counts the other half: 162 of 808 Fruits fed to an opponent's card,
+      76 of them Provisions, which is a pure bonfire (Q72). Both wired into `eval_agent` behind
+      `--reach` / `--feeding`; the pair costs **1.2%** of wall time, below `lethal`.
 
 ---
 

@@ -2465,3 +2465,72 @@ were wrong with it were rules rather than rendering.
       the day a creature is printed with one, which is exactly when somebody needs to re-read this
       entry. The trap is removed before a card walks into it rather than after.
 
+
+## Closed in Phase 7 — what the replays showed
+
+- [x] **Q72 — Q67's economics do not price the choice, because Root does not survive the turn.
+      The legality stays; the fix is agent-side and measured.**
+
+      **What Q67 assumed.** Its ruling picked variant B over C precisely because "feeding the
+      enemy is now a gift, so nobody does it unless the board access is worth a Root". Read that
+      sentence against `turn.begin_turn`, which sets `side["root"] = 0` at the top of every turn,
+      and against the fact that buying is illegal while a chain is open and otherwise is not the
+      opponent's to do. **Root handed to the opponent during your turn is never spent by anybody.**
+      It is not a gift; it evaporates. So the choice does not price itself, and B kills the
+      behaviour no more effectively than doing nothing would.
+
+      **What that cost.** Measured over seven recorded games of the searching agent
+      (`client/replays/`, 808 `EAT_FRUIT` actions): 162 fed the actor's own Fruit to an opponent's
+      card, in every single case with one of the actor's own cards also on offer. 76 of those were
+      Provisions — a card whose entire text is "gain Root" — so they gave up a Root, gave the
+      opponent one they could not use, and bought nothing at all. Roughly eleven a game. The plain
+      checkpoint is worse: 1,306 of 4,645 over 144 games.
+
+      **Why the legality still stays.** The owner's ruling, and it is the right one: the rule
+      should read the same for every Fruit. Variant C would have to say *which* Fruits may only be
+      fed to your own cards, and the honest boundary is not a card shape — Abyssal Tempora's
+      `eaten_by` can leave an enemy water creature as the only legal Consumer in the game, so the
+      same card is a blunder in one position and forced in another. A rule that needs the board
+      state to say whether it applies is not a rule a table would keep.
+
+      **So it is a scoring bug, not a rules bug, and it was scored.** `analysis/feeding.py`
+      derives the dominated set from card data — no atom in the eaten row references the Consumer,
+      *and* an own-controlled Consumer was on offer — and counts it. `greedy_bot._eat_fruit` now
+      prices a feed by the Root the actor receives rather than a flat 12, which is what matters
+      because greedy teaches the clones and generates the games the value net is fitted on. A
+      searching agent could not see the difference either: `CriticEvaluator` scores end-of-turn
+      positions, where Root has already been spent or reset, so the two feeds tie at every leaf.
+
+      **The premise is load-bearing and is stated in the probe's docstring for that reason.** If a
+      card is ever printed that reads an opponent's Root, or if Root is ever carried across turns,
+      every number this produces becomes meaningless. Whether to make the gift real instead is
+      re-opened as Q74.
+
+- [x] **Q73 — the `expand` cut may not drop a move that changes what is strikeable.**
+
+      `rl/search.plan_turn` keeps the prior's top `expand` children at every node below the root.
+      A Movement Step offers fifteen to forty MOVEs, and the one that matters — the sidestep that
+      puts the enemy Harvester on a diagonal — is *by construction* the one the policy ranks
+      worst: the reward is sparse, the payoff is two actions away, and PPO was never rewarded for
+      making one. At `expand=4` it is dropped at every node of every Movement Step.
+
+      This is the same bug the module already fixed once at the root, where an unanswerable win on
+      `seed 900000` sat outside the policy's top five and the beam never looked at it. The fix has
+      the same shape and the same justification: **the prior decides what is looked at, and it may
+      not be allowed to hide what the leaf evaluator cannot see.** A critic scoring end-of-turn
+      positions cannot tell a strike that was never set up from one that was never available.
+
+      Promotion rather than a wider cap, because a second larger cap for MOVE lets through eight
+      to twelve moves per node of which usually zero matter. `expansion.unlocking_moves` is pure
+      geometry — `effective.covered_tiles_from`, no `apply`, no forward pass — and promotes at
+      most `PROMOTE_UNLOCKS = 2`. `promote_unlocks=False` is an ablation switch in the spirit of
+      `prune_root`, and exists only so the difference can be measured.
+
+      Measured on the boards in `test_search_expansion.py`: at the production width of 16 and cut
+      of 4, with a prior that ranks moves last, the promotion finds a forced win the cut otherwise
+      loses, for well under double the nodes.
+
+      **`BEGIN_STEP` was deliberately left unprotected in this pass.** The 113-of-308 turns that
+      opened with the Strike Step are a one-ply heuristic's failure far more than a beam's, and
+      one variable at a time is the rule. If the reach probe still reads high for the searching
+      agent, that is the next change and it gets its own measurement.
