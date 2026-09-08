@@ -83,27 +83,40 @@ def swing(state: State, attacker: str, target: str, player: int) -> float:
 
 
 def unlocks(state: State, iid: str, destination: board.Tile, player: int,
-             cache: dict[str, Any] | None) -> float:
-    """What standing on `destination` would let this card hit that standing here does not.
+            cache: dict[str, Any] | None) -> float:
+    """How much better -- or worse -- this card's best swing becomes if it stands on
+    `destination` instead of where it is.
 
-    **Pure geometry, no `apply`.** A bot that simulated every destination would spend one
-    `apply` per offer per decision, and this one has to be able to generate the 20,000 games
-    `train_critic.py` asks for. `effective.covered_tiles_from` is the same pattern read
-    anchored somewhere else -- and it has to be that rather than a translation of
-    `covered_tiles`, because a pattern is card-local and turned by `facing`, so what a card
-    covers is not a shape that can be slid across the board.
+    **A delta, written the way `_danger` is**: `best swing from there - best swing from here`, one
+    expression with two signs, so walking into a threat and walking out of one are the same rule
+    read in opposite directions. It was not, at first: it counted only targets that became newly
+    covered, so it priced *creating* a threat and priced *losing* one at zero, and a creature
+    already in range had nothing to gain from any move, tied with everything else at `END`, and
+    could be walked out of its own attack by the tie-break.
 
-    **Discounted, because the strike is conditional.** The Strike Step has to still be
-    unspent, the opponent gets a response window (Q56), and a Lie in Wait can exhaust the
+    **The measurement that prompted the rewrite did not confirm it, and that is worth recording.**
+    The suspicion was that this explained a jump in `analysis/reach.py`'s in-range miss rate, 42.5%
+    to 54.2% over 288 greedy-vs-greedy games. Writing it as a delta moved that to 53.9%, which is
+    noise. The real cause was target choice -- the bot now swings far more often, at creatures --
+    and the probe is Harvester-scoped, so the number was measuring something else entirely. The
+    delta stays because it is the correct shape and costs nothing, not because it fixed that.
+
+    **Pure geometry, no `apply`.** A bot that simulated every destination would spend one `apply`
+    per offer per decision, and this one has to generate the 20,000 games `train_critic.py` asks
+    for. `effective.covered_tiles_from` is the same pattern read anchored somewhere else, and it
+    has to be that rather than a translation of `covered_tiles`: a pattern is card-local and turned
+    by `facing`, so what a card covers is not a shape that can be slid across the board.
+
+    **Discounted, because the gain is conditional and the loss is not.** The Strike Step has to
+    still be unspent, the opponent gets a response window (Q56), and a Lie in Wait can exhaust the
     mover on the way. `UNLOCK_DISCOUNT` at a half is what keeps the ordering stable: a swing
-    already on offer always outranks the identical one that has to be walked to, so the bot
-    never defers a kill it could take now, while a move that unlocks a kill still outranks
-    every ordinary action by a wide margin.
+    already on offer always outranks the identical one that has to be walked to, so the bot never
+    defers a kill it could take now, while a move that unlocks a kill still outranks every
+    ordinary action by a wide margin.
     """
-    if st.steps_used(state, player)["strike"]:
-        # The Step is gone; whatever this move sets up cannot be cashed this turn.
-        return 0.0
-    if not combat.can_strike(state, iid):
+    if st.steps_used(state, player)["strike"] or not combat.can_strike(state, iid):
+        # Either the Step is gone or this card has no swing to gain or lose, so moving changes
+        # nothing that can be cashed this turn.
         return 0.0
     if cache is None:
         cache = {}
@@ -114,11 +127,16 @@ def unlocks(state: State, iid: str, destination: board.Tile, player: int,
     if reach == 0:
         return 0.0
 
-    # The cheap gate: nothing can be newly in range unless something stands within the
-    # pattern's longest ray of where we are going. Skips the pattern read on almost every move.
-    targets = [(other, inst) for other, inst in st.field(state)
-               if inst["controller"] != player and inst.get("attached_to") is None
-               and distance(destination, inst["tile"]) <= reach]
+    inst = st.find(state, iid)
+    if inst is None or inst.get("tile") is None:
+        return 0.0
+    origin = inst["tile"]
+    # The cheap gate: nothing can change unless something stands within the pattern's longest ray
+    # of one end or the other. Skips both pattern reads on almost every move.
+    targets = [(other, other_inst) for other, other_inst in st.field(state)
+               if other_inst["controller"] != player and other_inst.get("attached_to") is None
+               and (distance(destination, other_inst["tile"]) <= reach
+                    or distance(origin, other_inst["tile"]) <= reach)]
     if not targets:
         return 0.0
 
@@ -126,13 +144,16 @@ def unlocks(state: State, iid: str, destination: board.Tile, player: int,
     if here is None:
         here = {(t["x"], t["y"]) for t in effective.covered_tiles(state, iid)}
         cache[("covers", iid)] = here
-    there = {(t["x"], t["y"])
-             for t in effective.covered_tiles_from(state, iid, destination)}
+    there = {(t["x"], t["y"]) for t in effective.covered_tiles_from(state, iid, destination)}
 
-    best = 0.0
-    for other, inst in targets:
-        spot = (inst["tile"]["x"], inst["tile"]["y"])
-        if spot in here or spot not in there:
-            continue  # already covered, or still not covered: either way the move buys nothing
-        best = max(best, swing(state, iid, other, player))
-    return UNLOCK_DISCOUNT * best
+    best_here = best_there = 0.0
+    for other, other_inst in targets:
+        spot = (other_inst["tile"]["x"], other_inst["tile"]["y"])
+        if spot not in here and spot not in there:
+            continue
+        value = swing(state, iid, other, player)
+        if spot in here:
+            best_here = max(best_here, value)
+        if spot in there:
+            best_there = max(best_there, value)
+    return UNLOCK_DISCOUNT * (best_there - best_here)

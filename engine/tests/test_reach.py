@@ -185,3 +185,20 @@ def test_the_summary_survives_the_round_trip_through_plain_dicts() -> None:
     assert total.first_miss["card"] == DIAGONAL
     assert "only after moving" in reach.report(total)
     assert "no turn was ever surveyed" in reach.report(reach.ReachProbe())
+
+
+def test_a_miss_says_whether_it_swung_at_anything_at_all() -> None:
+    """**The split that keeps the headline honest.** The probe is Harvester-scoped, so a policy
+    that gets better at killing creatures reads as though it got worse -- which is exactly what
+    happened when the greedy scoring fix landed. Only "swung at nothing" is unambiguous."""
+    state = _sidestep_board()
+    opening = boards.action(state, type="BEGIN_STEP", step="movement")
+    elsewhere = {"player": 0, "action": {"type": "STRIKE", "attacker": "x", "target": "y"}}
+
+    quiet = _watch(state, opening)
+    assert quiet.reachable_by_moving == 1 and quiet.reachable_swung_elsewhere == 0
+
+    busy = _watch(state, opening, elsewhere)
+    assert busy.reachable_by_moving == 1 and busy.reachable_swung_elsewhere == 1
+    assert busy.reachable_struck == 0, "it still never hit the Harvester"
+    assert "swung at nothing at all" in reach.report(reach.merge([busy.summary()]))

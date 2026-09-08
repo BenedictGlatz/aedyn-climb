@@ -41,9 +41,13 @@ cannot move-then-strike for the rest of that turn however much the policy might 
 * **The opponent is assumed to pass** any window a probe move opens -- `approach.settled`, the same
   assumption `lethal.would_win` makes and for the same reason. A line the opponent could actually
   have answered is counted as available here.
-* **It says nothing about whether striking was RIGHT.** Walking a 2 HP creature into a 3-attack
-  pattern to deal 2 is a real decision, and this counts declining it as a miss. Read it as an upper
-  bound on blunders and as something to WATCH across checkpoints rather than as a count of them.
+* **It says nothing about whether striking was RIGHT, and the miss rate is confounded by target
+  choice.** Walking a 2 HP creature into a 3-attack pattern to deal 2 is a real decision, and this
+  counts declining it as a miss; so is swinging at a creature instead, and a policy that gets
+  better at killing creatures reads here as though it got worse. That is why every miss is reported
+  as two numbers -- swung at something else, and swung at nothing at all. **Only the second is
+  unambiguous.** It is what caught the greedy scoring fix looking like a regression when it was
+  not: in-range misses rose from 548 to 633 while swung-at-nothing fell from 316 to 207.
 * **Cost, which was expected to be the problem and is not.** This simulates moves, so it was built
   to be gated hard: turns where the cheap Chebyshev bound rejects every creature spend no `apply`
   at all, and the rest spend one to open the Step plus at most `approach.MOVE_PROBE_CAP` to confirm
@@ -81,11 +85,18 @@ class ReachProbe:
     in_range_struck: int = 0
     """...and it was struck at some point in that turn."""
 
+    in_range_swung_elsewhere: int = 0
+    """...and it was NOT, but the player did strike something else -- a target choice rather than a
+    refusal to attack. The headline cannot tell the two apart; see the confounding note above."""
+
     reachable_by_moving: int = 0
     """Turns where it was not in range, but the engine confirmed a move that would fix that."""
 
     reachable_struck: int = 0
     """...and it was struck at some point in that turn."""
+
+    reachable_swung_elsewhere: int = 0
+    """...and it was not, but the player did strike something else. Same split, same reason."""
 
     strike_before_movement: int = 0
     """Turns that entered the Strike Step before the Movement Step, closing off move-then-strike
@@ -126,8 +137,11 @@ class ReachProbe:
             self._open = self._survey(state, player, turn)
 
         action = chosen["action"]
-        if action["type"] == "STRIKE" and action["target"] == self._open["target"]:
-            self._open["struck"] = True
+        if action["type"] == "STRIKE":
+            if action["target"] == self._open["target"]:
+                self._open["struck"] = True
+            else:
+                self._open["swung"] = True
         elif action["type"] == "BEGIN_STEP" and self._open["first_step"] is None:
             self._open["first_step"] = action["step"]
 
@@ -135,7 +149,7 @@ class ReachProbe:
         """What was on offer when this turn began. One record, filled in once."""
         self.turns_surveyed += 1
         record: dict[str, Any] = {"key": turn, "target": None, "struck": False,
-                                  "first_step": None, "state": "nothing"}
+                                  "swung": False, "first_step": None, "state": "nothing"}
         target = approach.enemy_harvester(state, player)
         if target is None:
             return record
@@ -168,12 +182,15 @@ class ReachProbe:
             return
         if record["first_step"] == "strike":
             self.strike_before_movement += 1
+        missed_elsewhere = int(not record["struck"] and record["swung"])
         if record["state"] == "in range":
             self.in_range_at_start += 1
             self.in_range_struck += int(record["struck"])
+            self.in_range_swung_elsewhere += missed_elsewhere
         elif record["state"] == "after moving":
             self.reachable_by_moving += 1
             self.reachable_struck += int(record["struck"])
+            self.reachable_swung_elsewhere += missed_elsewhere
             if not record["struck"] and self.first_miss is None:
                 self.first_miss = {"turn": record["key"][0], "player": record["key"][1],
                                    "first_step": record["first_step"], **record["how"]}
@@ -188,8 +205,10 @@ class ReachProbe:
         self.turns_surveyed += other.turns_surveyed
         self.in_range_at_start += other.in_range_at_start
         self.in_range_struck += other.in_range_struck
+        self.in_range_swung_elsewhere += other.in_range_swung_elsewhere
         self.reachable_by_moving += other.reachable_by_moving
         self.reachable_struck += other.reachable_struck
+        self.reachable_swung_elsewhere += other.reachable_swung_elsewhere
         self.strike_before_movement += other.strike_before_movement
         self.movement_step_already_spent += other.movement_step_already_spent
         self.probe_applies += other.probe_applies
@@ -203,8 +222,10 @@ class ReachProbe:
             "turns_surveyed": self.turns_surveyed,
             "in_range_at_start": self.in_range_at_start,
             "in_range_struck": self.in_range_struck,
+            "in_range_swung_elsewhere": self.in_range_swung_elsewhere,
             "reachable_by_moving": self.reachable_by_moving,
             "reachable_struck": self.reachable_struck,
+            "reachable_swung_elsewhere": self.reachable_swung_elsewhere,
             "strike_before_movement": self.strike_before_movement,
             "movement_step_already_spent": self.movement_step_already_spent,
             "probe_applies": self.probe_applies,
@@ -222,8 +243,10 @@ def merge(summaries: Any) -> ReachProbe:
             turns_surveyed=int(summary.get("turns_surveyed", 0)),
             in_range_at_start=int(summary.get("in_range_at_start", 0)),
             in_range_struck=int(summary.get("in_range_struck", 0)),
+            in_range_swung_elsewhere=int(summary.get("in_range_swung_elsewhere", 0)),
             reachable_by_moving=int(summary.get("reachable_by_moving", 0)),
             reachable_struck=int(summary.get("reachable_struck", 0)),
+            reachable_swung_elsewhere=int(summary.get("reachable_swung_elsewhere", 0)),
             strike_before_movement=int(summary.get("strike_before_movement", 0)),
             movement_step_already_spent=int(summary.get("movement_step_already_spent", 0)),
             probe_applies=int(summary.get("probe_applies", 0)),
@@ -231,8 +254,15 @@ def merge(summaries: Any) -> ReachProbe:
     return total
 
 
-def _missed(missed: int, offered: int) -> str:
-    return f"{missed}/{offered} missed ({100.0 * missed / offered:.1f}%)" if offered else "none"
+def _missed(missed: int, offered: int, elsewhere: int) -> str:
+    """Both halves, always. A bare miss rate reads as "would not attack" and is not that: most of
+    it is usually "attacked something else", which is a target choice this probe has no opinion
+    about. The half that is unambiguous is the swung-at-nothing count."""
+    if not offered:
+        return "none"
+    return (f"{missed}/{offered} missed ({100.0 * missed / offered:.1f}%) -- "
+            f"{elsewhere} of them swung at something else, "
+            f"{missed - elsewhere} swung at nothing at all")
 
 
 def report(total: ReachProbe) -> str:
@@ -243,10 +273,12 @@ def report(total: ReachProbe) -> str:
     lines = [
         f"reach (already in range): the enemy Harvester was a legal target when the turn opened "
         f"on {total.in_range_at_start} turns, "
-        f"{_missed(total.in_range_at_start - total.in_range_struck, total.in_range_at_start)}",
+        f"{_missed(total.in_range_at_start - total.in_range_struck, total.in_range_at_start,
+                   total.in_range_swung_elsewhere)}",
         f"reach (only after moving): the engine was asked and offered a move that creates the "
         f"strike on {total.reachable_by_moving} turns, "
-        f"{_missed(total.reachable_by_moving - total.reachable_struck, total.reachable_by_moving)}",
+        f"{_missed(total.reachable_by_moving - total.reachable_struck, total.reachable_by_moving,
+                   total.reachable_swung_elsewhere)}",
         f"strike step entered before the movement step: {total.strike_before_movement}/"
         f"{total.turns_surveyed} turns -- move-then-strike was impossible on those, since a Step "
         f"is spent the moment it is entered",

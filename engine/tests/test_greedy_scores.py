@@ -144,13 +144,31 @@ def test_the_unlock_term_is_zero_once_the_strike_step_is_spent() -> None:
 
 
 def test_a_target_already_in_range_is_not_paid_for_twice() -> None:
-    """The `there - here` set difference. Moving from one tile that covers the Harvester to
-    another that also covers it has unlocked nothing."""
+    """The delta. Moving from one tile that covers the Harvester to another that also covers it
+    has changed nothing, so it is worth nothing -- not worth the swing twice."""
     state = boards.scenario(p0=[(DIAGONAL, (1, 4))], harvester_tiles=((0, 0), (2, 5)),
                             active=0, step="movement")
     attacker = boards.find(state, DIAGONAL, owner=0)
 
     assert scores.unlocks(state, attacker, {"x": 3, "y": 4}, 0, {}) == 0.0
+
+
+def test_walking_out_of_your_own_attack_costs_what_it_gives_up() -> None:
+    """**The regression this term was rewritten for.** Priced as "targets that became newly
+    covered", a creature standing in range had nothing to gain from any move, tied with everything
+    else at `END`, and the bot's die walked it out of its own attack -- turns that opened with the
+    Harvester in range and never struck it went from 42.5% to 54.2% over 288 greedy games. Written
+    as a delta, leaving is the negative of arriving."""
+    state = boards.scenario(p0=[(DIAGONAL, (1, 4))], harvester_tiles=((0, 0), (2, 5)),
+                            active=0, step="movement")
+    attacker = boards.find(state, DIAGONAL, owner=0)
+
+    away = scores.unlocks(state, attacker, {"x": 1, "y": 2}, 0, {})
+    assert away < 0.0, "abandoning a swing is worse than a move that changes nothing"
+
+    bot = _bot()
+    moves = _moves(state, attacker, bot)
+    assert moves[(1, 2)] < moves[(3, 4)], "and it loses to the move that keeps the shot"
 
 
 def test_the_pattern_is_read_from_the_destination_and_not_translated() -> None:
