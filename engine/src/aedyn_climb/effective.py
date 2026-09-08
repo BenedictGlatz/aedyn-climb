@@ -192,8 +192,34 @@ def covered_tiles(state: State, iid: str) -> list[board.Tile]:
     inst = st.find(state, iid)
     if inst is None or inst["zone"] != "field":
         return []
+    return covered_tiles_from(state, iid, inst["tile"])
+
+
+def covered_tiles_from(state: State, iid: str, origin: board.Tile) -> list[board.Tile]:
+    """Every tile this card's range would reach if it stood on `origin`.
+
+    `covered_tiles` is this same question anchored at where the card actually is. The two are
+    split because **"would moving there put something in range" is a real question** -- the reach
+    probe asks it as a diagnostic and the greedy bot asks it to decide whether a move is worth
+    taking -- and translating `covered_tiles`' output is the wrong way to answer it. A pattern is
+    **card-local** and turned by `facing`, so what a card covers is not a rigid shape that may be
+    slid across the board: an asymmetric pattern on a card facing S covers a different set of
+    world tiles than the same offsets read from a card facing N.
+
+    **Pure geometry, and deliberately less than `combat.legal_targets`.** It does not apply the
+    nearest-card rule, Blind Spot, Diving or the Taunt narrowing, so a caller that needs the
+    engine's real answer to "may this be struck" must ask `combat`. Q32 is honoured for free,
+    because `attack_pattern` already returns an empty pattern for an exhausted card.
+
+    `origin` is taken as given and is not checked for being on the board or free -- the callers
+    hand it a destination the engine has already offered, and a gate that re-derived legality
+    here would be a second definition of where a card may stand.
+    """
+    inst = st.find(state, iid)
+    if inst is None or inst["zone"] != "field":
+        return []
     pattern = attack_pattern(state, iid)
-    return [tile for _d, _n, tile in board.pattern_rays(inst["tile"], pattern, inst["facing"])]
+    return [tile for _d, _n, tile in board.pattern_rays(origin, pattern, inst["facing"])]
 
 
 def in_range_of(state: State, anchor: str, other: str) -> bool:
