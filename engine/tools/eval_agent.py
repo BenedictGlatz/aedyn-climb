@@ -120,7 +120,9 @@ def run(args: argparse.Namespace) -> int:
                        else str(args.search_value_net),
                        "width": args.search_width, "budget": args.search_budget,
                        "expand": args.search_expand,
-                       "promote_unlocks": args.promote_unlocks}
+                       "promote_unlocks": args.promote_unlocks,
+                       "trust": args.trust,
+                       "keep_policy_line": args.keep_policy_line}
         print(f"agent plans its turns: width {args.search_width}, expand {args.search_expand}, "
               f"leaves by {args.search_value_net or 'the checkpoint value head'}", file=sys.stderr)
     for record in _results(jobs, args.jobs, str(args.model), args.device, model, search_spec):
@@ -200,6 +202,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--search-width", type=int, default=16)
     parser.add_argument("--search-budget", type=int, default=3000)
     parser.add_argument("--search-expand", type=int, default=4)
+    parser.add_argument("--trust", type=float, default=None,
+                        help="how much better than the POLICY's own turn the search's must be "
+                             "before it is played (default 0.07, measured). 0 always plays it")
+    parser.add_argument("--keep-policy-line", action="store_true", default=True,
+                        help="reserve a beam slot for the line the policy wanted. Worth 10 points "
+                             "on its own; on by default")
+    parser.add_argument("--no-keep-policy-line", dest="keep_policy_line", action="store_false",
+                        help="ABLATION: let the beam prune the policy's line away, as it did")
     parser.add_argument("--promote-unlocks", action="store_true", default=False,
                         help="ABLATION: keep a MOVE that puts something in range out of the "
                              "--search-expand cut. Measured as a no-op on both win rate and reach, "
@@ -235,6 +245,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-feeding", dest="feeding", action="store_false")
     parser.add_argument("--progress-every", type=int, default=50)
     args = parser.parse_args(argv)
+    if args.trust is None:
+        from aedyn_climb.rl.search_policy import TRUST
+
+        args.trust = TRUST
     if args.jobs <= 0:
         import os
 

@@ -180,6 +180,7 @@ def make_searcher(model, device: str):
     spec = _WORKER.get("search")
     if not spec:
         return None
+    from aedyn_climb.rl import search_policy
     from aedyn_climb.rl.search_policy import SearchOpponent
     from aedyn_climb.rl.value_net import NetEvaluator, load as load_value_net
 
@@ -190,6 +191,8 @@ def make_searcher(model, device: str):
     return SearchOpponent(model, "search", device=device, width=spec["width"],
                           budget=spec["budget"], expand=spec["expand"],
                           promote_unlocks=spec.get("promote_unlocks", False),
+                          trust=spec.get("trust", search_policy.TRUST),
+                          keep_policy_line=spec.get("keep_policy_line", True),
                           evaluator=evaluator)
 
 

@@ -161,7 +161,7 @@ def _play_job(job: tuple) -> dict:
     wanted from it.
     """
     (label, seed, pair, seat, opponent_name, width, budget, expand, rethink, prune_root,
-     promote_unlocks) = job
+     promote_unlocks, trust, keep_policy) = job
     model, device = _WORKER["model"], str(_WORKER["device"])
     setup = MatchSetup(seed=seed, harvesters=tuple(pair))
     if label == "plain":
@@ -170,6 +170,7 @@ def _play_job(job: tuple) -> dict:
         agent = SearchOpponent(model, "search", device=device,
                                width=width, budget=budget, expand=expand, rethink=rethink,
                                prune_root=prune_root, promote_unlocks=promote_unlocks,
+                               trust=trust, keep_policy_line=keep_policy,
                                evaluator=_WORKER.get("evaluator"))
     record = play(agent, BotOpponent(opponent_name, seed), setup, seat)
     record["values"] = list(getattr(agent, "values", []))
@@ -177,6 +178,11 @@ def _play_job(job: tuple) -> dict:
         "searches": getattr(agent, "searches", 0), "nodes": getattr(agent, "nodes", 0),
         "fallbacks": getattr(agent, "fallbacks", 0), "replans": getattr(agent, "replans", 0),
         "rethinks": getattr(agent, "rethinks", 0),
+        "deferrals": getattr(agent, "deferrals", 0),
+        "unpriced": getattr(agent, "unpriced", 0),
+        "agreed": getattr(agent, "agreed", 0),
+        "unfinished": getattr(agent, "unfinished", 0),
+        "cashed": getattr(agent, "cashed", 0),
     }
     return record
 
@@ -215,7 +221,8 @@ def run(args: argparse.Namespace) -> None:
     results = {}
     for label in ("plain", "search"):
         jobs = [(label, seed, pair, seat, args.opponent, args.width, args.budget,
-                 args.expand, args.rethink, args.prune_root, args.promote_unlocks)
+                 args.expand, args.rethink, args.prune_root, args.promote_unlocks,
+                 args.trust, args.keep_policy_line)
                 for seed, pair, seat in setups]
         started = time.perf_counter()
         records = _results(jobs, args.jobs, str(args.model), args.device, model,
@@ -229,6 +236,12 @@ def run(args: argparse.Namespace) -> None:
                   f"{cost['nodes'] / max(1, cost['searches']):,.0f} applies/turn, "
                   f"{cost['fallbacks']} fallbacks, {cost['replans']} replans, "
                   f"{cost['rethinks']} rethinks")
+            if cost["deferrals"] or cost["unpriced"]:
+                print(f"    trust region        {cost['deferrals']} turns deferred to the policy, "
+                      f"{cost['unpriced']} unpriced of {cost['searches']} searches "
+                      f"({cost['agreed']} agreed with the policy, "
+                      f"{cost['unfinished']} could not be priced, "
+                      f"{cost['cashed']} were outright wins)")
             calibration(records)
 
     a, b = results["plain"], results["search"]
@@ -259,9 +272,14 @@ def main() -> None:
     parser.add_argument("--prune-root", action="store_true", default=False,
                         help="ABLATION: prune the root as well, which is the bug the "
                              "committed code fixed. Only for reproducing an old run")
+    parser.add_argument("--trust", type=float, default=0.0,
+                        help="how much better than the policy's own turn the search's must be")
+    parser.add_argument("--keep-policy-line", action="store_true", default=True,
+                        help="reserve a beam slot for the line the policy wanted")
+    parser.add_argument("--no-keep-policy-line", dest="keep_policy_line",
+                        action="store_false", help="ABLATION: let the beam prune it away")
     parser.add_argument("--promote-unlocks", action="store_true", default=False,
-                        help="ABLATION: keep a MOVE that puts something in range out of the "
-                             "--expand cut. Measured as a no-op, so OFF by default")
+                        help="ABLATION: keep a strike-creating MOVE out of the --expand cut")
     parser.add_argument("--no-promote-unlocks", dest="promote_unlocks", action="store_false",
                         help="ABLATION ONLY: the pre-fix cut, which drops it")
     parser.add_argument("--no-rethink", dest="rethink", action="store_false", default=True,
