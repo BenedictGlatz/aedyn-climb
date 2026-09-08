@@ -2550,3 +2550,48 @@ were wrong with it were rules rather than rendering.
       **`BEGIN_STEP` was going to be the follow-up and is not worth trying under this critic.**
       43% of the searching agent's turns still open with the Strike Step, but if promoting a move
       past the cut buys nothing, promoting a Step will not either.
+
+- [x] **Q75 — the search was losing to the policy it wraps because it threw the policy's line
+      away. Keeping one beam slot for it is worth ten points, before any other change.**
+
+      **The symptom.** `search_probe` over 144 games against the post-Q72 greedy: the plain
+      checkpoint 51.4%, the same checkpoint planning its turns 41.0%. The search took **52 of 52**
+      unanswerable forced wins where the policy missed 8.1% of them, and lost the run anyway. That
+      split is the diagnosis in one line: where the evaluator is EXACT — `CriticEvaluator`
+      short-circuits a finished game to ±1 — searching helps; where it is an estimate, searching
+      hurts. A search winning exactly where its evaluator cannot be wrong is not short of depth.
+
+      **The mechanism is the optimizer's curse**, and Q73's sibling-spread number is what makes it
+      quantitative: the critic's spread between the children of one position is 0.125 of its spread
+      across a run, so the evaluation errors are the size of the differences being ranked. An
+      argmax over thousands of candidate turns then does not find the best line, it finds the line
+      whose error is most positive. The more the beam looks, the worse that gets.
+
+      **The fix arrived by accident, which is worth admitting.** A trust region was the intended
+      change — play the plan only when it beats the policy's own turn by more than the critic can
+      resolve — and it needed a reference point, so `plan_turn` gained a reserved beam slot for the
+      line the policy wanted. Without that slot the beam pruned the policy's line away and **248 of
+      341 searches could not be priced at all**; the gate was reading a hole and letting every plan
+      through. Reserving the slot dropped that to 4 of 267 — and, with no gate attached, took the
+      search from 41.0% to 51.4%. Keeping a sane line in the pool is most of the cure, because the
+      search can then only depart from it by outscoring it at every level.
+
+      The trust region does add on top: **56.2% at 0.07 and 55.6% at 0.30**, a plateau rather than
+      a knife-edge, with 0% of forced wins missed throughout. So the searching seat is now better
+      than the policy at ordinary play AND keeps the finishing the policy does not have.
+
+      **Three limitations, stated because the numbers are quotable and the caveats are not
+      obvious.** n=144 puts the standard error near 4.1 points, so the reservation (~2.5 SE) is
+      solid and the trust region's further 4.8 (~1.2 SE) is suggestive pending a 1440-game run.
+      `policy_gap` prices the policy's opening using the best continuation **the search** found,
+      which the policy has no obligation to follow, so it is systematically generous to the policy
+      — the won-turn guard patches the worst symptom, which was forced wins missed going 0% → 8.3%
+      the moment the comparison started working, but not the bias. And a deferral covers a whole
+      turn, reopened only by a forced win, because re-searching every decision would cost thirteen
+      searches a turn instead of one.
+
+      **It does not repeal Q73.** The critic still cannot separate siblings; what changed is that
+      the search no longer amplifies that weakness into a loss. A better critic is still the
+      ceiling — this stops the search being worse than not searching, which is a different and
+      much cheaper problem than making it good.
+

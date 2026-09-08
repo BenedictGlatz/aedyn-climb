@@ -2725,9 +2725,13 @@ that nothing is being missed on the other side.
       can win the final comparison are ones that ENDED the turn -- it hands back the shortest turn
       it found. 5.6% is therefore a floor for "the beam with no evaluator", not a clean estimate of
       "the beam with an uninformative one". It bounds the question rather than settling it.
-- [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and on
-      the committed code the search is WORSE than the policy it wraps. Cloning from it now would
-      teach a network to stall. The premise is repaired by the item above, not by more games.
+- [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and
+      until Q75 the search was WORSE than the policy it wraps -- cloning from it would have taught
+      a network to stall. **Q75 repaired that premise without touching the critic**: reserving a
+      beam slot for the policy's own line took the searching seat from 41.0% to 51.4%, and the
+      trust region on top to 56.2%, with 0% of forced wins missed. So the search is now a better
+      teacher than the policy for the first time, and the blocker on this item is the 1440-game
+      confirmation rather than a new idea.
 - [ ] **Decide what the search default should be, once the critic can carry it.** Today the choice
       is between winning and finishing and the committed default picks neither well. Do not settle
       this by taste while the evaluator is the binding constraint.
