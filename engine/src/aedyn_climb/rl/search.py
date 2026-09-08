@@ -32,6 +32,9 @@ from typing import Any, Protocol
 import numpy as np
 
 from .. import game
+# Re-exported, not merely used: `search.CriticEvaluator` is the name three tools and the test
+# suite already know, and a split that renamed it would be a refactor pretending to be a move.
+from .evaluators import CriticEvaluator, terminal_evaluator  # noqa: F401
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -256,60 +259,3 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
         gap = float(ranked[0] - ranked[1])
     return Plan(line=best.line, value=best_value, nodes=nodes, depth=depth,
                 truncated=truncated, first_gap=gap)
-
-
-class CriticEvaluator:
-    """Leaf values from a trained checkpoint's value head.
-
-    **A finished game is scored exactly, not estimated.** The critic is an approximation and a
-    win is not, so short-circuiting terminal positions to +-1 is both cheaper and strictly more
-    accurate -- and it is what makes the search reliably take a forced win, which is the whole
-    reason this was built.
-
-    **Known approximation:** at a leaf the turn has usually passed to the opponent, while the
-    critic was trained on positions where the encoding seat was the one to act. The value is still
-    read from `player`'s seat, so it answers "how do my prospects look", but it is being asked
-    slightly off the distribution it was fitted on. Worth watching rather than assuming away.
-    """
-
-    def __init__(self, model: Any, device: str = "cpu") -> None:
-        self._model = model
-        self._device = device
-
-    def __call__(self, states: list[State], player: int) -> np.ndarray:
-        import torch
-
-        from . import observation as obs
-
-        out = np.zeros(len(states), dtype=np.float32)
-        vectors: list[np.ndarray] = []
-        where: list[int] = []
-        for i, state in enumerate(states):
-            winner = state["winner"]
-            if winner is not None:
-                out[i] = 1.0 if winner == player else -1.0
-            else:
-                vectors.append(obs.encode(game.view(state, player)))
-                where.append(i)
-        if vectors:
-            with torch.no_grad():
-                batch = torch.as_tensor(np.asarray(vectors, dtype=np.float32),
-                                        device=self._device)
-                values = self._model.policy.predict_values(batch)
-            out[where] = values.cpu().numpy().reshape(-1)
-        return out
-
-
-def terminal_evaluator(states: list[State], player: int) -> np.ndarray:
-    """An evaluator with no network: +-1 for a finished game, 0 otherwise.
-
-    Useless as a player -- it cannot tell a good position from a bad one -- but it turns the beam
-    into a pure forced-win finder, which is exactly what the tests need to assert that the search
-    machinery works without dragging a checkpoint into the test suite.
-    """
-    out = np.zeros(len(states), dtype=np.float32)
-    for i, state in enumerate(states):
-        winner = state["winner"]
-        if winner is not None:
-            out[i] = 1.0 if winner == player else -1.0
-    return out
