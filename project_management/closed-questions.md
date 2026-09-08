@@ -2535,9 +2535,17 @@ were wrong with it were rules rather than rendering.
       bought, and ranks them last anyway.** Widening what gets looked at cannot fix an evaluator.
 
       Shipped **off by default**, code and test kept, because the mechanism is real and one flag
-      turns it on the day the critic can tell those positions apart. That day is the roadmap's own
-      open item — retrain the value net on the *searcher's* games rather than greedy's — which
-      this promotes from a nice-to-have to the thing actually in the way.
+      turns it on the day the critic can tell those positions apart.
+
+      **Which is not the day this entry first guessed.** The obvious follow-on — that `value3` was
+      fitted on the wrong distribution — was then measured and is false: `critic_probe.py` reports
+      AUC 0.739 with the encoding seat to act and 0.732 with the opponent to act, the same number,
+      so the off-distribution approximation `CriticEvaluator` warns about costs nothing here. The
+      real finding is that probe's third measurement: **sibling spread 0.125 of the run-wide
+      spread.** The critic tells a won game from a lost one and cannot tell two children of the
+      same position apart, which is the only comparison a beam makes. So what is wanted is not
+      more games from a different distribution but an objective that rewards ranking siblings —
+      and that is now the roadmap item, rewritten.
 
       **`BEGIN_STEP` was going to be the follow-up and is not worth trying under this critic.**
       43% of the searching agent's turns still open with the Strike Step, but if promoting a move

@@ -2691,14 +2691,30 @@ that nothing is being missed on the other side.
       is being used by an agent playing greedy; a searching agent generates a different
       distribution. This is the expert-iteration loop applied to the CRITIC, and it is the cheap
       half -- no rollouts, and `critic_probe` falsifies a round in minutes.
-      **Q73 promoted this from a nice-to-have to the thing actually in the way.** A cut that
-      provably drops the one move which creates a strike was fixed, and fixing it changed nothing:
-      the reach miss rate sat at 91.8% with the fix on and 91.8% with it off. The beam is not
-      failing to LOOK at those moves -- it looks, and scores them with an evaluator fitted on games
-      where nobody ever made one. Every other lever on the search is downstream of that, so
-      spending effort on width, cut or Step ordering before this lands is spending it on the wrong
-      variable. The same run re-confirms the line below: plain 51.4%, searching 41.7%, against the
-      post-Q72 greedy.
+      **Measured, and the distribution is NOT the problem -- so this item as written would not
+      have fixed anything.** `critic_probe.py` on `value3` over 120 games: AUC 0.739 with the
+      encoding seat to act and **0.732 with the opponent to act**. Those are the same number. The
+      approximation `CriticEvaluator` flags in its own docstring, and which this item was written
+      to close, is real in principle and worth nothing in practice.
+
+      **What the same probe found instead is measurement 3, and it is much worse.** Sibling spread
+      0.0696 within a position against 0.5559 across the run -- a **ratio of 0.125**. The critic
+      separates a won GAME from a lost one perfectly well and cannot separate a good MOVE from a
+      mediocre one in the same position, which is the only thing a beam ever asks it. `value4` is
+      no better: 0.131, with a higher overall AUC and a worse search, which is exactly what that
+      ratio predicts and overall AUC cannot.
+
+      That reframes the work. **A wider distribution does not buy resolution**, so more games of a
+      different flavour is the wrong lever; what is needed is an objective that rewards ranking
+      SIBLINGS correctly rather than predicting an outcome -- a pairwise or ranking loss over the
+      children of one position, which is a different fit on data that can be collected the same
+      way. Q73 is the corroboration: a cut that provably drops the one move creating a strike was
+      fixed, and the reach miss rate sat at 91.8% either way, because getting a move looked at
+      cannot help when the thing scoring it has no resolution at that scale.
+
+      And the search actively HURTS rather than merely failing to help -- plain 51.4%, searching
+      41.7% against the post-Q72 greedy -- which is the signature of a ranking that is worse than
+      the policy prior it overrides, not one that is merely narrow.
 - [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and on
       the committed code the search is WORSE than the policy it wraps. Cloning from it now would
       teach a network to stall. The premise is repaired by the item above, not by more games.
