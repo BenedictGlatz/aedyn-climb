@@ -2643,3 +2643,34 @@ were wrong with it were rules rather than rendering.
       resolves the column set from the width, `LEGACY_NAMES` keeps the old eighteen addressable,
       and an unrecognisable width now raises. Worth remembering the next time a column is added.
 
+
+- [x] **Q77 — the trust region reached the player and not the labeller, so the overnight clone was
+      being taught the plans the gate exists to reject.** *(2026-09-09)*
+
+      Q75 added the trust region to `rl/search_policy.SearchOpponent` and measured what it was
+      worth. `rl/search_teacher.SearchTeacher` calls the same `search.plan_turn` and is the other
+      consumer of a `Plan` — it is what labels decisions for `tools/clone_greedy.py`, which is
+      stage 2 of `tools/overnight.sh` and gets a six-hour time box. It took every plan
+      unconditionally.
+
+      **The two ends are already measured, which is what makes this a defect rather than a
+      preference.** An ungated search plays at 41.0%; the gated one plays at 60.3% over 1440 games.
+      Cloning the ungated teacher is therefore not "cloning a slightly weaker expert" — it is
+      copying, on purpose, the plans that were selected precisely because their evaluation error
+      happened to be most positive. That is the optimizer's curse turned into a training target.
+
+      **The fix is deliberately not a second implementation.** `WON` and `TRUST` are imported from
+      `search_policy` rather than restated, and `SearchTeacher._worth_overriding` says outright
+      that the argument lives in one place. The two consumers of a `Plan` drifting apart is the
+      whole bug; a copied constant would be the same bug with a longer fuse.
+
+      Three details carried across from the player, for the same reasons: the deferral is scoped to
+      `(turn, player)` so a turn costs one search and not thirteen; a plan worth `>= WON` is taught
+      whatever `policy_gap` says, because ±1 from a finished game is not the kind of estimate the
+      gate distrusts; and an unpriceable plan is taught and counted, because a gate that fires on
+      missing information fires at random.
+
+      **What is NOT claimed.** No run has yet been trained through the gated teacher. The
+      justification is that the teacher now plays the line that measured 60.3% instead of the one
+      that measured 41.0%, not that a resulting student has been evaluated. The next
+      `overnight.sh` produces that number.

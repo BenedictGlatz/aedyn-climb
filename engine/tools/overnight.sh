@@ -28,7 +28,11 @@ REPORTS="$RUNS/reports"
 mkdir -p "$REPORTS"
 
 TEACHER_MODEL="$RUNS/phase7/final.zip"
-VALUE_NET="$RUNS/value3.pt"
+# value5 adds the six reach scalars (Q76). Adopted over value3 on four measurements pointing the
+# same way: 1440 games 60.3% vs 56.7%, 144 games 59.0% vs 56.2%, and on critic_probe an AUC of
+# 0.745 vs 0.736 with a sibling-spread ratio of 0.155 vs 0.125 -- the last is the one that matters
+# to a beam, since it is the spread BETWEEN the children of one position that a search ranks.
+VALUE_NET="$RUNS/value5.pt"
 
 say() { echo ""; echo "=== $(date +%H:%M:%S) | $* ==="; }
 
@@ -74,7 +78,7 @@ fi
 # every game, so its per-game cost is roughly double the probe's, and a teacher that labels 800
 # games beats a better teacher that labels 200 -- a clone is bounded by its teacher's quality but
 # starved by its teacher's throughput.
-say "STAGE 2  cloning from the turn search (time-boxed to 6h)"
+say "STAGE 2  cloning from the turn search (time-boxed to 8h)"
 if [ ! -f "$TEACHER_MODEL" ] || [ ! -f "$VALUE_NET" ]; then
   echo "  MISSING teacher inputs; skipping"
 else
@@ -84,17 +88,22 @@ else
   # is being re-derived far more often than once a turn. At 1,200 games and eight workers that is
   # 12.5 hours for ROUND ONE, which would have spent the night and saved no checkpoint at all.
   #
-  # So: 300 games, twelve workers. Round 1 has no driver and each worker holds only the teacher's
-  # two networks, and a DAgger round adds the student's checkpoint on top -- still inside memory
-  # at twelve. Why the search replans per decision is worth finding, and is not worth finding at
-  # two in the morning with a run to launch.
-  timeout 21600 python -u engine/tools/clone_greedy.py \
+  # So: twelve workers, and the games sized from the box rather than the box from the games. At
+  # 0.53s a decision and twelve workers that is about 37s of wall clock per game, so 400 + 3x120 =
+  # 760 games is roughly 7.7 hours inside an 8 hour box. Round 1 has no driver and each worker
+  # holds only the teacher's two networks; a DAgger round adds the student's checkpoint on top,
+  # still inside memory at twelve. Why the search replans per decision is still worth finding.
+  #
+  # **Overrunning the box is safe and undersizing it is not.** A timeout leaves the checkpoint from
+  # the last completed round on disk, so an optimistic size costs one unfinished round while a
+  # pessimistic one costs hours of an idle machine. Sized to overrun slightly, on purpose.
+  timeout 28800 python -u engine/tools/clone_greedy.py \
     --run "$CLONE_RUN" \
     --teacher search \
     --teacher-model "$TEACHER_MODEL" \
     --teacher-value-net "$VALUE_NET" \
     --teacher-width 12 --teacher-expand 3 --teacher-budget 2000 \
-    --games 300 --rounds 3 --dagger-games 100 \
+    --games 400 --rounds 4 --dagger-games 120 \
     --epochs 4 --margin-weight 3 --oversample 8 \
     --memmap --half --jobs 12
   echo "  clone stage exit: $?  (124 means the time box, not a crash --"
@@ -107,7 +116,7 @@ if [ -f "$CLONE_CK" ]; then
   timeout 5400 python -u engine/tools/eval_agent.py \
     --model "$CLONE_CK" --opponent greedy --games 1440 --jobs 12 \
     --run-id "$CLONE_ID" \
-    --notes "clone taught by the turn search with the value3 evaluator"
+    --notes "clone taught by the turn search with the value5 evaluator"
   echo "  eval exit: $?"
 else
   echo "  NO CHECKPOINT at $CLONE_CK -- stage 2 produced nothing, skipping"

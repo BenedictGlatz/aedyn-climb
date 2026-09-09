@@ -72,6 +72,29 @@ RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
 #: memory that is allocated either way; a truncated round costs the whole point of the run.
 ROWS_PER_GAME = 460
 
+#: The same trap, one teacher later. A SEARCH teacher logs 720-930 decisions a game, so 460
+#: truncates it by roughly half -- silently, exactly as 260 truncated `greedy-cautious`. Kept
+#: teacher-dependent rather than raised for everyone: the buffer is allocated up front, and 960
+#: rows for a greedy run would double a reservation already measured in gigabytes to hold rows
+#: nothing will write.
+SEARCH_ROWS_PER_GAME = 960
+
+#: Score margin above which a decision counts as decisive, per teacher.
+#:
+#: **The two teachers report margins in different UNITS, and that is the whole hazard.** Greedy's
+#: is a difference of hand-written scores where a Harvester kill is 1000; 50 sits sensibly between
+#: ordinary play and a real decision. `Plan.first_gap` is a difference of critic values, which live
+#: in about [-2, +2], so 50 selects nothing: the last run recorded `decisive: null` and printed
+#: BELOW THE GATE, and the `--oversample` machinery did nothing at all.
+DECISIVE = {"search": 0.25}
+DEFAULT_DECISIVE = 50.0
+
+
+def rows_per_game(teacher: str) -> int:
+    """Rows to reserve per game. Too LOW does not raise -- `Aggregate.add` truncates and returns a
+    smaller count -- so this has to be right, not merely usually large enough."""
+    return SEARCH_ROWS_PER_GAME if teacher == "search" else ROWS_PER_GAME
+
 
 def train(args: argparse.Namespace) -> int:
     import torch
@@ -99,8 +122,11 @@ def train(args: argparse.Namespace) -> int:
     total_games = args.games + args.dagger_games * max(args.rounds - 1, 0)
     scratch = (RUNS_DIR / args.run / "observations.raw") if args.memmap else None
     store = np.float16 if args.half else np.float32
-    aggregate = dataset.Aggregate(total_games * ROWS_PER_GAME, path=scratch, dtype=store)
-    gigabytes = total_games * ROWS_PER_GAME * obs.size() * np.dtype(store).itemsize / 1e9
+    per_game = rows_per_game(args.teacher)
+    if args.decisive is None:
+        args.decisive = DECISIVE.get(args.teacher, DEFAULT_DECISIVE)
+    aggregate = dataset.Aggregate(total_games * per_game, path=scratch, dtype=store)
+    gigabytes = total_games * per_game * obs.size() * np.dtype(store).itemsize / 1e9
     print(f"observations: {'disk ' + str(scratch) if scratch else 'RAM'}, "
           f"{np.dtype(store).name}, {gigabytes:.1f} GB")
     scored: dict = {}
@@ -117,7 +143,7 @@ def train(args: argparse.Namespace) -> int:
         search_spec = {"model": str(args.teacher_model),
                        "value_net": str(args.teacher_value_net),
                        "width": args.teacher_width, "budget": args.teacher_budget,
-                       "expand": args.teacher_expand}
+                       "expand": args.teacher_expand, "trust": args.teacher_trust}
         print(f"teacher: turn search, width {args.teacher_width}, expand {args.teacher_expand}, "
               f"leaves scored by {args.teacher_value_net}")
 
@@ -187,6 +213,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="train_critic.py net the search teacher scores LEAVES with. This is "
                              "what lifts the ceiling: a clone cannot beat its teacher, and the "
                              "old ceiling was a hand-written heuristic's")
+    parser.add_argument("--teacher-trust", type=float, default=None,
+                        help="how much better than its own POLICY's turn the search's turn must be "
+                             "before it is taught (Q77). Defaults to search_policy.TRUST. 0 "
+                             "teaches every plan, which is what the ungated teacher did and is "
+                             "worth about nineteen points of teacher strength")
     parser.add_argument("--teacher-width", type=int, default=16)
     parser.add_argument("--teacher-budget", type=int, default=3000)
     parser.add_argument("--teacher-expand", type=int, default=4)
@@ -244,10 +275,13 @@ def main(argv: list[str] | None = None) -> int:
                              "fitting set. 1 is off. Weighting alone tops out because a lethal is "
                              "0.13%% of decisions; repeating changes how often the network sees "
                              "one rather than how loudly a single sighting shouts")
-    parser.add_argument("--decisive", type=float, default=50.0,
-                        help="score margin above which a decision is scored separately. 50 clears "
-                             "a creature kill (60) and a Harvester kill (1000) while leaving "
-                             "ordinary play below it")
+    parser.add_argument("--decisive", type=float, default=None,
+                        help="score margin above which a decision is scored separately. Defaults "
+                             "PER TEACHER, because the two teachers report margins in different "
+                             "units: 50 for greedy, which clears a creature kill (60) and a "
+                             "Harvester kill (1000) while leaving ordinary play below it, and "
+                             "0.25 for the search, whose margins are critic values in about "
+                             "[-2, +2] and which 50 would silently select nothing from")
     parser.add_argument("--device", default="cuda")
     # Carried so the saved model has the same hyper-parameters PPO will resume with.
     parser.add_argument("--rollout", type=int, default=512)

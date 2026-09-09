@@ -250,7 +250,7 @@ metric, because the beam looks at them and its evaluator cannot see what they bo
 
 ## I. Re-opened by Q72
 
-**Q74 -- should feeding the enemy actually cost you something?**
+- [ ] **Q74 — should feeding the enemy actually cost you something?**
 
 Q72 established that it currently costs them nothing: Root gifted during your turn is wiped by
 `turn.begin_turn` before they can spend it, so setting your Provisions on the enemy Harvester is
