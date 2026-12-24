@@ -10,7 +10,7 @@
   "reshuffles": 0,
   "actions": [
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -19,7 +19,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -27,7 +27,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "REFRESH",
@@ -35,7 +35,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -43,7 +43,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "MOVE",
@@ -57,21 +57,21 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -80,7 +80,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -89,7 +89,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -97,7 +97,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -105,7 +105,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "MOVE",
@@ -119,7 +119,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -128,7 +128,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "ACTIVATE",
@@ -137,7 +137,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "CHOOSE",
@@ -148,7 +148,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -157,7 +157,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -165,14 +165,14 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BEGIN_STEP",
@@ -180,7 +180,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BEGIN_STEP",
@@ -188,7 +188,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
@@ -197,7 +197,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BEGIN_STEP",
@@ -205,14 +205,14 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -221,7 +221,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -230,7 +230,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "ACTIVATE",
@@ -239,7 +239,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "CHOOSE",
@@ -250,7 +250,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -259,7 +259,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "ACTIVATE",
@@ -268,7 +268,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "CHOOSE",
@@ -279,7 +279,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BUY",
@@ -288,7 +288,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -297,7 +297,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -305,7 +305,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -313,7 +313,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -321,14 +321,14 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BEGIN_STEP",
@@ -336,7 +336,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
@@ -345,7 +345,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "REFRESH",
@@ -353,7 +353,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
@@ -362,7 +362,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BUY",
@@ -371,14 +371,14 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "ACTIVATE",
@@ -387,7 +387,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "CHOOSE",
@@ -398,7 +398,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "BEGIN_STEP",
@@ -406,7 +406,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "SUMMON",
@@ -418,7 +418,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
@@ -427,7 +427,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "REFRESH",
@@ -435,14 +435,14 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 0,
       "action": {
         "type": "END_TURN"
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
@@ -451,7 +451,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BEGIN_STEP",
@@ -459,7 +459,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
@@ -468,7 +468,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "REFRESH",
@@ -476,7 +476,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
@@ -485,7 +485,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BEGIN_STEP",
@@ -493,7 +493,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BUY",
@@ -502,7 +502,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "SUMMON",
@@ -514,7 +514,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "BEGIN_STEP",
@@ -522,7 +522,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "MOVE",
@@ -536,7 +536,7 @@
       }
     },
     {
-      "protocol_version": "2.9",
+      "protocol_version": "2.10",
       "player": 1,
       "action": {
         "type": "END_TURN"
@@ -544,7 +544,7 @@
     }
   ],
   "final_state": {
-    "protocol_version": "2.9",
+    "protocol_version": "2.10",
     "perspective": "god",
     "turn": 9,
     "active_player": 0,

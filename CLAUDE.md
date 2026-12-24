@@ -206,7 +206,8 @@ leaking into the UI layer.
   `export_presets.cfg` especially, since it can hold signing credentials.
 - Card art in `assets/art/placeholder/` is AI-generated and temporary; referenced by filename from
   card JSON so final art is a folder swap. The **card frame design is the owner's own work.**
-- Repo is private during rules churn.
+- Repo is **public** since 2026-12-24, history included, so never commit a secret or anything
+  personal. Code is MIT; cards, rules and art are all rights reserved. See `LICENSE`.
 - **300-line max per file — code only** (Python, GDScript). Split before it grows past that.
   **Data files are exempt** (Q28): `keywords.json` and the card JSON are read by looking one thing
   up, not by reading them through, and splitting a registry to hit a line count makes it harder to
@@ -227,7 +228,7 @@ leaking into the UI layer.
 
 ## Branching
 
-Solo developer, private repo, AI-assisted changes. Branches exist for readability and
+Solo developer, public repo, AI-assisted changes. Branches exist for readability and
 isolation, not for release management.
 
 - `main` is the integration branch. It should always be in a working state.

@@ -236,4 +236,37 @@ Lie in Wait fires only when the **intruder** moved, so a watcher that walks up t
 enemy triggers nothing. Q71: `PREVENT_SUMMON` is player-level and asked once, against the
 Harvester, so the card-level check is gone.
 
+**Q72 and Q73 are closed too**, both raised by watching replays rather than by reading code, and
+both in [`closed-questions.md`](closed-questions.md). Q72: Q67's "the choice prices itself"
+premise is false, because Root resets at the top of every turn and the opponent can never spend
+what you hand them -- the legality stays consistent across Fruits and the fix is agent-side and
+measured. Q73: the beam's `expand` cut can drop a move that changes what is strikeable and it does not
+matter -- promoting such moves past the cut measured as a no-op on both the win rate and the reach
+metric, because the beam looks at them and its evaluator cannot see what they bought.
+
 **Group H is now empty.**
+
+---
+
+## I. Re-opened by Q72
+
+- [ ] **Q74 — should feeding the enemy actually cost you something?**
+
+Q72 established that it currently costs them nothing: Root gifted during your turn is wiped by
+`turn.begin_turn` before they can spend it, so setting your Provisions on the enemy Harvester is
+self-harm with no upside for either side. That is a strange thing for a rule to say. Three
+answers, none obviously right:
+
+* **Leave it.** The move is legal, pointless and now correctly scored, so nothing at a table is
+  harmed. The cost is that Q67's stated justification remains untrue, and a reader who takes it
+  at face value will reason from a premise the engine does not honour.
+* **Make the gift real** -- gifted Root survives into the recipient's next turn. This is what Q67
+  believed it was ruling. It puts a carried-Root concept into an economy whose whole shape is
+  "Root resets to 0 each turn", touches bag construction, and would change every golden fixture.
+  `CLAUDE.md`'s variance model rests on that reset, so this is a bigger change than it looks.
+* **Rewrite Q67's reasoning to match what the rule does.** Cheapest and honest: the rule stays,
+  the justification becomes "a Fruit is fed to a card and a table reads that as the card's side
+  being fed", which is Q67's *other* argument and the one that does hold.
+
+Not urgent -- nothing is broken and the behaviour is measured -- but it should not sit
+unrecorded, because the next person to read Q67 will believe the sentence that is wrong.

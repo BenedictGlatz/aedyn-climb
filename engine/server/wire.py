@@ -11,7 +11,7 @@ from typing import Any
 
 Message = dict[str, Any]
 
-PROTOCOL_VERSION = "2.9"
+PROTOCOL_VERSION = "2.10"
 
 SEATS = (0, 1)
 

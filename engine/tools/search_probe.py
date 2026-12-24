@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from aedyn_climb import setup as game_setup  # noqa: E402
 from aedyn_climb.analysis import lethal as lethal_probe  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
-from aedyn_climb.rl import checkpoint, value_net  # noqa: E402
+from aedyn_climb.rl import checkpoint, search, value_net  # noqa: E402
 from aedyn_climb.rl.env import Match, Stalled  # noqa: E402
 from aedyn_climb.rl.policies import BotOpponent, ModelOpponent  # noqa: E402
 from aedyn_climb.rl.search_policy import SearchOpponent  # noqa: E402
@@ -131,12 +131,27 @@ def _init_worker(model_path: str, device: str, value_path: str | None = None) ->
     _WORKER["evaluator"] = _make_evaluator(value_path, device)
 
 
+#: `--value-net none` scores every non-terminal leaf at zero.
+NULL_EVALUATOR = "none"
+
+
 def _make_evaluator(value_path: str | None, device: str):
-    """`None` leaves `SearchOpponent` on the checkpoint's own value head."""
+    """`None` leaves `SearchOpponent` on the checkpoint's own value head.
+
+    **`"none"` is the control the search never had.** `search.terminal_evaluator` scores a finished
+    game at +-1 and everything else at zero, so a beam using it can still find a forced win and has
+    no opinion whatever about anything else. That is the floor every value net has to beat, and
+    until it is run there is no way to tell a critic that steers from one that merely rides along
+    -- or, worse, one that steers wrongly, which `critic_probe`'s sibling-spread ratio of 0.125
+    says is the live possibility.
+    """
     if not value_path:
         return None
+    if value_path == NULL_EVALUATOR:
+        return search.terminal_evaluator
     net, meta = value_net.load(Path(value_path), device)
-    return value_net.NetEvaluator(net, device, scalars=bool(meta.get("scalars")))
+    return value_net.NetEvaluator(net, device, scalars=bool(meta.get("scalars")),
+                                  names=meta.get("scalar_names"))
 
 
 def _play_job(job: tuple) -> dict:
@@ -146,7 +161,8 @@ def _play_job(job: tuple) -> dict:
     agent holds a torch model and does not survive a pickle, and the counters are all the caller
     wanted from it.
     """
-    label, seed, pair, seat, opponent_name, width, budget, expand, rethink, prune_root = job
+    (label, seed, pair, seat, opponent_name, width, budget, expand, rethink, prune_root,
+     promote_unlocks, trust, keep_policy) = job
     model, device = _WORKER["model"], str(_WORKER["device"])
     setup = MatchSetup(seed=seed, harvesters=tuple(pair))
     if label == "plain":
@@ -154,7 +170,8 @@ def _play_job(job: tuple) -> dict:
     else:
         agent = SearchOpponent(model, "search", device=device,
                                width=width, budget=budget, expand=expand, rethink=rethink,
-                               prune_root=prune_root,
+                               prune_root=prune_root, promote_unlocks=promote_unlocks,
+                               trust=trust, keep_policy_line=keep_policy,
                                evaluator=_WORKER.get("evaluator"))
     record = play(agent, BotOpponent(opponent_name, seed), setup, seat)
     record["values"] = list(getattr(agent, "values", []))
@@ -162,6 +179,11 @@ def _play_job(job: tuple) -> dict:
         "searches": getattr(agent, "searches", 0), "nodes": getattr(agent, "nodes", 0),
         "fallbacks": getattr(agent, "fallbacks", 0), "replans": getattr(agent, "replans", 0),
         "rethinks": getattr(agent, "rethinks", 0),
+        "deferrals": getattr(agent, "deferrals", 0),
+        "unpriced": getattr(agent, "unpriced", 0),
+        "agreed": getattr(agent, "agreed", 0),
+        "unfinished": getattr(agent, "unfinished", 0),
+        "cashed": getattr(agent, "cashed", 0),
     }
     return record
 
@@ -200,7 +222,8 @@ def run(args: argparse.Namespace) -> None:
     results = {}
     for label in ("plain", "search"):
         jobs = [(label, seed, pair, seat, args.opponent, args.width, args.budget,
-                 args.expand, args.rethink, args.prune_root)
+                 args.expand, args.rethink, args.prune_root, args.promote_unlocks,
+                 args.trust, args.keep_policy_line)
                 for seed, pair, seat in setups]
         started = time.perf_counter()
         records = _results(jobs, args.jobs, str(args.model), args.device, model,
@@ -214,6 +237,12 @@ def run(args: argparse.Namespace) -> None:
                   f"{cost['nodes'] / max(1, cost['searches']):,.0f} applies/turn, "
                   f"{cost['fallbacks']} fallbacks, {cost['replans']} replans, "
                   f"{cost['rethinks']} rethinks")
+            if cost["deferrals"] or cost["unpriced"]:
+                print(f"    trust region        {cost['deferrals']} turns deferred to the policy, "
+                      f"{cost['unpriced']} unpriced of {cost['searches']} searches "
+                      f"({cost['agreed']} agreed with the policy, "
+                      f"{cost['unfinished']} could not be priced, "
+                      f"{cost['cashed']} were outright wins)")
             calibration(records)
 
     a, b = results["plain"], results["search"]
@@ -236,13 +265,24 @@ def main() -> None:
                         help="expand only the policy's top-N actions per node. Off by default; "
                              "it is a cost lever, and a winning action pruned away is a win lost")
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--value-net", type=Path, default=None,
+    parser.add_argument("--value-net", default=None,
+                        metavar="PATH|none",
                         help="score leaves with a train_critic.py net instead of the "
                              "checkpoint value head. The prior and the fallback policy "
                              "still come from the checkpoint")
     parser.add_argument("--prune-root", action="store_true", default=False,
                         help="ABLATION: prune the root as well, which is the bug the "
                              "committed code fixed. Only for reproducing an old run")
+    parser.add_argument("--trust", type=float, default=0.0,
+                        help="how much better than the policy's own turn the search's must be")
+    parser.add_argument("--keep-policy-line", action="store_true", default=True,
+                        help="reserve a beam slot for the line the policy wanted")
+    parser.add_argument("--no-keep-policy-line", dest="keep_policy_line",
+                        action="store_false", help="ABLATION: let the beam prune it away")
+    parser.add_argument("--promote-unlocks", action="store_true", default=False,
+                        help="ABLATION: keep a strike-creating MOVE out of the --expand cut")
+    parser.add_argument("--no-promote-unlocks", dest="promote_unlocks", action="store_false",
+                        help="ABLATION ONLY: the pre-fix cut, which drops it")
     parser.add_argument("--no-rethink", dest="rethink", action="store_false", default=True,
                         help="turn off the staleness detector. An ABLATION, not a tuning knob: "
                              "it is the one behaviour that changed between the numbers recorded "

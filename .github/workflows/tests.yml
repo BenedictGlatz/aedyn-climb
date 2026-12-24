@@ -1,0 +1,75 @@
+# The full suite, including the headless checks against the real Godot client.
+#
+# Every dependency group is installed on purpose: a missing one makes tests SKIP rather than fail,
+# so a green run could hide them. The last step turns any skip into a failure.
+name: tests
+
+on:
+  push:
+    branches: [main, dev, "phase-*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.1-stable
+  GODOT_SHA512: 4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: engine/.python-version
+          cache: pip
+          cache-dependency-path: engine/pyproject.toml
+
+      - name: Install the engine and its test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # The CPU build: runners have no GPU, and the CUDA one is a 2 GB download.
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e ./engine \
+            --group engine/pyproject.toml:dev \
+            --group engine/pyproject.toml:server \
+            --group engine/pyproject.toml:rl
+
+      - name: Install Godot
+        run: |
+          name="Godot_v${GODOT_VERSION}_linux.x86_64"
+          curl -fsSL -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${name}.zip"
+          echo "${GODOT_SHA512}  godot.zip" | sha512sum --check
+          mkdir -p "$HOME/godot"
+          unzip -q godot.zip -d "$HOME/godot"
+          mv "$HOME/godot/${name}" "$HOME/godot/godot"
+          rm godot.zip
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+
+      # A fresh checkout has no client/assets and no .godot cache; both are build products.
+      - name: Import the client
+        run: |
+          python engine/tools/sync_assets.py
+          godot --headless --path client --import
+
+      - name: Run the tests
+        shell: bash
+        run: python -m pytest -q -rs --durations=10 | tee pytest.log
+
+      - name: Fail if anything was skipped
+        run: |
+          if grep -E '^SKIPPED' pytest.log; then
+            echo "::error::Tests were skipped, so this run did not check everything."
+            exit 1
+          fi

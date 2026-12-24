@@ -32,6 +32,11 @@ from typing import Any, Protocol
 import numpy as np
 
 from .. import game
+# Re-exported, not merely used: `search.CriticEvaluator` and `search.PolicyPrior` are the names
+# three tools and the test suite already know, and a split that renamed them would be a refactor
+# pretending to be a move.
+from .evaluators import CriticEvaluator, terminal_evaluator  # noqa: F401
+from .expansion import PROMOTE_UNLOCKS, PolicyPrior, expanded, unlocking_moves  # noqa: F401
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -67,6 +72,11 @@ class Node:
     """The turn has ended here -- either it passed to the opponent or the game finished."""
     legal: list[Action] = field(default_factory=list)
 
+    root: int = -1
+    """Which of the root's offers this line began with. Inherited down the beam, so a finished
+    line thirteen actions deep can still be attributed to the choice that started it -- which is
+    what `Plan.first_gap` and `Plan.policy_gap` are both differences between."""
+
 
 @dataclass
 class Plan:
@@ -85,10 +95,38 @@ class Plan:
     first_gap: float = 0.0
     """How far the chosen FIRST action outscored the best line starting with any other one.
 
-    A margin, in the sense `rl/teacher.py` means it: how much the decision mattered. Measured at
-    the root rather than between whole lines, because the root is the only place the search is
-    actually choosing -- everything deeper is a consequence of that choice. Zero when the root
-    offered nothing to compare against.
+    A margin, in the sense `rl/teacher.py` means it: how much the decision mattered. Zero when the
+    root offered nothing to compare against.
+
+    **It used to be measured one action deep and is now measured between finished lines**, which
+    is what this sentence always claimed. The old version took the gap between the two best
+    depth-0 child scores, and the plan being returned is chosen from COMPLETED turns at any depth
+    -- so the number described a comparison the search had not made, and could rank a first action
+    the returned line did not even begin with. `Node.root` is what makes the honest version cheap:
+    every finished line knows which root offer it descends from.
+    """
+
+    policy_note: str = "priced"
+    """Why `policy_gap` is missing, when it is: `agreed` (the search chose the policy's action
+    anyway), `unfinished` (the policy's action started no completed line, so the beam killed that
+    subtree before it could be scored) or `no_prior`. Split out because the two say opposite things
+    about a trust region -- `agreed` means there is nothing to withhold, `unfinished` means the
+    measurement failed and the plan went through unchecked."""
+
+    policy_gap: float | None = None
+    """How much better the search's whole turn is than the best turn beginning with the action the
+    POLICY would have taken -- or `None` when there is nothing to compare.
+
+    **The number a caller needs to decide whether to trust the search at all**, and a different
+    question from `first_gap`, which compares the search against its own second choice. This one
+    asks what overriding the policy actually buys, which is the only reason to override it.
+
+    `None` in three cases, all of them "no override is happening or none can be priced": there was
+    no prior, so the policy's preference is unknown; the search chose the policy's action anyway;
+    or the policy's action started no finished line, so the beam killed that subtree before it
+    could be scored. The last is a real gap in the measurement and is left as `None` rather than
+    guessed at -- comparing a finished turn against a one-action position would be comparing two
+    different quantities.
     """
 
 
@@ -116,53 +154,11 @@ def settle(state: State, player: int) -> Node | None:
         state = game.apply(state, passes[0], check=False)
     return None
 
-
-class PolicyPrior:
-    """Orders a node's legal actions by what the policy head thinks of them.
-
-    **This is a cost lever, not a quality one, and the distinction matters.** The beam has to score
-    every child it generates, and a child costs an `apply`, a `legal_actions`, a `view` and an
-    `encode` -- measured at 1.65ms together, of which the observation side is 36%. Expanding all
-    twelve-odd offers at every node therefore buys most of its width in moves nobody would play.
-    Ranking first and expanding the top few costs one encode per FRONTIER node instead of one per
-    child, which is roughly a twelvefold smaller tax for the same pruning.
-
-    The prior only decides what gets *looked at*. What gets *chosen* is still the critic's ranking
-    of real resulting positions, so a forced win the policy rates poorly is still found -- provided
-    the winning action survives into the top `expand`. That is the failure mode to watch, and it is
-    why `expand` defaults generously rather than to two or three.
-    """
-
-    def __init__(self, model: Any, device: str = "cpu") -> None:
-        self._model = model
-        self._device = device
-
-    def __call__(self, nodes: list[Node], player: int) -> list[list[Action]]:
-        import torch
-
-        from . import action_index as ai, observation as obs
-
-        vectors = np.asarray([obs.encode(game.view(node.state, player)) for node in nodes],
-                             dtype=np.float32)
-        masks = np.asarray([ai.mask(node.state, node.legal) for node in nodes], dtype=bool)
-        with torch.no_grad():
-            batch = torch.as_tensor(vectors, device=self._device)
-            distribution = self._model.policy.get_distribution(
-                batch, action_masks=torch.as_tensor(masks, device=self._device))
-            logits = distribution.distribution.logits.cpu().numpy()
-
-        ordered: list[list[Action]] = []
-        for row, node in zip(logits, nodes):
-            table = ai.lookup(node.state, node.legal)
-            scored = sorted(table.items(), key=lambda pair: row[pair[0]], reverse=True)
-            ordered.append([envelope for _index, envelope in scored])
-        return ordered
-
-
 def plan_turn(state: State, player: int, evaluate: Evaluator, *,
               width: int = 16, budget: int = 3000, max_depth: int = 40,
               prior: Any = None, expand: int | None = None,
-              prune_root: bool = False) -> Plan:
+              prune_root: bool = False, promote_unlocks: bool = False,
+              keep_policy_line: bool = True) -> Plan:
     """Search this turn and return the best line of play found.
 
     A beam search: expand every node on the frontier over all of its legal actions, score the
@@ -179,10 +175,12 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
     frontier = [root]
     best: Node | None = None
     best_value = -np.inf
-    #: Best value seen for each distinct first action, so the root margin can be read off at the
-    #: end. Keyed by the action's position in the root's offers, which is stable within a search.
-    by_first: dict[int, float] = {}
-    root_order: dict[int, int] = {}
+    #: Best FINISHED-turn value seen under each of the root's offers, so both margins can be read
+    #: off at the end. Keyed by `Node.root`, which is stable within a search.
+    by_root: dict[int, float] = {}
+    #: Which root offer the policy put first, or -1 without a prior to ask.
+    policy_root = -1
+    minted = 0
     nodes = 0
     depth = 0
     truncated = False
@@ -199,12 +197,16 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
         # `prune_root` restores the pre-fix behaviour and exists only so the fix can be
         # MEASURED rather than believed. Never turn it on outside an ablation: it is the bug
         # that let a win the policy ranked sixth fall out of the beam at depth one.
+        # `promote_unlocks` keeps a MOVE that creates a strike out of the cut. **Off by
+        # default: measured twice against `value3` and it changed neither the win rate nor the
+        # reach metric it was built for.** See `expansion.expanded` for the numbers and for why
+        # the bottleneck turned out to be the evaluator rather than the cut.
         cap = expand if (prune_root or depth > 0) else None
         for node, ranked in zip(frontier, offers):
             if nodes >= budget:
                 truncated = True
                 break
-            for envelope in (ranked if cap is None else ranked[:cap]):
+            for envelope in expanded(node.state, ranked, cap, player, promote_unlocks):
                 if nodes >= budget:
                     truncated = True
                     break
@@ -215,21 +217,30 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
                     continue
                 landed.line = node.line + [envelope]
                 if depth == 0:
-                    root_order[id(landed)] = len(root_order)
+                    # The root's offers are walked in the prior's order, so the first one to
+                    # survive `settle` is the policy's own choice. Recorded rather than assumed to
+                    # be index 0, because a line the engine drops shifts everything after it.
+                    landed.root = minted
+                    if policy_root < 0 and prior is not None:
+                        policy_root = minted
+                    minted += 1
+                else:
+                    landed.root = node.root
                 children.append(landed)
         if not children:
             break
 
         scores = evaluate([child.state for child in children], player)
-        if depth == 0:
-            for child, value in zip(children, scores):
-                by_first[root_order[id(child)]] = float(value)
         depth += 1
 
         # A line that has ended competes for the answer but is never expanded again.
         ongoing: list[tuple[float, Node]] = []
         for value, child in zip(scores, children):
             if child.over:
+                # A finished turn competes for the answer AND for its root offer's best, which is
+                # what makes both margins comparisons between whole turns rather than between
+                # positions one action deep.
+                by_root[child.root] = max(by_root.get(child.root, -np.inf), float(value))
                 if value > best_value:
                     best_value, best = float(value), child
             else:
@@ -239,77 +250,51 @@ def plan_turn(state: State, player: int, evaluate: Evaluator, *,
             # The budget ran out mid-expansion. Keep the best unfinished line as well: a partial
             # turn is still worth playing, and the caller replans when it runs out.
             for value, child in ongoing:
+                by_root[child.root] = max(by_root.get(child.root, -np.inf), value)
                 if value > best_value:
                     best_value, best = value, child
             break
 
         ongoing.sort(key=lambda pair: pair[0], reverse=True)
         frontier = [child for _value, child in ongoing[:width]]
+        if keep_policy_line and policy_root >= 0:
+            # **One slot reserved for the line the POLICY wanted -- and it turned out to be the
+            # single biggest thing wrong with this search.** Built as a measurement device, so that
+            # `policy_gap` would have something to be a difference FROM. Without it the beam prunes that line away and
+            # the comparison silently does not exist: measured over 24 games, 248 of 341 searches
+            # could not be priced for exactly this reason, against 29 where the search genuinely
+            # agreed with the policy. A trust region reading that number was not deciding
+            # anything -- it was reading a hole and letting every plan through.
+            #
+            # It is also worth 10 points on its own with no gate attached: over 144 games
+            # against greedy the same searcher scored 41.0% without this slot and 51.4% with it,
+            # matching the plain policy it had been losing to. A beam maximising over thousands of
+            # turns with a noisy evaluator does not find the best line, it finds the line whose
+            # error is most positive -- and pruning the policy's line leaves nothing sane in the
+            # pool to lose to. Keeping it, the search departs only by outscoring it at every level.
+            #
+            # The worst survivor is dropped rather than the width widened, so this trades a
+            # slot rather than buying one and the cost stays visible.
+            if not any(node.root == policy_root for node in frontier):
+                spare = next((node for _value, node in ongoing
+                              if node.root == policy_root), None)
+                if spare is not None and frontier:
+                    frontier[-1] = spare
 
     if best is None:
         # Nothing ended a turn and nothing scored -- no legal action at all. Say so honestly
         # rather than inventing a line; the caller falls back to its policy.
         return Plan(line=[], value=0.0, nodes=nodes, depth=depth, truncated=truncated)
-    gap = 0.0
-    if len(by_first) > 1:
-        ranked = sorted(by_first.values(), reverse=True)
-        gap = float(ranked[0] - ranked[1])
+    others = [value for offer, value in by_root.items() if offer != best.root]
+    gap = float(best_value - max(others)) if others else 0.0
+    policy_gap, note = None, "priced"
+    if policy_root < 0:
+        note = "no_prior"
+    elif policy_root == best.root:
+        note = "agreed"
+    elif policy_root not in by_root:
+        note = "unfinished"
+    else:
+        policy_gap = float(best_value - by_root[policy_root])
     return Plan(line=best.line, value=best_value, nodes=nodes, depth=depth,
-                truncated=truncated, first_gap=gap)
-
-
-class CriticEvaluator:
-    """Leaf values from a trained checkpoint's value head.
-
-    **A finished game is scored exactly, not estimated.** The critic is an approximation and a
-    win is not, so short-circuiting terminal positions to +-1 is both cheaper and strictly more
-    accurate -- and it is what makes the search reliably take a forced win, which is the whole
-    reason this was built.
-
-    **Known approximation:** at a leaf the turn has usually passed to the opponent, while the
-    critic was trained on positions where the encoding seat was the one to act. The value is still
-    read from `player`'s seat, so it answers "how do my prospects look", but it is being asked
-    slightly off the distribution it was fitted on. Worth watching rather than assuming away.
-    """
-
-    def __init__(self, model: Any, device: str = "cpu") -> None:
-        self._model = model
-        self._device = device
-
-    def __call__(self, states: list[State], player: int) -> np.ndarray:
-        import torch
-
-        from . import observation as obs
-
-        out = np.zeros(len(states), dtype=np.float32)
-        vectors: list[np.ndarray] = []
-        where: list[int] = []
-        for i, state in enumerate(states):
-            winner = state["winner"]
-            if winner is not None:
-                out[i] = 1.0 if winner == player else -1.0
-            else:
-                vectors.append(obs.encode(game.view(state, player)))
-                where.append(i)
-        if vectors:
-            with torch.no_grad():
-                batch = torch.as_tensor(np.asarray(vectors, dtype=np.float32),
-                                        device=self._device)
-                values = self._model.policy.predict_values(batch)
-            out[where] = values.cpu().numpy().reshape(-1)
-        return out
-
-
-def terminal_evaluator(states: list[State], player: int) -> np.ndarray:
-    """An evaluator with no network: +-1 for a finished game, 0 otherwise.
-
-    Useless as a player -- it cannot tell a good position from a bad one -- but it turns the beam
-    into a pure forced-win finder, which is exactly what the tests need to assert that the search
-    machinery works without dragging a checkpoint into the test suite.
-    """
-    out = np.zeros(len(states), dtype=np.float32)
-    for i, state in enumerate(states):
-        winner = state["winner"]
-        if winner is not None:
-            out[i] = 1.0 if winner == player else -1.0
-    return out
+                truncated=truncated, first_gap=gap, policy_gap=policy_gap, policy_note=note)

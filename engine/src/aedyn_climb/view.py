@@ -115,11 +115,21 @@ def spectate(state: State) -> State:
     function being lazy: `state.json`'s god conditional forbids the field, and forbidding it is
     what keeps a spectator document distinguishable from a view that leaks.
 
+    **`active_prices` is the answer to the neighbouring question** (2.10), and it does not weaken
+    that rule. `prices` means "what YOU pay" and a watcher is not a you; `active_prices` means
+    "what the player now to move pays", which a document with no reader CAN answer, because
+    `active_player` is on the state and a price needs a buyer rather than a viewer. Without it a
+    recording drew six face-up Observation cards with a blank where every price should be -- the
+    one number a watcher most wants, since what a turn was weighing is exactly what it could
+    afford. Which seat it prices moves with the turn, on purpose: a spectator is following the
+    player who is acting, not a seat they picked at the start.
+
     `effective` is added exactly as `view` adds it, and for the same reason -- it is not
     information about a player but what a card on the field currently IS, a sum the client may not
     do itself (hard rule 1). Omitting it would hide from a spectator something both players can
     read off the table in front of them.
     """
     seen = copy.deepcopy(state)
+    seen["active_prices"] = _prices(state, state["active_player"])
     _add_effective(state, seen)
     return seen

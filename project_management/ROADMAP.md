@@ -1858,6 +1858,18 @@ what the numbers say.
       `engine/data/incidents/` files are action-space encoding gaps, which are a different bug
       class and were handled where they happened. Mill farming stays open under Phase 7, where
       it is listed against an agent that can actually play.
+- [x] **A third probe: the strikes the agent could have WALKED to** (`analysis/reach.py`, plus
+      `analysis/approach.py`, which asks the engine, and `analysis/feeding.py` beside them).
+      `lethal` counts the wins a policy walked past and `exposure` the losses it walked into;
+      neither could see a policy that never repositions in order to attack, which turned out to be
+      the larger hole. Over seven recorded games of the searching agent the enemy Harvester was
+      already a legal target on 19 turns and went unstruck on 10 (53%), and was reachable **only
+      after moving** on 85 turns and went unstruck on 76 (89%) -- the Crimson Nightstalker in
+      `ricon_vs_doralu` sat directly behind it for consecutive turns without ever sidestepping onto
+      a diagonal. 113 of 308 turns opened with the Strike Step, after which move-then-strike is
+      impossible. `feeding` counts the other half: 162 of 808 Fruits fed to an opponent's card,
+      76 of them Provisions, which is a pure bonfire (Q72). Both wired into `eval_agent` behind
+      `--reach` / `--feeding`; the pair costs **1.2%** of wall time, below `lethal`.
 
 ---
 
@@ -2679,9 +2691,72 @@ that nothing is being missed on the other side.
       is being used by an agent playing greedy; a searching agent generates a different
       distribution. This is the expert-iteration loop applied to the CRITIC, and it is the cheap
       half -- no rollouts, and `critic_probe` falsifies a round in minutes.
-- [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and on
-      the committed code the search is WORSE than the policy it wraps. Cloning from it now would
-      teach a network to stall. The premise is repaired by the item above, not by more games.
+      **Measured, and the distribution is NOT the problem -- so this item as written would not
+      have fixed anything.** `critic_probe.py` on `value3` over 120 games: AUC 0.739 with the
+      encoding seat to act and **0.732 with the opponent to act**. Those are the same number. The
+      approximation `CriticEvaluator` flags in its own docstring, and which this item was written
+      to close, is real in principle and worth nothing in practice.
+
+      **What the same probe found instead is measurement 3, and it is much worse.** Sibling spread
+      0.0696 within a position against 0.5559 across the run -- a **ratio of 0.125**. The critic
+      separates a won GAME from a lost one perfectly well and cannot separate a good MOVE from a
+      mediocre one in the same position, which is the only thing a beam ever asks it. `value4` is
+      no better: 0.131, with a higher overall AUC and a worse search, which is exactly what that
+      ratio predicts and overall AUC cannot.
+
+      That reframes the work. **A wider distribution does not buy resolution**, so more games of a
+      different flavour is the wrong lever.
+
+      **Half of it turned out to be an input problem, and that half is done** (Q76). The eighteen
+      scalars were blind to MOVEMENT: two children of one position differing only by where a
+      creature stands were identical in every column, so the difference had to be read out of
+      8,349 mostly-zero planes -- the same failure that made the HP scalars necessary. Six columns
+      for what a move changes (threat on each Harvester, bodies standing where one strike kills
+      them, distance to the enemy Harvester) took the sibling ratio from 0.125 to **0.155** and
+      the searching agent from 56.2% to **59.0%**.
+
+      What is left is the structural half: an objective that rewards ranking SIBLINGS rather than
+      predicting an outcome. Note why more features can only go so far -- two children of the same
+      position in the same game carry the *same* outcome label, so outcome regression can only
+      separate them through features that happen to correlate with winning across the whole set.
+      Targets that differ between siblings mean bootstrapping from a deeper search, which is
+      expert iteration applied to the critic. Q73 is the corroboration: a cut that provably drops the one move creating a strike was
+      fixed, and the reach miss rate sat at 91.8% either way, because getting a move looked at
+      cannot help when the thing scoring it has no resolution at that scale.
+
+      **The critic is nonetheless doing most of the work, which the control finally establishes.**
+      `search_probe --value-net none` scores every non-terminal leaf at zero, so the beam can still
+      find a forced win and has no opinion about anything else. It scores **5.6%** (8 of 144)
+      against `value3`'s 41.7% and the plain policy's 51.4%. So the ranking is not noise and not
+      worse than nothing -- it carries most of what makes the search playable at all, and still
+      loses to the policy's own judgement. "Worse than the prior it overrides" was the wrong
+      reading; "much better than nothing and not yet good enough" is the right one.
+
+      **Read that control with its limitation.** Under a flat evaluator every unfinished line ties
+      at zero, so the beam keeps whichever the prior happened to rank first and the only lines that
+      can win the final comparison are ones that ENDED the turn -- it hands back the shortest turn
+      it found. 5.6% is therefore a floor for "the beam with no evaluator", not a clean estimate of
+      "the beam with an uninformative one". It bounds the question rather than settling it.
+- [ ] **Then re-open expert iteration.** It rests on the search being the better teacher, and
+      until Q75 the search was WORSE than the policy it wraps -- cloning from it would have taught
+      a network to stall. **Q75 repaired that premise without touching the critic**: reserving a
+      beam slot for the policy's own line took the searching seat from 41.0% to 51.4%, and the
+      trust region on top to 56.2%, with 0% of forced wins missed. Q76's reach features then took
+      it to **60.3% over 1440 games**, against the plain policy's 51.4% and `value3`'s confirmed
+      56.7%, still at 0% missed. So the search is now a better teacher than the policy by nine
+      points, confirmed rather than suggested, and this item has no blocker left.
+
+      **Q77 is the thing that would have silently wasted the first run.** The trust region was
+      wired into the seat that PLAYS and not the one that LABELS, so `clone_greedy` would have
+      cloned a 41% teacher while the same code played at 60.3%. Fixed before the run, not after
+      it -- which is the only reason it is a footnote here rather than a wasted night.
+
+      **Run on 2026-09-09, twice, and it did not work.** A network cloned from scratch on search
+      labels wins **28.1%** against greedy (`search-clone-0909`) and **28.4%** with `--oversample 1`
+      (`clone-oversample1-0909`), 1440 games each. The plain `phase7` checkpoint scores 44.4% against
+      the same greedy and 60.3% when it searches. So the eightfold repetition of decisive rows was
+      not the cause: removing it moved the result by 0.3 points. Both clones match the teacher on
+      only 35-38% of the decisions its margin calls decisive.
 - [ ] **Decide what the search default should be, once the critic can carry it.** Today the choice
       is between winning and finishing and the committed default picks neither well. Do not settle
       this by taste while the evaluator is the binding constraint.

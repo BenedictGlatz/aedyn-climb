@@ -225,7 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.value_net is not None:
         net, meta = value_net.load(args.value_net, args.device)
         evaluate = value_net.NetEvaluator(net, args.device,
-                                          scalars=bool(meta.get('scalars')))
+                                          scalars=bool(meta.get('scalars')),
+                                          names=meta.get('scalar_names'))
         described = f"value net {args.value_net} ({meta.get('positions', '?')} positions)"
     elif args.model is not None:
         evaluate = CriticEvaluator(checkpoint.load_for_play(args.model, args.device), args.device)

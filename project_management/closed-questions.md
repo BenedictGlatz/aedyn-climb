@@ -2465,3 +2465,212 @@ were wrong with it were rules rather than rendering.
       the day a creature is printed with one, which is exactly when somebody needs to re-read this
       entry. The trap is removed before a card walks into it rather than after.
 
+
+## Closed in Phase 7 — what the replays showed
+
+- [x] **Q72 — Q67's economics do not price the choice, because Root does not survive the turn.
+      The legality stays; the fix is agent-side and measured.**
+
+      **What Q67 assumed.** Its ruling picked variant B over C precisely because "feeding the
+      enemy is now a gift, so nobody does it unless the board access is worth a Root". Read that
+      sentence against `turn.begin_turn`, which sets `side["root"] = 0` at the top of every turn,
+      and against the fact that buying is illegal while a chain is open and otherwise is not the
+      opponent's to do. **Root handed to the opponent during your turn is never spent by anybody.**
+      It is not a gift; it evaporates. So the choice does not price itself, and B kills the
+      behaviour no more effectively than doing nothing would.
+
+      **What that cost.** Measured over seven recorded games of the searching agent
+      (`client/replays/`, 808 `EAT_FRUIT` actions): 162 fed the actor's own Fruit to an opponent's
+      card, in every single case with one of the actor's own cards also on offer. 76 of those were
+      Provisions — a card whose entire text is "gain Root" — so they gave up a Root, gave the
+      opponent one they could not use, and bought nothing at all. Roughly eleven a game. The plain
+      checkpoint is worse: 1,306 of 4,645 over 144 games.
+
+      **Why the legality still stays.** The owner's ruling, and it is the right one: the rule
+      should read the same for every Fruit. Variant C would have to say *which* Fruits may only be
+      fed to your own cards, and the honest boundary is not a card shape — Abyssal Tempora's
+      `eaten_by` can leave an enemy water creature as the only legal Consumer in the game, so the
+      same card is a blunder in one position and forced in another. A rule that needs the board
+      state to say whether it applies is not a rule a table would keep.
+
+      **So it is a scoring bug, not a rules bug, and it was scored.** `analysis/feeding.py`
+      derives the dominated set from card data — no atom in the eaten row references the Consumer,
+      *and* an own-controlled Consumer was on offer — and counts it. `greedy_bot._eat_fruit` now
+      prices a feed by the Root the actor receives rather than a flat 12, which is what matters
+      because greedy teaches the clones and generates the games the value net is fitted on. A
+      searching agent could not see the difference either: `CriticEvaluator` scores end-of-turn
+      positions, where Root has already been spent or reset, so the two feeds tie at every leaf.
+
+      **The premise is load-bearing and is stated in the probe's docstring for that reason.** If a
+      card is ever printed that reads an opponent's Root, or if Root is ever carried across turns,
+      every number this produces becomes meaningless. Whether to make the gift real instead is
+      re-opened as Q74.
+
+- [x] **Q73 — the `expand` cut CAN drop a move that changes what is strikeable, and it does not
+      matter. The bottleneck is the evaluator, not the cut.**
+
+      **The hypothesis, which still looks right on paper.** `rl/search.plan_turn` keeps the prior's
+      top `expand` children at every node below the root. A Movement Step offers fifteen to forty
+      MOVEs, and the one that matters — the sidestep that puts the enemy Harvester on a diagonal —
+      is *by construction* the one the policy ranks worst: the reward is sparse, the payoff is two
+      actions away, and PPO was never rewarded for making one. At `expand=4` it is dropped at every
+      node of every Movement Step. That is the shape of the bug the module already fixed once at
+      the root, where an unanswerable win on `seed 900000` sat outside the policy's top five.
+
+      So `expansion.unlocking_moves` was built to promote such a move past the cut — pure geometry,
+      no `apply`, capped at two — and `test_search_expansion.py` demonstrates it finding a forced
+      win the cut otherwise loses, at the production width of 16 and cut of 4.
+
+      **It measures as a no-op, twice.** Against greedy over 144 games with `value3` scoring
+      leaves: win rate **41.7% on against 41.0% off**, one game. And on `analysis/reach.py`'s own
+      metric — the number it was built to move — the enemy Harvester went unstruck on **91.8%** of
+      the turns it was reachable-only-by-moving **either way** (293 of 319 against 281 of 306).
+
+      **Why, and this is the part worth keeping.** The root fix it was modelled on protects a
+      *terminal* win, and `CriticEvaluator` scores those exactly at ±1 — so there, getting the
+      action looked at IS the whole problem. A repositioning move has no terminal value: its worth
+      is entirely the critic's estimate of the position it leads to, and `value3` was fitted on
+      greedy-vs-greedy games in which nobody repositions to attack. **The beam is not failing to
+      look at these moves. It looks, scores them with an evaluator that cannot see what they
+      bought, and ranks them last anyway.** Widening what gets looked at cannot fix an evaluator.
+
+      Shipped **off by default**, code and test kept, because the mechanism is real and one flag
+      turns it on the day the critic can tell those positions apart.
+
+      **Which is not the day this entry first guessed.** The obvious follow-on — that `value3` was
+      fitted on the wrong distribution — was then measured and is false: `critic_probe.py` reports
+      AUC 0.739 with the encoding seat to act and 0.732 with the opponent to act, the same number,
+      so the off-distribution approximation `CriticEvaluator` warns about costs nothing here. The
+      real finding is that probe's third measurement: **sibling spread 0.125 of the run-wide
+      spread.** The critic tells a won game from a lost one and cannot tell two children of the
+      same position apart, which is the only comparison a beam makes. So what is wanted is not
+      more games from a different distribution but an objective that rewards ranking siblings —
+      and that is now the roadmap item, rewritten.
+
+      **`BEGIN_STEP` was going to be the follow-up and is not worth trying under this critic.**
+      43% of the searching agent's turns still open with the Strike Step, but if promoting a move
+      past the cut buys nothing, promoting a Step will not either.
+
+- [x] **Q75 — the search was losing to the policy it wraps because it threw the policy's line
+      away. Keeping one beam slot for it is worth ten points, before any other change.**
+
+      **The symptom.** `search_probe` over 144 games against the post-Q72 greedy: the plain
+      checkpoint 51.4%, the same checkpoint planning its turns 41.0%. The search took **52 of 52**
+      unanswerable forced wins where the policy missed 8.1% of them, and lost the run anyway. That
+      split is the diagnosis in one line: where the evaluator is EXACT — `CriticEvaluator`
+      short-circuits a finished game to ±1 — searching helps; where it is an estimate, searching
+      hurts. A search winning exactly where its evaluator cannot be wrong is not short of depth.
+
+      **The mechanism is the optimizer's curse**, and Q73's sibling-spread number is what makes it
+      quantitative: the critic's spread between the children of one position is 0.125 of its spread
+      across a run, so the evaluation errors are the size of the differences being ranked. An
+      argmax over thousands of candidate turns then does not find the best line, it finds the line
+      whose error is most positive. The more the beam looks, the worse that gets.
+
+      **The fix arrived by accident, which is worth admitting.** A trust region was the intended
+      change — play the plan only when it beats the policy's own turn by more than the critic can
+      resolve — and it needed a reference point, so `plan_turn` gained a reserved beam slot for the
+      line the policy wanted. Without that slot the beam pruned the policy's line away and **248 of
+      341 searches could not be priced at all**; the gate was reading a hole and letting every plan
+      through. Reserving the slot dropped that to 4 of 267 — and, with no gate attached, took the
+      search from 41.0% to 51.4%. Keeping a sane line in the pool is most of the cure, because the
+      search can then only depart from it by outscoring it at every level.
+
+      The trust region does add on top: **56.2% at 0.07 and 55.6% at 0.30**, a plateau rather than
+      a knife-edge, with 0% of forced wins missed throughout. So the searching seat is now better
+      than the policy at ordinary play AND keeps the finishing the policy does not have.
+
+      **Three limitations, stated because the numbers are quotable and the caveats are not
+      obvious.** n=144 puts the standard error near 4.1 points, so the reservation (~2.5 SE) is
+      solid and the trust region's further 4.8 (~1.2 SE) is suggestive pending a 1440-game run.
+      `policy_gap` prices the policy's opening using the best continuation **the search** found,
+      which the policy has no obligation to follow, so it is systematically generous to the policy
+      — the won-turn guard patches the worst symptom, which was forced wins missed going 0% → 8.3%
+      the moment the comparison started working, but not the bias. And a deferral covers a whole
+      turn, reopened only by a forced win, because re-searching every decision would cost thirteen
+      searches a turn instead of one.
+
+      **It does not repeal Q73.** The critic still cannot separate siblings; what changed is that
+      the search no longer amplifies that weakness into a loss. A better critic is still the
+      ceiling — this stops the search being worse than not searching, which is a different and
+      much cheaper problem than making it good.
+
+- [x] **Q76 — half the critic's blindness was an input problem: nothing it was handed changed
+      when a creature moved.**
+
+      Q73 measured the critic's spread between the children of one position at 0.125 of its spread
+      across a whole run, and called the fix an objective that ranks siblings. That is still the
+      structural answer, and it was not the cheap one.
+
+      **What was actually wrong.** `value_features.py` exists because the critic could not find
+      Harvester HP in 8,349 mostly-zero planes, so eighteen scalars were handed to it directly.
+      None of the eighteen moves when a creature does. Work through what separates two children of
+      one position: a strike changes HP and creature counts, a buy changes Root and deck size, a
+      summon changes creature count, a feed changes Root and hand size — and a **move changes
+      nothing at all**. So for the most common kind of sibling pair the critic was back to reading
+      the planes, which is the exact thing the scalars were introduced to stop it having to do.
+
+      **Six columns for what a move changes**: threat on each Harvester and the difference, bodies
+      standing where one enemy strike would kill them, and Chebyshev distance from the nearest own
+      body to the enemy Harvester. All geometry off `effective.covered_tiles`, so it cannot
+      disagree with the rules about what reaches what, and the at-risk test is the one
+      `analysis/exposure.py` scores a policy on so the feature and the metric agree.
+
+      Measured on the same 20,778 positions, and then in play:
+
+      | | value3 | value5 |
+      |---|---|---|
+      | AUC, all positions | 0.736 | 0.745 |
+      | AUC, off-turn (what a beam leaf is) | 0.732 | 0.737 |
+      | sibling spread | 0.0696 | 0.0999 |
+      | **ratio** | **0.125** | **0.155** |
+      | searching agent vs greedy | 56.2% | **59.0%** |
+
+      Sibling spread up 44% against a run-wide spread up 16%. It also ran *faster* despite an 8%
+      dearer encode, because the games got shorter — 21.0 turns against 22.1.
+
+      **Why this route is nearly exhausted.** Two children of the same position in the same game
+      carry the **same outcome label**, so a regression on outcomes can only separate them through
+      features that happen to correlate with winning across the whole dataset. Hand-picking
+      features works exactly as far as one can guess which correlations matter, and 0.155 is not a
+      fixed critic. Targets that genuinely differ between siblings require bootstrapping from a
+      deeper search, which is Q73's answer and still open.
+
+      **It also nearly broke every earlier net, silently.** A saved net records its input width and
+      nothing about which columns produced it. Adding a column therefore invalidates `value3.pt` —
+      the one the search actually ran on — and not loudly: an old net handed six columns it has
+      never seen returns confident nonsense rather than raising. `value_net.scalar_names_for`
+      resolves the column set from the width, `LEGACY_NAMES` keeps the old eighteen addressable,
+      and an unrecognisable width now raises. Worth remembering the next time a column is added.
+
+
+- [x] **Q77 — the trust region reached the player and not the labeller, so the overnight clone was
+      being taught the plans the gate exists to reject.** *(2026-09-09)*
+
+      Q75 added the trust region to `rl/search_policy.SearchOpponent` and measured what it was
+      worth. `rl/search_teacher.SearchTeacher` calls the same `search.plan_turn` and is the other
+      consumer of a `Plan` — it is what labels decisions for `tools/clone_greedy.py`, which is
+      stage 2 of `tools/overnight.sh` and gets a six-hour time box. It took every plan
+      unconditionally.
+
+      **The two ends are already measured, which is what makes this a defect rather than a
+      preference.** An ungated search plays at 41.0%; the gated one plays at 60.3% over 1440 games.
+      Cloning the ungated teacher is therefore not "cloning a slightly weaker expert" — it is
+      copying, on purpose, the plans that were selected precisely because their evaluation error
+      happened to be most positive. That is the optimizer's curse turned into a training target.
+
+      **The fix is deliberately not a second implementation.** `WON` and `TRUST` are imported from
+      `search_policy` rather than restated, and `SearchTeacher._worth_overriding` says outright
+      that the argument lives in one place. The two consumers of a `Plan` drifting apart is the
+      whole bug; a copied constant would be the same bug with a longer fuse.
+
+      Three details carried across from the player, for the same reasons: the deferral is scoped to
+      `(turn, player)` so a turn costs one search and not thirteen; a plan worth `>= WON` is taught
+      whatever `policy_gap` says, because ±1 from a finished game is not the kind of estimate the
+      gate distrusts; and an unpriceable plan is taught and counted, because a gate that fires on
+      missing information fires at random.
+
+      **What is NOT claimed.** No run has yet been trained through the gated teacher. The
+      justification is that the teacher now plays the line that measured 60.3% instead of the one
+      that measured 41.0%, not that a resulting student has been evaluated. The next
+      `overnight.sh` produces that number.
