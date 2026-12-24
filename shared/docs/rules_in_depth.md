@@ -55,6 +55,42 @@ anyway; it exists for Harvesters, which keep theirs.
 
 ---
 
+## Winning
+
+### A Harvester at 0 HP stays where it is (Q63)
+
+It is not drained, it does not vacate its tile, and it goes to no pile. At a table the game simply
+ends and the board stays as it is, so the win is read off the **HP where the Harvester stands**
+rather than off it having been moved anywhere. This matters beyond tidiness: while a dead Harvester
+was swept up like a creature, Conqueror's `ON_DRAIN` could fire on the end of the game.
+
+### Both Harvesters falling at once: the player whose turn it is LOSES (Q64)
+
+**There is no draw.** If an exchange leaves both Harvesters at 0 HP, the game is won by the player
+who was **not** active.
+
+*There is no honour in killing the other Harvester while dying with it.* A player who takes the
+enemy down and falls in the same blow has not won — they have thrown themselves at the ending.
+The rule follows the fiction, and the fiction here is also the fairer reading: **retaliation cannot
+be declined**, so of the two players only the active one chose anything at all. Both Harvesters'
+damage marks are public and never clear, so nobody is ever surprised by this — walking into a
+mutual kill is a decision made with the numbers face up.
+
+**This is a common outcome, not a formality.** Retaliation makes it 4.2% of measured greedy
+self-play games, 23% of mirrors, and 97% of the Tharo mirror. In a mirror it means the whole
+matchup can turn on who strikes first.
+
+Worded about the **active player** rather than the attacker, because the last point of damage does
+not have to come from a strike — a defender's `PERMANENT` row can land it during your turn, and
+there is no attacker to name in that case. The player whose turn it is still chose to be there.
+
+> **A mirror decided by who moves first is a statement about the combat maths, not about this
+> rule.** If striking an equal defender always loses, the first player is in zugzwang in every
+> symmetric position. That is worth re-measuring when `attack` and retaliation are next looked at;
+> it is not a reason to award the trade differently.
+
+---
+
 ## Striking — who you may hit, and what spills over
 
 ### Work out legal targets first, then apply Taunt (Q38)
@@ -113,8 +149,28 @@ grows permanently every time it reaches a Harvester.
 
 ## Exhaustion
 
-The basics are in the overview. Four rulings keep exhaustion from being oppressive, and all four
+The basics are in the overview. Five rulings keep exhaustion from being oppressive, and all five
 matter to the engine.
+
+### The End Phase untaps only the ACTIVE player's cards
+
+This is the one people get wrong at the table, and the misreading is always the same: *exhaustion
+lasts until end of turn.* It does not. It lasts until **its controller's** End Phase.
+
+So the two directions cost different things:
+
+- exhausting **your own** card costs you the rest of *this* turn with it;
+- exhausting **an opponent's** card costs them their *next* turn with it, because your End Phase
+  does not untap their board.
+
+That asymmetry is the whole point of an effect that taps an enemy — Marco's `Strike: Exhaust the
+attacked card` and Coralwhipper's are the two in the set. Read the other way, "untap each
+creature" would make exhausting an enemy pointless, which is what Q30 settled. It is also what
+makes *cannot retaliate* load-bearing rather than dead text in the definition: Coralwhipper
+strikes, exhausts, and the follow-up attacks come in unanswered.
+
+The overview says this in the End Phase and again under Exhaustion. It is restated here because
+this is the document you reach for when the question comes up mid-game.
 
 ### A staple fires only when its controller exhausts the card (Q31)
 
@@ -226,6 +282,30 @@ ever fires.
 Nobb is 2/5/1 `\^/` → 3/6/1 `\ /`. The Root-Induced form gains +1/+1 **and loses the ability to
 attack straight ahead**, keeping only the two forward diagonals. Recorded loudly because it reads
 like a transcription error and is not one (Q16) — an upgrade with a real downside on it.
+
+---
+
+## The three Steps
+
+### A Step is entered, not merely finished (Q59)
+
+You say which Step you are in before you act in it. Nothing on the board is legal until you have:
+in the Preparation Phase there is no move, no summon and no strike, and the Action Phase begins
+the moment you enter your first Step.
+
+**A Step is spent the moment it is entered.** Entering the next one leaves the one you were in,
+and a Step you have left is never available again — so the three are still *any order, each once*,
+with *once* counting having been in the Step rather than what you did there. A player may still
+move two cards and then a third: that is all one Movement Step.
+
+There is no way to leave a Step without entering another or ending the turn, because there is
+nothing to gain by it. Leaving early can only cost a player something, and an action that can
+only ever hurt is a trap at the table and a wasted index in the Phase 6 action space.
+
+**What belongs to no Step stays available throughout the turn**, Preparation included: buying from
+the Observation, the refresh valve, eating a Fruit, and activating an effect. That is what keeps
+the Preparation Phase what it is — where Root is made and cards are bought — rather than a phase
+in which a player may do nothing at all.
 
 ---
 
@@ -372,14 +452,24 @@ moment nobody can see on the board.
 The overview lists the zones. These three rulings say which one a card lands in, and all three
 are enforced by `shared/protocol/state.json` rather than only written down here.
 
-### A spent Fruit drains (Q19)
+### A spent Fruit drains (Q19, timing revised by Q60)
 
-A Fruit that has been eaten goes to its owner's **Drained Zone** at the end of the turn, like any
-other spent card, and comes back on the next reshuffle.
+A Fruit that has been eaten goes to its owner's **Drained Zone**, like any other spent card, and
+comes back on the next reshuffle.
+
+It goes there **as soon as its own effect has resolved**, not at the end of the turn. Every Fruit
+in the set is a single activated row that resolves once, so a spent one left standing on its
+Consumer was a card doing nothing on a tile for the rest of the turn — and a card on the board
+that means nothing is the worst thing a board can hold.
+
+The window in which a Fruit is on the field at all is therefore *eaten, not yet resolved*, which
+is exactly the window [Q35](#a-fruit-goes-wherever-its-consumer-goes-q35) is about: a chain
+resolves from the back, so a response that kills the Consumer runs before the Fruit does.
 
 The `(Decay):` clause that Venomplum, Aquagem and Enigma Berries print is an **opt-in**: a bigger
 payoff bought by giving the card up for good. If decaying were the default, those clauses would
-be charging for something the player was going to get anyway.
+be charging for something the player was going to get anyway. It is paid at activation and is
+unaffected by any of this.
 
 ### A token is a creature (Q58)
 
@@ -482,6 +572,24 @@ here with the reason (Q11):
 - **"Once per turn" is scoped to the card instance, not the player.** A per-player counter would
   cap a seven-Provisions bag at 1 Root a turn and delete the starting economy outright.
 
+### A Fruit's effect pays the Consumer's controller (Q67)
+
+Feed a Fruit to your opponent's card and the Fruit's effect pays **them**. It is what a table
+reads off "the Fruit is fed to that card", and it is the only thing that makes the Consumer of a
+Provisions a real choice: Provisions never mentions its Consumer, so under the older rule —
+everything pays the player *resolving* — setting it on the enemy Harvester changed nothing at all,
+and the Phase 6 agents did it constantly for no reason beyond the mask offering it. Now it is a
+gift, so you only do it when reaching that tile is worth the Root.
+
+**This is a rule about Fruit, not about gaining Root.** Everything else still pays the player
+resolving, which is what makes Coral Koi-Dragon firing an enemy card's effect pay *you*: that card
+is about firing another card's effect, not about feeding. Keeping the two apart is the whole
+ruling — widening it to every gain would rewrite Koi-Dragon by accident.
+
+The rejected alternative was to forbid setting a Provisions on an enemy card outright. It works,
+and it costs an exception to "a Fruit may be eaten off any card" — a special case bought to
+legislate away a choice that prices itself perfectly well.
+
 ### A Fruit may restrict who eats it (Q41)
 
 Abyssal Tempora prints *"can only be eaten by blue cards"* — its Consumer must be a Water card.
@@ -528,6 +636,16 @@ balancing rather than when playing.
   decision. Late, when it is rounding, nothing on your side of the table is safe any more — the
   opponent's row is effectively a second row they can take from. Rising threat as the game goes on
   is the intended shape, not a side effect.
+- **The faction exemption is what makes a Harvester's colour decide something** (Q33 variant 1).
+  Q17 asked for the faction to matter and it did not: it gated nothing, no rule read it, and two
+  players with different Harvesters bought from the Aedyn on identical terms. Waiving the
+  surcharge for your own colour costs one number and produces a real tension — your colour is
+  worth reaching for, and the opponent can see which of their cards you are reaching for.
+
+  Stated as *the surcharge does not apply* rather than as *a discount*: nothing ever drops below
+  its printed price, so there is no floor to argue about and your own row is untouched. The wider
+  variants — a discount on your own row, dropping the surcharge outright — are still open, and
+  they are the ones that would put a second variable into the balance order.
 - **The refresh valve exists to guarantee no stuck row.** Three slots is small, and a row of three
   unaffordable cards would otherwise freeze with no way out.
 - **Mill is a tempo attack, never a clock.** Because the Aedyn reshuffles from the two Observation

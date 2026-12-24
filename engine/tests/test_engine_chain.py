@@ -26,7 +26,7 @@ def _strike_action(state: dict, attacker: str, target: str) -> dict:
 def test_a_window_with_no_legal_response_is_not_a_window() -> None:
     """Q23 ruling 9, and it is what keeps the Phase 6 action space from acquiring a decision
     point after every single move. Nobody holds a Quick Fruit, so nobody is asked."""
-    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))])
+    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))], step="strike")
     attacker, target = boards.find(state, LINE_2), boards.find(state, TAUNT, owner=1)
 
     after = ac.apply(state, _strike_action(state, attacker, target))
@@ -40,7 +40,7 @@ def test_a_link_opens_a_window_and_the_active_player_is_asked_first() -> None:
     turn it is first, then the other.* One principle, used twice: the same rule orders
     simultaneous triggers."""
     state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))],
-                            p0_hand=[QUICK], p1_hand=[QUICK])
+                            p0_hand=[QUICK], p1_hand=[QUICK], step="strike")
     attacker, target = boards.find(state, LINE_2), boards.find(state, TAUNT, owner=1)
 
     after = ac.apply(state, _strike_action(state, attacker, target))
@@ -54,7 +54,7 @@ def test_a_link_opens_a_window_and_the_active_player_is_asked_first() -> None:
 
 def test_a_pass_from_both_halves_resolves_the_chain() -> None:
     state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))],
-                            p0_hand=[QUICK], p1_hand=[QUICK])
+                            p0_hand=[QUICK], p1_hand=[QUICK], step="strike")
     attacker, target = boards.find(state, LINE_2), boards.find(state, TAUNT, owner=1)
 
     after = ac.apply(state, _strike_action(state, attacker, target))
@@ -70,7 +70,8 @@ def test_only_a_quick_effect_may_join_a_chain() -> None:
     never JOIN one -- without the restriction the word would mean only *in the opponent's turn*
     while every other effect kept full response rights in your own."""
     state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))],
-                            p0_hand=[QUICK, "provisions_forest"], p1_hand=[QUICK])
+                            p0_hand=[QUICK, "provisions_forest"], p1_hand=[QUICK],
+                            step="strike")
     attacker, target = boards.find(state, LINE_2), boards.find(state, TAUNT, owner=1)
     provisions = boards.find(state, "provisions_forest")
 
@@ -86,7 +87,7 @@ def test_a_new_link_means_a_new_window_including_for_a_player_who_passed() -> No
     """*Passing declines the current board, not the rest of the chain.* The other of the two
     things an implementation gets wrong by default."""
     state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))],
-                            p0_hand=[QUICK], p1_hand=[QUICK])
+                            p0_hand=[QUICK], p1_hand=[QUICK], step="strike")
     attacker, target = boards.find(state, LINE_2), boards.find(state, TAUNT, owner=1)
 
     after = ac.apply(state, _strike_action(state, attacker, target))
@@ -105,7 +106,8 @@ def test_a_stale_target_is_skipped_and_the_price_is_not_refunded() -> None:
     """Q23 ruling 6, and the reason a 1-Root Vortex Bloom is worth holding: whirl the defender in
     response to a Strike and the attacker's printed pattern no longer reaches it, so the Strike
     resolves against nothing. The Root and the Fruit are spent either way."""
-    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))], p1_hand=[QUICK])
+    state = boards.scenario(p0=[(LINE_2, (2, 1))], p1=[(TAUNT, (2, 3))], p1_hand=[QUICK],
+                            step="strike")
     attacker, target = boards.find(state, LINE_2), boards.find(state, TAUNT, owner=1)
     bloom = boards.find(state, QUICK, owner=1)
 
@@ -128,7 +130,7 @@ def test_triggers_wait_for_the_chain_to_empty() -> None:
     """Q23 ruling 7. An effect that fires while a chain is resolving does not interrupt it: it
     waits, and goes on afterwards as a new chain with its own windows. Chomper's Conqueror fires
     off the drain the Strike caused, and the drain has already happened by then."""
-    state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[("craxolobster", (2, 2))])
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], p1=[("craxolobster", (2, 2))], step="strike")
     attacker = boards.find(state, TAUNT, owner=0)
     victim = boards.find(state, "craxolobster")
 

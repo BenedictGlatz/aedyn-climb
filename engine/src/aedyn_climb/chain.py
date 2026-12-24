@@ -158,10 +158,16 @@ def _ask(state: State, question: dict[str, Any], frame_index: int) -> None:
 
 
 def _resolve(state: State, frame: dict[str, Any]) -> None:
-    from . import combat, movement
+    from . import combat, movement, turn
 
     if frame["kind"] == "EFFECT":
         effects.resolve(state, frame)
+        # A Fruit is spent the moment its own link has resolved (Q19). The last repetition is
+        # the one that spends it: a doubled effect is two separate resolutions and the second
+        # reads the board again (Q2), so draining after the first would take the card out from
+        # under a link that has not run yet.
+        if frame.get("repeats_left", 0) <= 0:
+            turn.spend_fruit(state, frame["source"])
     elif frame["kind"] == "STRIKE":
         combat.resolve_strike(state, frame)
     elif frame["kind"] == "MOVE":
@@ -225,9 +231,9 @@ def answer(state: State, payload: dict[str, Any]) -> None:
     state["pending"]["decision"] = None
 
 
-def snapshot_ranges(state: State) -> dict[str, set[str]]:
+def snapshot_ranges(state: State) -> "triggering.RangeSnapshot":
     return triggering.range_snapshot(state)
 
 
-def note_movement(state: State, before: dict[str, set[str]]) -> None:
+def note_movement(state: State, before: "triggering.RangeSnapshot") -> None:
     triggering.enemies_entering_range(state, before)

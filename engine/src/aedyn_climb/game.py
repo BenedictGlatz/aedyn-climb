@@ -5,8 +5,10 @@ ever needs:
 
     new_game(seed, harvesters, starting_player, bags) -> state
     legal_actions(state)                        -> list of action envelopes
+    blocked_actions(state)                      -> the ones a rule withholds, with why
     apply(state, action)                        -> state
     view(state, player)                         -> state, redacted
+    spectate(state)                             -> state, redacted to nobody
 
 Plus `replay(seed, harvesters, actions)`, which is hard rule 3 made usable: **every game is
 replayable from `(seed, action_log)`**. That underpins the tests, the RL training and any bug
@@ -19,13 +21,14 @@ from typing import Any, Iterable
 
 from . import chain, setup
 from .apply import IllegalAction, apply as _apply
-from .legal import legal_actions as _legal_actions
-from .view import view as _view
+from .legal import blocked_actions as _blocked_actions, legal_actions as _legal_actions
+from .view import spectate as _spectate, view as _view
 
 State = dict[str, Any]
 Action = dict[str, Any]
 
-__all__ = ["new_game", "legal_actions", "apply", "view", "replay", "IllegalAction", "ChainLoop"]
+__all__ = ["new_game", "legal_actions", "blocked_actions", "apply", "view", "spectate",
+           "replay", "IllegalAction", "ChainLoop"]
 
 ChainLoop = chain.ChainLoop
 
@@ -48,12 +51,22 @@ def legal_actions(state: State) -> list[Action]:
     return _legal_actions(state)
 
 
+def blocked_actions(state: State) -> list[Action]:
+    """The counterpart of `legal_actions`: what a rule is withholding, and which rule."""
+    return _blocked_actions(state)
+
+
 def apply(state: State, action: Action, *, check: bool = True) -> State:
     return _apply(state, action, check=check)
 
 
 def view(state: State, player: int) -> State:
     return _view(state, player)
+
+
+def spectate(state: State) -> State:
+    """The state as somebody NOT playing may see it -- a replay's viewer. Hides nothing."""
+    return _spectate(state)
 
 
 def replay(seed: int, actions: Iterable[Action],

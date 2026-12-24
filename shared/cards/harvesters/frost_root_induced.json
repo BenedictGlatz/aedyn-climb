@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [80].",
   "id": "frost_root_induced",
   "name_key": "card.frost_root_induced.name",
+  "subtitle_key": "card.frost_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "valley",
@@ -64,5 +65,5 @@
     }
   ],
   "transformation": null,
-  "art": "placeholder/frost_root_induced.png"
+  "art": "card_backgrounds/valley/frost.webp"
 }

@@ -17,7 +17,7 @@ and the reason it takes a parameter: it watches *another effect firing* rather t
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any
+from typing import Any, NamedTuple
 
 from .. import cards, effective, queries, registry, state as st
 from ..context import Context
@@ -131,14 +131,43 @@ def fire(state: State, trigger: str, event: dict[str, Any], *, actor: str | None
         fire_on(state, actor, trigger, event)
 
 
-def enemies_entering_range(state: State, before: dict[str, set[str]]) -> None:
-    """Lie in Wait: *whenever an opponent's creature moves or is moved into this card's range*.
-    It does not trigger if that creature was already in range, so the check is a comparison
-    against a snapshot taken before the move -- `range_snapshot` below is the other half.
+class RangeSnapshot(NamedTuple):
+    """What the board looked like before something moved.
 
-    One Swap can therefore fire two of these, since both cards moved.
+    Two halves, because Lie in Wait needs two different questions answered and neither one alone
+    is enough. `visible` is who each watcher could see, which is what *does not trigger if that
+    creature was already in range* means. `tiles` is where everybody was standing, which is what
+    **who moved** means -- see `enemies_entering_range`.
     """
-    for watcher, previously in before.items():
+
+    visible: dict[str, set[str]]
+    tiles: dict[str, tuple[int, int]]
+
+
+def enemies_entering_range(state: State, before: RangeSnapshot) -> None:
+    """Lie in Wait: *whenever an opponent's creature moves or is moved into this card's range*.
+
+    **The intruder has to be the one that moved** (Q70). Comparing only who a watcher can see now
+    against who it could see before answers a different and wronger question, because that set
+    also changes when the WATCHER moves -- so a Craxolobster that walks up to a motionless enemy
+    would collect a free `-1/0/0` off a card that never went anywhere. The keyword is called Lie
+    in *Wait*, and the four cards that carry it are ambushers; walking into somebody is not lying
+    in wait for them.
+
+    So a trigger needs both halves of the snapshot: the intruder is newly visible **and** it was
+    standing somewhere else on the field before. **A card that has just arrived triggers nothing**
+    -- it was not standing anywhere, so it did not move, and *moves or is moved* is what the
+    keyword says. Summoning is placement, not movement.
+
+    That is a ruling and not an accident. Lorewise a trap that snaps at whatever appears in it
+    reads perfectly well, but Bronn's Shieldog is a CONTINUOUS summon: it re-appears every other
+    turn, forever, with nobody acting. An enemy Lie in Wait creature covering the tile in front of
+    Bronn would collect a permanent effect every two turns for the rest of the game, from nobody
+    doing anything -- and summoning is the one action a developing player cannot decline.
+
+    One Swap can still fire two of these, since both cards genuinely moved.
+    """
+    for watcher, previously in before.visible.items():
         if not st.on_field(state, watcher):
             continue
         watcher_side = st.controlled_by(state, watcher)
@@ -147,20 +176,36 @@ def enemies_entering_range(state: State, before: dict[str, set[str]]) -> None:
                 continue
             if not cards.is_creature(st.card_id(state, iid)):
                 continue
+            was_at = before.tiles.get(iid)
+            if was_at is None or was_at == _where(inst):
+                # Newly in range, but it did not move into it: either it has only just arrived on
+                # the field, or the watcher is the one that came to it.
+                continue
             if effective.in_range_of(state, watcher, iid):
                 fire_on(state, watcher, "ON_ENEMY_ENTERS_RANGE", {"intruder": iid})
 
 
-def range_snapshot(state: State) -> dict[str, set[str]]:
-    """Who each Lie in Wait card can currently see. Taken before anything moves."""
-    snapshot: dict[str, set[str]] = {}
+def _where(inst: dict[str, Any]) -> tuple[int, int] | None:
+    tile = inst.get("tile")
+    return None if tile is None else (tile["x"], tile["y"])
+
+
+def range_snapshot(state: State) -> RangeSnapshot:
+    """Who each Lie in Wait card can currently see, and where everything is standing.
+
+    The positions are taken for the whole field rather than only for watchers, because the card
+    whose movement matters is the INTRUDER's -- and which cards are intruders is not knowable
+    until after the move.
+    """
+    visible: dict[str, set[str]] = {}
     for iid, _inst in st.field(state):
         watches = any(effect["trigger"] == "ON_ENEMY_ENTERS_RANGE"
                       for _index, effect in _effects_of(state, iid))
         if not watches:
             continue
-        snapshot[iid] = {
+        visible[iid] = {
             other for other, _o in st.field(state)
             if effective.in_range_of(state, iid, other)
         }
-    return snapshot
+    return RangeSnapshot(visible=visible,
+                         tiles={iid: _where(inst) for iid, inst in st.field(state)})

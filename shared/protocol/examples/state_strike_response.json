@@ -1,6 +1,6 @@
 {
   "$comment": "The window the First Set actually needs. Player 0 has struck with a Supersonic Beetle; the Strike is chain link 0 and has not resolved. Player 0 was asked first and passed, so priority sits with player 1, who holds a Vortex Bloom -- whirl the Beetle's target and the attacker's printed pattern no longer reaches it, so the Strike resolves against nothing and the Root is spent anyway. All three Quick effects in the set answer a Strike, which is why this window is the one worth pinning as a fixture (Q23). The link is `kind: STRIKE` with the defender in `chosen_targets`: locked when the Strike was declared, and skipped like any other stale target if the whirl takes it out of reach (Q56).",
-  "protocol_version": "2.2",
+  "protocol_version": "2.10",
   "perspective": "god",
   "turn": 6,
   "active_player": 0,
@@ -713,6 +713,7 @@
       "observation_decay": [],
       "harvester": "p0_harvester",
       "refresh_used": false,
+      "open_step": null,
       "steps_used": {
         "movement": true,
         "summon": true,
@@ -746,6 +747,7 @@
       "observation_decay": [],
       "harvester": "p1_harvester",
       "refresh_used": false,
+      "open_step": null,
       "steps_used": {
         "movement": false,
         "summon": false,

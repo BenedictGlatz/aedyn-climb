@@ -35,11 +35,14 @@ Two rules keep it that way:
 
 | Document | Holds |
 |---|---|
+| [`README.md`](README.md) | How to run it: prerequisites in order, the terminal game, the server and the client. No rules and no architecture -- those have owners below. Capped at 400 lines; anything longer has an owner below. |
+| [`shared/docs/using_the_client.md`](shared/docs/using_the_client.md) | How to PLAY it on a screen: the mouse, the colours, the phase bar, the chain, packing a bag. Split from `README.md`, which was two documents wearing one title -- a playtester needs this and one command, not both at once. |
 | [`shared/docs/rules_overview.md`](shared/docs/rules_overview.md) | The game. Zones, the turn, buying, Fruits, transformation, the chain. Enough to hand a playtester — they should never need anything else to play. |
 | [`shared/docs/rules_in_depth.md`](shared/docs/rules_in_depth.md) | Edge cases and precise rulings, for when a question comes up at the table. Damage and the End Phase, exhaustion, transformation as a state-based check, factions and tribes, the economy's intent. |
 | [`shared/docs/effect-model.md`](shared/docs/effect-model.md) | How a card is **encoded**. The schema shape, selectors and the two contexts, queries, costs, attack patterns, what the frame can say, effect-text drift. |
 | [`shared/docs/keywords.md`](shared/docs/keywords.md) | The keyword glossary. **Generated** — never hand-edited. |
 | [`shared/cards/README.md`](shared/cards/README.md) | The card set: layout, and how to change a card. |
+| [`shared/docs/design-ladder.md`](shared/docs/design-ladder.md) | How to make the cards **deeper**: the five rungs, what is expressible today with no engine change, and how to measure whether a card pass worked. Measured by `engine/tools/card_complexity.py`. |
 | [`shared/protocol/`](shared/protocol/) | The contracts: `card_schema.json`, `effect_shapes.json`, `keywords.json`, and since Phase 2 `state.json` + `action.json` — the engine/client contract, with `examples/` and a generated `client/protocol/protocol.gd`. |
 
 **`shared/` is what the engine and client consume.** Project management lives outside it, so that
@@ -51,6 +54,25 @@ Two rules keep it that way:
 | [`project_management/open-questions.md`](project_management/open-questions.md) | Everything undecided, numbered Q1–Q58. |
 | [`project_management/closed-questions.md`](project_management/closed-questions.md) | Every answered question, with the reasoning. The only place a ruling is argued. |
 | `project_management/Stat Analysis.xlsx` | The original card spreadsheet. Imported once in 1d and no longer authoritative. |
+
+---
+
+# Communication & Writing Style Guidelines
+ 
+## Tone & Readability
+- Write in clear, direct, and conversational plain English.
+- Target an accessible reading level: explain complex technical or conceptual ideas using clear analogies and concrete real-world examples rather than high-register academic abstractions.
+- Keep sentence structures straightforward. Favor active voice and concise phrasing; avoid deeply nested clauses, repetitive qualifiers, and overly formal transitions.
+ 
+## Vocabulary & Style Constraints
+- Avoid "purple prose," esoteric vocabulary, pseudo-philosophical musings, or dense jargon unless a specific domain term is required.
+- When specialized terminology is necessary, define it immediately in simple terms.
+- Cut conversational fluff and meta-announcements (e.g., "In this section, we will delve into..."). Jump straight into the core explanation or solution.
+ 
+## Structure & Scannability
+- Prioritize high scannability: break long explanations into short paragraphs, bullet points, numbered steps, or concise markdown tables.
+- Bold key terms and takeaways to make skimming effortless.
+- If an explanation becomes overly theoretical, ground it with a practical "Why this matters" or code/usage example.
 
 ---
 
@@ -99,9 +121,13 @@ the physical game, which is the entire point of building this.
 "You pack a bag; the forest is random." The Starter Bag is chosen before the game. The Aedyn is
 a FIXED shared 80-card pool.
 
-- **The Aedyn carries variance. The Starter Bag carries skill.** A high-variance Aedyn card is
-  doing its job. A high-variance starter card is a design failure, because it was chosen
-  deliberately.
+- **The Aedyn carries variance. The Starter Bag and the Harvester carry skill.** A high-variance
+  Aedyn card is doing its job. A high-variance starter card is a design failure, because it was
+  chosen deliberately — and so is an unbalanced Harvester, which is a pre-game choice like the bag.
+- **Carrying variance is not the same as having no ceiling** (Q62). Every card is measured; what
+  differs is the rule it is read against. Harvesters and starters must **converge** toward 50%. An
+  Aedyn card is read against a **band**: spread is fine, a card that wins 90% of the games it is
+  bought in is not. `engine/tools/balance_report.py` states both rules on the tables it prints.
 - Because the Aedyn is fixed and shared, balancing is one pool against itself, not an open
   combinatorial space. This is what makes the RL balance work tractable rather than degenerate.
 - "Win rate when in deck" is therefore a **clean metric** here: every game draws from the same
@@ -180,7 +206,8 @@ leaking into the UI layer.
   `export_presets.cfg` especially, since it can hold signing credentials.
 - Card art in `assets/art/placeholder/` is AI-generated and temporary; referenced by filename from
   card JSON so final art is a folder swap. The **card frame design is the owner's own work.**
-- Repo is private during rules churn.
+- Repo is **public** since 2026-12-24, history included, so never commit a secret or anything
+  personal. Code is MIT; cards, rules and art are all rights reserved. See `LICENSE`.
 - **300-line max per file — code only** (Python, GDScript). Split before it grows past that.
   **Data files are exempt** (Q28): `keywords.json` and the card JSON are read by looking one thing
   up, not by reading them through, and splitting a registry to hit a line count makes it harder to
@@ -201,7 +228,7 @@ leaking into the UI layer.
 
 ## Branching
 
-Solo developer, private repo, AI-assisted changes. Branches exist for readability and
+Solo developer, public repo, AI-assisted changes. Branches exist for readability and
 isolation, not for release management.
 
 - `main` is the integration branch. It should always be in a working state.

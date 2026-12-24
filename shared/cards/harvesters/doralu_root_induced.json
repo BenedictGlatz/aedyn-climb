@@ -2,6 +2,7 @@
   "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [41].",
   "id": "doralu_root_induced",
   "name_key": "card.doralu_root_induced.name",
+  "subtitle_key": "card.doralu_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "mountain",
@@ -60,5 +61,5 @@
     }
   ],
   "transformation": null,
-  "art": "placeholder/doralu_root_induced.png"
+  "art": "card_backgrounds/mountain/doralu.webp"
 }

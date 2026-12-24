@@ -2,12 +2,14 @@
 
 **Preparation** resets Root to 0, drains the whole hand and draws 5 -- and then leaves the player
 free to exhaust cards and activate their exhaust effects. There is no action that ends it,
-because there is nothing to end: the phase becomes ACTION the moment the player takes a step, and
+because there is nothing to end: the phase becomes ACTION the moment the player ENTERS a step, and
 activations and buys are legal on both sides of that line.
 
-**The Action Phase** is three steps in any order, each once. `END_STEP` exists because nothing
-else says a step is finished -- a player may move two cards and then a third, so the engine
-cannot tell the Movement Step is over until they say so.
+**The Action Phase** is three steps in any order, each once, and each one is **entered** with
+`BEGIN_STEP`. Nothing on the board is legal for a step until the player has said they are in it,
+and a step is spent the moment it is entered -- a player may then move two cards and then a
+third, because *once* counts having been in the step and not what was done there. Entering the
+next step leaves the current one; there is no action for leaving one on its own.
 
 **The End Phase** is one simultaneous instant with no decisions inside it: untap your creatures,
 clear all creature damage, expire the temporary things. Because it is simultaneous, **nothing
@@ -43,6 +45,7 @@ def begin_turn(state: State, player: int) -> None:
     side["root"] = 0
     side["refresh_used"] = False
     side["steps_used"] = {"movement": False, "summon": False, "strike": False}
+    side["open_step"] = None
     for iid in list(side["hand"]):
         zones.drain(state, iid)
     for iid, inst in state["instances"].items():
@@ -64,6 +67,10 @@ def end_turn(state: State) -> None:
     """
     state["phase"] = "END"
     player = state["active_player"]
+    # No step is open once the turn is over. `steps_used` survives until this player's own next
+    # Preparation and this does not, because "which step am I in" has no answer on somebody
+    # else's turn while "which have I taken" still describes the turn just finished.
+    state["players"][player]["open_step"] = None
 
     for iid, inst in list(st.field(state)):
         if inst["controller"] == player:
@@ -135,11 +142,33 @@ def _undo(state: State, iid: str, modifier: dict[str, Any]) -> None:
         zones.leave_field(state, iid, "decay")
 
 
+def spend_fruit(state: State, iid: str) -> None:
+    """Q19: a Fruit that has been eaten goes to its owner's **Drained Zone**, and it goes there
+    **as soon as its own link has resolved** rather than waiting for the End Phase.
+
+    The destination is Q19's and has not moved. Only the moment has: every Fruit in the set is a
+    single `ACTIVATED` row that resolves once, so a spent one sat on its Consumer for the rest of
+    the turn doing nothing, and a card doing nothing on a tile is a card a player reads as still
+    meaning something. The `(Decay):` clause five cards print is still the opt-in -- it is paid at
+    activation and sends the card somewhere a reshuffle cannot reach.
+
+    Not a no-op for the rules, and the one thing it costs is worth stating: a spent Fruit is no
+    longer on the field to leave with a dying Consumer (Q35). Nothing is lost by that, because a
+    Fruit only reaches this function once its effect has already happened.
+    """
+    inst = st.find(state, iid)
+    if inst is None or inst["zone"] != "field" or inst.get("attached_to") is None:
+        return
+    if not cards.is_type(st.card_id(state, iid), "fruit"):
+        return
+    inst["attached_to"] = None
+    zones.drain(state, iid)
+
+
 def _spend_fruits(state: State) -> None:
-    """Q19: a Fruit that has been eaten goes to its owner's **Drained Zone** at the end of the
-    turn, like any other spent card. The `(Decay):` clause five cards print is an opt-in bought
-    at activation, not the default -- if decaying were the default those clauses would be
-    charging for something the player was going to get anyway."""
+    """The backstop. A Fruit normally leaves the moment its link resolves; this catches the one
+    that never had a link to resolve -- an effect repeated zero times, or a Consumer that died
+    before the chain reached it -- so no Fruit can be left standing on the board overnight."""
     for iid, inst in list(st.field(state)):
         if inst.get("attached_to") is None:
             continue

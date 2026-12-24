@@ -100,6 +100,29 @@ def enter_field(state: State, iid: str, tile: board.Tile, facing: str, controlle
     inst.setdefault("modifiers", [])
 
 
+def set_fruit_on(state: State, fruit: str, consumer: str) -> None:
+    """Put a Fruit on its Consumer. Attaching happens when the Fruit is EATEN rather than when
+    its effect resolves, so `{select: consumer}` has something to answer and so the Fruit goes
+    with the Consumer if the Consumer dies first (Q35).
+
+    That window -- eaten, not yet resolved -- is the only one in which a Fruit is on the board at
+    all, since a spent one drains as soon as its link resolves (`turn.spend_fruit`).
+    """
+    inst = st.instance(state, fruit)
+    seat = st.instance(state, consumer)
+    to_zone(state, fruit, "field")
+    inst["zone"] = "field"
+    inst["attached_to"] = consumer
+    inst["tile"] = dict(seat["tile"])
+    inst["facing"] = seat["facing"]
+    inst["exhausted"] = False
+    inst["damage"] = 0
+    inst["moved_this_turn"] = False
+    inst["attacks_used"] = 0
+    inst.setdefault("effect_uses", {})
+    inst.setdefault("modifiers", [])
+
+
 def leave_field(state: State, iid: str, zone: str) -> None:
     """A card leaves the board, and everything set on it leaves too (Q35) -- a Fruit is set *on*
     a card, so when the Consumer goes there is nothing left for it to sit on. A spent Fruit

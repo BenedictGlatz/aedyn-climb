@@ -20,6 +20,9 @@ numbers ascend within a group but not across the file.
 | C. Engine rules | *(none — all answered)* | Nothing. Q56 – Q58 closed as the engine met them. |
 | D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
+| F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
+| G. Engine rules, from Phase 6 | *(none — all answered)* | Nothing. Q63 – Q68 are all closed; Q68 added a rules fingerprint beside the card one, so a rules change can no longer leave two incomparable runs looking comparable. |
+| H. Engine rules, from Phase 7 | *(none — both answered)* | Nothing. Q70 and Q71 were surfaced by the Q69 Lie in Wait fix and both answered the same week; each was true-by-accident before it was decided. |
 
 ---
 
@@ -53,6 +56,19 @@ out of it — whether a token is a creature.
 
 ## D. Balance — Phase 7, because each one needs a player
 
+**How each of these is READ is now settled** — Q62, in
+[`closed-questions.md`](closed-questions.md). Every card is measured; what differs is the
+acceptance rule. Harvesters and the Starter Bag must **converge** toward 50%, because both are
+chosen before the game and therefore carry skill. The Aedyn is read against a **band**, because it
+is shared and random: spread is variance doing its job, and only a breach is a problem. What is
+still open below is the measuring, which needs the agent.
+
+**One thing Q62 settled that changes what Q26 and Q27 are for.** Per-CARD starter balance is not a
+measurable question today: a starter is never in the Observation, and with the pool at eight cards
+both players hold the same starters in every game, so win-rate-given-held is undefined for a
+starter by construction. Q26's **ratio** is the whole of what can be measured until Q27 widens the
+pool.
+
 **Moved out of Phase 4 after the first runs.** A bot can only answer questions about the kind of
 player it is. The random bot has no preferences, and the greedy bot buys the dearest card it can
 reach *by definition* -- so handing it a discount and watching it buy the discounted card measures
@@ -66,6 +82,25 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       payback is short enough: run **7/3 against 9/1 and 5/5**, over full games rather than
       opening hands — summon capacity grows during a game, so creature-heavy bags improve as the
       board fills.
+
+      **Owner's answer (Phase 5 step 16): train on a FIXED 7/3 bag, and pay for the sweep
+      separately.** The baseline agent holds 7/3 across all 144 Harvester pairs — one variable at
+      a time, applied to the agent itself, and the same constant Phase 4 held so the numbers stay
+      comparable. Varying the bag during training averages the policy over compositions, and the
+      ratio comparison then measures the agent's adaptability rather than the bag.
+
+      But the naive fix is biased the other way, and the plan pays for it rather than ignoring it:
+      an agent trained only on 7/3 and then *evaluated* on 9/1 and 5/5 is out of distribution, so
+      it plays the unfamiliar bags badly for reasons that have nothing to do with the bags, and
+      7/3 wins by construction. So the sweep is **one fine-tune per ratio from the shared baseline
+      checkpoint, at equal step budget**, each evaluated against its own ratio's opponent pool.
+      Equal budget is what makes it a comparison; the shared starting point is what stops it being
+      three unrelated runs. `train.py --start-from` and the manifest's `parent` exist for this.
+
+      The same trap does **not** apply to the Harvester matrix: one agent sees all twelve
+      Harvesters on both seats during training, so none is out of distribution and no per-Harvester
+      fine-tune is needed. Worth stating because the two look like the same problem and only one
+      is.
 
       **Owner's answer (Phase 4 entry): 7/3 is the constant the dumb bots hold, and the bag
       stops being a derivation.** Two separate things, and only the first is a balance ruling:
@@ -88,7 +123,16 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       composition rule is a rule removal today and a feature later. Per `CLAUDE.md`, expanding
       the starter pool comes **after** the Aedyn is tuned — one variable at a time.
 
-- [ ] **Q33 — Should a Harvester's faction discount its own cards?**
+- [ ] **Q33 — Should a Harvester's faction discount its own cards?** *(variant 1 adopted in
+      Phase 5; variants 2 and 3 still open — see [`closed-questions.md`](closed-questions.md))*
+
+      **Variant 1 is in the engine**, behind `market.CROSS_BUY_EXEMPTS_OWN_FACTION`: the
+      cross-buy surcharge does not apply to a card of your own faction. What remains open is
+      whether to widen it to your own row (variant 2) or drop the surcharge outright (variant 3),
+      and that is a Phase 7 measurement against variant 1 as the new baseline rather than
+      variant 0. The table below is kept because it is the order the variants are to be measured
+      in, and because variant 0 has to stay runnable for the comparison.
+
 
       Raised in Q17, where the owner asked for a Harvester's faction to *matter* rather than
       being a colour on a frame. Today it decides almost nothing: it gates nothing, it is read by
@@ -127,7 +171,7 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       | Variant | Own row | Opponent's row, your faction | Opponent's row, other faction |
       |---|---|---|---|
       | **0** baseline, today | printed | +1 | +1 |
-      | **1** *test first* | printed | **printed** | +1 |
+      | **1** *adopted, Phase 5* | printed | **printed** | +1 |
       | **2** widen to your own row | **-1**, floor 1 | printed | +1 |
       | **3** drop the surcharge | printed | printed | printed |
 
@@ -163,3 +207,66 @@ derivation must not be written a second time in GDScript without a test pinning 
 one, and the locale files need a generator into Godot's own translation format.
 
 **Group E is now empty.**
+
+---
+
+## G. Engine rules, raised in Phase 6
+
+**Q63 is closed and implemented** — a Harvester at 0 HP stays on the field — and answering it
+raised two more, both also closed: **Q65** narrowed Q9's protection to creatures, and **Q66** made
+an `ABSORB` amount a depleting pool, which turned Adamant Pear into the barrier it was meant to be.
+**Q64 is now closed too**: both Harvesters falling at once is a loss for the player whose turn it
+is, and there is no draw. The reasoning for all four is in
+[`closed-questions.md`](closed-questions.md).
+
+**Q63 – Q67 are all answered.** Q67 was held until the 10M-step run finished and then taken, so
+a Fruit's effect now pays the Consumer's controller — the reasoning is in
+[`closed-questions.md`](closed-questions.md) with the other four. One thing they hand forward: the mirror
+matchups run from 4.3% to 71.0% on the diagonal, which is a question about the combat maths rather
+than about the tiebreak that reports it, and wants re-measuring when `attack` and retaliation are
+next looked at.
+
+
+---
+
+## H. Engine rules, raised in Phase 7 — all answered
+
+**Q70 and Q71 are both closed** and live in [`closed-questions.md`](closed-questions.md). Q70:
+Lie in Wait fires only when the **intruder** moved, so a watcher that walks up to a motionless
+enemy triggers nothing. Q71: `PREVENT_SUMMON` is player-level and asked once, against the
+Harvester, so the card-level check is gone.
+
+**Q72 and Q73 are closed too**, both raised by watching replays rather than by reading code, and
+both in [`closed-questions.md`](closed-questions.md). Q72: Q67's "the choice prices itself"
+premise is false, because Root resets at the top of every turn and the opponent can never spend
+what you hand them -- the legality stays consistent across Fruits and the fix is agent-side and
+measured. Q73: the beam's `expand` cut can drop a move that changes what is strikeable and it does not
+matter -- promoting such moves past the cut measured as a no-op on both the win rate and the reach
+metric, because the beam looks at them and its evaluator cannot see what they bought.
+
+**Group H is now empty.**
+
+---
+
+## I. Re-opened by Q72
+
+- [ ] **Q74 — should feeding the enemy actually cost you something?**
+
+Q72 established that it currently costs them nothing: Root gifted during your turn is wiped by
+`turn.begin_turn` before they can spend it, so setting your Provisions on the enemy Harvester is
+self-harm with no upside for either side. That is a strange thing for a rule to say. Three
+answers, none obviously right:
+
+* **Leave it.** The move is legal, pointless and now correctly scored, so nothing at a table is
+  harmed. The cost is that Q67's stated justification remains untrue, and a reader who takes it
+  at face value will reason from a premise the engine does not honour.
+* **Make the gift real** -- gifted Root survives into the recipient's next turn. This is what Q67
+  believed it was ruling. It puts a carried-Root concept into an economy whose whole shape is
+  "Root resets to 0 each turn", touches bag construction, and would change every golden fixture.
+  `CLAUDE.md`'s variance model rests on that reset, so this is a bigger change than it looks.
+* **Rewrite Q67's reasoning to match what the rule does.** Cheapest and honest: the rule stays,
+  the justification becomes "a Fruit is fed to a card and a table reads that as the card's side
+  being fed", which is Q67's *other* argument and the one that does hold.
+
+Not urgent -- nothing is broken and the behaviour is measured -- but it should not sit
+unrecorded, because the next person to read Q67 will believe the sentence that is wrong.

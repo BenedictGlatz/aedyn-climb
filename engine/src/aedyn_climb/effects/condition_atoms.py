@@ -74,7 +74,12 @@ def absorb(state: State, atom: dict[str, Any], targets: list[str], answers: Answ
            context: Context) -> list[str]:
     """A damage shield. An omitted `amount` means all of it -- Granite Magora's *your creatures
     don't take damage this turn* -- and `times` is how many hits it eats, where Bulwark
-    Shieldfruit prints one. Absorbed damage does not count as damage taken."""
+    Shieldfruit prints one. Absorbed damage does not count as damage taken.
+
+    `amount` is a pool that depletes as it soaks (Q66), so **each target gets its own copy of the
+    record**. Sharing one dict was harmless while every shield was unlimited or single-target; the
+    moment an amount depletes, one target's damage would spend the shield on everybody else's.
+    """
     params = atom.get("params") or {}
     spec: dict[str, Any] = {"used": 0}
     if "amount" in params:
@@ -82,7 +87,8 @@ def absorb(state: State, atom: dict[str, Any], targets: list[str], answers: Answ
     if "times" in params:
         spec["times"] = queries.number(params["times"], context)
     for iid in targets:
-        _add_modifier(state, iid, context, params.get("duration", "END_OF_TURN"), absorb=spec)
+        _add_modifier(state, iid, context, params.get("duration", "END_OF_TURN"),
+                      absorb=dict(spec))
     return list(targets)
 
 

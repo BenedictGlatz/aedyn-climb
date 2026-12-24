@@ -28,32 +28,26 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 import openpyxl
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
+
+# Q54: the frame row is derived in exactly ONE place, because the client is a second consumer of
+# it and a second derivation is the drift `protocol.gd` exists to prevent. Re-exported here so
+# that `from export_cards import frame_row` -- which the export tests use -- still works.
+from aedyn_climb.frame import GLYPHS, ROWS, frame_row  # noqa: E402,F401
+
 CARDS_DIR = REPO_ROOT / "shared" / "cards"
 LOCALE_PATH = REPO_ROOT / "shared" / "locales" / "en.json"
 REGISTRY_PATH = REPO_ROOT / "shared" / "protocol" / "keywords.json"
 DEFAULT_OUT = REPO_ROOT / "project_management" / "card_export.xlsx"
 
 DIRECTIONS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-
-# Q30: the frame carries one glyph per effect row. THREE rows are drawn, and every effect lands
-# in one of them:
-#
-#   permanent      ∞   nothing to activate -- `PERMANENT`, and the triggers printed inline as a
-#                      word in front of the clause (`Strike:`, `Lie in Wait:`, `Frenzy:`)
-#   once per turn  (1) you choose to use it, once a turn
-#   spend the card ↻/⊘ you exhaust it, or you decay it
-#
-# The third row is where an activated effect with a `decay` price belongs, not the once-per-turn
-# row: Q39 made decaying the alternative to exhausting, so the two share a row and differ by
-# glyph. Reading the row off the trigger alone would file those five cards one row too high.
-ROWS = ("permanent", "once_per_turn", "spend")
-GLYPHS = {"permanent": "∞", "once_per_turn": "(1)", "exhaust": "↻", "decay": "⊘"}
 
 CARD_HEADERS = [
     "id", "name", "source", "type", "faction", "cost", "copies",
@@ -75,17 +69,6 @@ def pattern(value: dict[str, int] | None) -> str:
         return ""
     reach = [f"{d}{value[d]}" for d in DIRECTIONS if value[d]]
     return " ".join(reach) if reach else "-"
-
-
-def frame_row(effect: dict[str, Any]) -> tuple[str, str]:
-    """The printed row an effect sits in, and the glyph the frame draws beside it."""
-    if (effect["cost"] or {}).get("decay"):
-        return "spend", GLYPHS["decay"]
-    if effect["trigger"] == "ON_EXHAUST":
-        return "spend", GLYPHS["exhaust"]
-    if effect["trigger"] == "ACTIVATED":
-        return "once_per_turn", GLYPHS["once_per_turn"]
-    return "permanent", GLYPHS["permanent"]
 
 
 def selector(value: dict[str, Any]) -> str:

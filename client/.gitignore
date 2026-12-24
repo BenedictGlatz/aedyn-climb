@@ -1,3 +1,33 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Board art is synced in from ../assets by engine/tools/sync_assets.py; the originals
+# live there, so a copy under the Godot project would be a second source of truth.
+/assets/
+
+# Compiled from locale/strings.csv on import. The CSV is the tracked build product;
+# these are what Godot makes of it, so they are one step further out again.
+*.translation
+
+# Can hold signing credentials.
+export_presets.cfg
+
+# `--shot=` resolves relative to the PROJECT, not to the terminal's directory, so renders land
+# in here whatever you type. They are evidence for a change, not part of it.
+#
+# They go in `shots/`, which carries a `.gdignore` so Godot does not import them at all. That is
+# not tidiness: an imported screenshot becomes a .ctex that `export_filter="all_resources"` packs
+# into the web build, and ninety of them were 80 MB of a 93 MB pck. The folder and its `.gdignore`
+# are tracked; what lands in it is not.
+/shots/*
+!/shots/.gdignore
+
+# `{state, legal}` positions built by engine/tools/make_fixture.py for `--fixture=`. A build
+# product of a protocol example and the engine, so regenerating beats keeping a copy in step.
+/fixtures/
+
+# Recorded bot games for `--replay=`, built by engine/tools/make_replay.py. A build product of a
+# seed and the engine (hard rule 3 means nothing about a game needs storing), and megabytes of
+# states -- so it is regenerated rather than tracked, exactly like /fixtures/.
+/replays/

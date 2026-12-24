@@ -2,6 +2,7 @@
   "$comment": "Hand-written Phase 1b example. The transformed state: fires ENTER without ever being summoned, gains a summon range it did not have, and loses the self-damage drawback on its Teleport. Answered (Q16): 3/6/1. The 1b file carried movement 2 on an earlier instruction and Q1 was open about it; the reconciled sheet reads 1 and the sheet is authoritative now, so the transform is +1/+1/+0. Answered (Q16): the transformation TRADES the forward attack. Base Nobb is `\\^/` and this form is `\\ /` -- +1/+1 and the loss of the ability to attack straight ahead. An upgrade with a real downside on it. Answered (Q5): the Teleport has no Root cost, here or on the base form. The frame's white (1) is the once-per-turn glyph (Q30), never a price. Gains a summon range front and back (N=1, S=1) where normal Nobb had one that reached nowhere. This, not the stats, is the transformation's real payload. Answered (Q18): transformation counts as entering the field, which is why this card's ENTER fires at all -- and it is the only card in the set that uses the ENTER trigger, so the rule is not a special case invented for one card, it is the only way that trigger ever fires. The card keeps its tile, keeps its damage, and does NOT become exhausted. Damage carries over: 5 max HP with 2 damage becomes 6 max with 2 damage = 4 HP, then ENTER heals to 6. Only works because the engine tracks damage, not current HP. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
   "id": "nobb_root_induced",
   "name_key": "card.nobb_root_induced.name",
+  "subtitle_key": "card.nobb_root_induced.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "forest",
@@ -74,5 +75,5 @@
     }
   ],
   "transformation": null,
-  "art": "placeholder/nobb_root_induced.png"
+  "art": "card_backgrounds/forest/nobb_apprentice.webp"
 }

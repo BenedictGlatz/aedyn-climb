@@ -346,6 +346,12 @@ def test_every_declared_vocabulary_is_accounted_for(registry: dict[str, Any]) ->
     checked_by_test_protocol = {
         "state_zone", "phase", "turn_step", "facing", "action_type", "decision_kind",
         "frame_kind",
+        # Phase 5's word. A card never names a wire message; `message.json` does, and
+        # `test_protocol_message.py` checks its four `const`s against the registry.
+        "message_type",
+        # Protocol 2.9's word. A card has no opinion about who is sitting in a seat; the SEATS
+        # message does, and `test_protocol_message.py` checks it against the registry too.
+        "seat_occupant",
     }
     unused |= checked_by_test_protocol
     checked = set(ENUM_LOCATIONS) | set(KEY_SET_LOCATIONS) | unused

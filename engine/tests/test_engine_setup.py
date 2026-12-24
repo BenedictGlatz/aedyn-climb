@@ -95,3 +95,58 @@ def test_a_bag_replays() -> None:
     actions = [game.legal_actions(state)[0]]
     state = game.apply(state, actions[0])
     assert game.replay(9, actions, ("dalora", "bronn"), 0, bags) == state
+
+
+# --- what a bag may hold (step 15) ---------------------------------------------------------
+#
+# The rule lives in the engine and the server relays its answer, so these are the only place the
+# three conditions are written down. `starter_pool` is asked rather than assumed: Q27 widens it
+# one day and a test carrying its own copy of the pool would then check last year's rule.
+
+def test_a_faction_pool_is_its_own_creature_and_its_own_provisions() -> None:
+    pool = setup.starter_pool("valley")
+    assert pool == ["emberfox", "provisions_valley"]
+    # Its own Provisions, not a shared one -- which is what decides whether "your Forest cards"
+    # counts the seven Provisions sitting in a Forest bag.
+    assert "provisions_forest" not in pool
+
+
+def test_the_default_bag_is_a_legal_bag() -> None:
+    """The obvious thing that would be embarrassing to get wrong: 7/3 must pass its own check."""
+    for faction in ("forest", "mountain", "valley", "water"):
+        assert setup.check_bag(faction, setup.starter_bag(faction)) is None
+
+
+def test_a_bag_is_ten_cards_of_the_right_faction() -> None:
+    creature, provisions = setup.starter_pool("valley")
+    assert setup.check_bag("valley", [creature] * 10) is None
+    assert setup.check_bag("valley", [provisions] * 10) is None
+    assert setup.check_bag("valley", [creature] * 5 + [provisions] * 5) is None
+
+    assert setup.check_bag("valley", [creature] * 9) == "error.bag_size"
+    assert setup.check_bag("valley", [creature] * 11) == "error.bag_size"
+    assert setup.check_bag("valley", []) == "error.bag_size"
+    assert setup.check_bag("valley", ["chomper"] * 10) == "error.bag_card"
+    # An Aedyn card is not a starter, whatever its faction.
+    assert setup.check_bag("valley", ["emberfox"] * 9 + ["timid_megalodon"]) == "error.bag_card"
+
+
+def test_a_bag_that_is_not_a_list_of_strings_is_a_malformed_message() -> None:
+    """Distinct from a rules refusal: the client is broken, not the deck."""
+    assert setup.check_bag("valley", "emberfox") == "error.bad_message"
+    assert setup.check_bag("valley", ["emberfox"] * 9 + [7]) == "error.bad_message"
+    assert setup.check_bag("valley", None) == "error.bad_message"
+
+
+def test_the_bag_size_is_what_keeps_one_seed_meaning_one_game() -> None:
+    """Both bags are shuffled off one generator in player order, so a bag of another size would
+    consume a different number of draws and change the OPPONENT's shuffle. That is why the size is
+    a rule rather than a convention, and this is the check that says so."""
+    assert setup.BAG_SIZE == 10
+    creature, provisions = setup.starter_pool("valley")
+    packed = [creature] * 5 + [provisions] * 5
+    seat_one = game.new_game(11, ("ember", "tharo"), 0,
+                             (packed, setup.starter_bag("mountain")))["players"][1]
+    untouched = game.new_game(11, ("ember", "tharo"), 0)["players"][1]
+    assert seat_one["deck"] == untouched["deck"], \
+        "repacking seat 0 moved seat 1's shuffle -- the draw counts have come apart"

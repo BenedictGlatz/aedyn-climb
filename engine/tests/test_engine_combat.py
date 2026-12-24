@@ -12,7 +12,7 @@ import pytest
 
 import boards
 import aedyn_climb as ac
-from aedyn_climb import combat, effective, state as st
+from aedyn_climb import combat, effective, legal, state as st
 
 # Chomper is the Taunt body in the starter bag: 2/2/0, Conqueror and Taunt.
 TAUNT = "chomper"
@@ -70,6 +70,60 @@ def test_two_taunts_in_different_directions_lock_everything() -> None:
     assert not boards.has_action(state, type="STRIKE", attacker=attacker)
 
 
+def test_a_taunted_attacker_is_told_which_targets_taunt_took_and_who_took_them() -> None:
+    """**A board that quietly stops offering a move looks exactly like a bug**, and this is the
+    position where it does: an all-round attacker with a Taunt card beside it may hit only that
+    card, and nothing else on the wire said why. It was reported as broken range the first time
+    somebody met it.
+
+    The pairing with `legal_targets` is the property worth holding: both start from the same
+    reachable set, so every target the geometry offered is in exactly one of the two lists.
+    """
+    state = boards.scenario(p0=[("razorback_boar", (2, 3))], p1=[(TAUNT, (3, 3))],
+                            harvesters=("ember", "tharo"),
+                            harvester_tiles=((2, 5), (1, 4)), step="strike")
+    attacker = boards.find(state, "razorback_boar")
+    chomper = boards.find(state, TAUNT, owner=1)
+    tharo = boards.find(state, "tharo", owner=1)
+
+    assert combat.legal_targets(state, attacker) == [chomper]
+    assert combat.withheld_targets(state, attacker) == [
+        (tharo, {"keyword": "TAUNT", "sources": [chomper]})
+    ]
+    allowed = set(combat.legal_targets(state, attacker))
+    withheld = {iid for iid, _ in combat.withheld_targets(state, attacker)}
+    assert allowed | withheld == set(combat._reachable(state, attacker))
+    assert not (allowed & withheld), "a target is offered or withheld, never both"
+
+
+def test_a_locked_attacker_blames_both_taunts_rather_than_either() -> None:
+    """Two Taunts in different directions leave nothing strikeable at all -- including the Taunt
+    cards themselves. There is no single culprit, which is why `sources` is a list: naming one of
+    them would be a sentence that is not true."""
+    state = boards.scenario(p0=[("nobb_apprentice", (2, 1))],
+                            p1=[(TAUNT, (1, 2)), (TAUNT, (3, 2))],
+                            harvesters=("nobb_apprentice", "bronn"),
+                            harvester_tiles=((0, 0), (5, 4)), step="strike")
+    attacker = boards.find(state, "nobb_apprentice", index=1)
+
+    withheld = combat.withheld_targets(state, attacker)
+    assert {iid for iid, _ in withheld} == set(combat._reachable(state, attacker))
+    for _iid, reason in withheld:
+        assert reason["keyword"] == "TAUNT"
+        assert len(reason["sources"]) == 2, "both, because neither alone is the reason"
+
+
+def test_nothing_is_blocked_when_no_rule_is_withholding_anything() -> None:
+    """The list is the narrow case, not "every illegal action". An ordinary board offers a full
+    set of targets and withholds none, and a client lighting a withheld marker there would be
+    inventing a constraint."""
+    state = boards.scenario(p0=[("razorback_boar", (2, 3))], p1=[("emberfox", (3, 3))],
+                            harvesters=("ember", "tharo"),
+                            harvester_tiles=((2, 5), (1, 4)), step="strike")
+    assert combat.withheld_targets(state, boards.find(state, "razorback_boar")) == []
+    assert legal.blocked_actions(state) == []
+
+
 def test_shoot_high_is_a_liability_against_a_line_of_taunts() -> None:
     """The consequence worth the whole ruling: Shoot High makes the card *behind* a legal target
     too, so a line of two Taunt creatures locks an attacker that an ordinary one would have
@@ -111,6 +165,10 @@ def test_an_exhausted_card_projects_no_range_but_still_taunts() -> None:
 
 
 def _strike(state: dict, attacker: str, target: str) -> dict:
+    """Enter the Strike Step and strike. A Step has to be entered before anything in it is legal,
+    and every test below is about the exchange rather than about the turn structure, so the
+    entering lives here once."""
+    state = boards.begin(state, "strike")
     after = ac.apply(state, boards.action(state, type="STRIKE",
                                           attacker=attacker, target=target))
     return boards.settle(after)
@@ -213,3 +271,96 @@ def test_venomous_combat_damage_kills_a_creature_and_not_a_harvester() -> None:
 
     after = _strike(state, attacker, wall)
     assert st.zone_of(after, wall) == "drained"
+
+
+# --- Q66: an Absorb amount is a pool, not a per-hit cap ----------------------------------------
+
+
+def _shield(state, iid: str, **spec) -> None:
+    """Put an ABSORB modifier on a card by hand, the way the atom would."""
+    st.instance(state, iid)["modifiers"] = [
+        {"source": iid, "duration": "END_OF_TURN", "absorb": {"used": 0, **spec}}
+    ]
+
+
+def test_an_absorb_amount_depletes_across_hits() -> None:
+    """Q66. `absorb 3` soaks three damage in TOTAL, however many hits that takes -- not three off
+    every hit, which is what the first implementation did and what nothing in the set exercised.
+
+    The difference is the whole card: three off every hit for a turn is a far stronger effect than
+    a three-point barrier, and Adamant Pear is the first card to give an amount at all.
+    """
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    victim = st.harvester(state, 0)
+    _shield(state, victim, amount=3)
+
+    dmg.deal(state, victim, 2)
+    assert boards.damage_on(state, victim) == 0, "the first two are soaked"
+
+    dmg.deal(state, victim, 2)
+    assert boards.damage_on(state, victim) == 1, "only one point of the pool was left"
+
+    dmg.deal(state, victim, 2)
+    assert boards.damage_on(state, victim) == 3, "the pool is spent; damage lands in full"
+
+
+def test_an_absorb_without_an_amount_still_prevents_everything() -> None:
+    """Granite Magora's reading, and it must not be touched by the pool rule."""
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    victim = st.harvester(state, 0)
+    _shield(state, victim)
+
+    for _ in range(4):
+        dmg.deal(state, victim, 3)
+    assert boards.damage_on(state, victim) == 0
+
+
+def test_times_still_counts_hits_rather_than_damage() -> None:
+    """Bulwark Shieldfruit: the next HIT, however big. `times` and `amount` answer different
+    questions, which is what keeps the two barrier Fruits distinct."""
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    victim = st.harvester(state, 0)
+    _shield(state, victim, times=1)
+
+    dmg.deal(state, victim, 4)
+    assert boards.damage_on(state, victim) == 0, "one whole hit, whatever its size"
+    dmg.deal(state, victim, 1)
+    assert boards.damage_on(state, victim) == 1, "and then it is spent"
+
+
+def test_each_target_gets_its_own_pool() -> None:
+    """A shield record shared between targets would let one card's damage spend everybody's.
+    Harmless while every Absorb was unlimited or single-target; not harmless once it depletes."""
+    from aedyn_climb import damage as dmg
+
+    state = boards.scenario(p0=[(TAUNT, (2, 1))], harvesters=("bronn", "bronn"))
+    first, second = st.harvester(state, 0), st.harvester(state, 1)
+    _shield(state, first, amount=3)
+    _shield(state, second, amount=3)
+
+    dmg.deal(state, first, 3)
+    dmg.deal(state, second, 3)
+    assert boards.damage_on(state, first) == 0
+    assert boards.damage_on(state, second) == 0, "the other shield was not spent by the first"
+
+
+def test_adamant_pear_is_a_barrier_rather_than_a_temporary_maximum() -> None:
+    """The card the rule was changed for. It must not raise the Consumer's maximum at all -- the
+    point of Q66 is that the damage never lands, so a Harvester does not meet the bonus wearing
+    off (Q65) a turn later."""
+    from aedyn_climb import cards
+
+    atoms = [atom for effect in cards.card("adamant_pear")["effects"]
+             for atom in effect["atoms"]]
+    kinds = [atom["effect"] for atom in atoms]
+    assert "ABSORB" in kinds and "MODIFY_STATS" not in kinds
+    shield = next(atom for atom in atoms if atom["effect"] == "ABSORB")
+    assert shield["params"]["amount"] == 3
+    assert shield["params"]["duration"] == "END_OF_TURN"
+    assert shield["target"] == {"select": "consumer"}

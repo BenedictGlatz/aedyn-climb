@@ -73,7 +73,11 @@ card is printed twice for the two sides; you turn the card, not the rules.
 
 ## Winning
 
-The opponent's Harvester reaches 0 HP.
+The opponent's Harvester reaches 0 HP. It stays on its tile — the game ends around it.
+
+If **both** Harvesters fall in the same exchange there is no draw: the player whose turn it is
+loses. There is no honour in killing the other Harvester while dying with it, and retaliation
+cannot be declined, so only the active player chose anything.
 
 ---
 
@@ -88,7 +92,11 @@ The opponent's Harvester reaches 0 HP.
 
 ### Action Phase
 
-Three steps, **in any order, each once per turn**.
+Three steps, **in any order, each once per turn**. You **say which step you are in** before you
+act in it, and doing so ends the one you were in — so a step is spent by being entered rather than
+by being finished, and a step you have left is not one you can go back to. Buying, eating a Fruit
+and activating an effect belong to no step and stay available throughout the turn, Preparation
+included.
 
 - **Movement Step** — move your cards, up to each card's Movement.
   - Cards move **horizontally and vertically only, like a rook**. Each tile costs 1 movement
@@ -119,8 +127,8 @@ Three steps, **in any order, each once per turn**.
 
 Everything here happens **simultaneously**.
 
-- Untap **your** creatures. The opponent's stay as they are — so a card you exhausted during your
-  turn costs *them* their next turn with it.
+- Untap **your** cards — your Harvester too, not only your creatures. The opponent's stay as they
+  are, so a card you exhausted during your turn costs *them* their next turn with it.
 - **Creatures regenerate:** remove all damage from every creature, both players'. **Harvester
   damage is permanent** and never clears.
 - Temporary stat changes expire.
@@ -144,6 +152,9 @@ into your **Drained Zone** — you get it on your next reshuffle, not this turn.
 - **Cross-buy:** you may buy out of your **opponent's** Observation for **+1 Root**. The
   surcharge is flat and never scales, so it matters early and stops mattering late — by then
   nothing on their side of the table is safe either.
+- **Your own faction is not surcharged.** A card of your Harvester's faction costs its printed
+  price out of *either* row. So your colour is what you reach across the table for, and a player
+  watching their own Observation knows which of their cards are not safe.
 - **Refresh valve:** once per turn, pay **1 Root** to decay one card in your own Observation and
   refill it. This is what stops a row of three unaffordable cards from freezing.
 - **Refill on demand.** A slot refills only when a card leaves it, never on a timer.
@@ -156,12 +167,16 @@ choose from several instead of taking what comes.
 
 ## Fruits
 
-A Fruit is **set on a card**, and that card is its **Consumer**. Fruits last until end of turn.
+A Fruit is **set on a card**, and that card is its **Consumer**. A Fruit is spent as soon as its
+effect has resolved: it goes to its owner's Drained Zone and comes back on the next reshuffle.
 
 - **Every Fruit needs a Consumer**, even one whose text never mentions it — Provisions is still
   set on a card. On turn one the only legal Consumer is your own Harvester.
 - Unless the Fruit says otherwise, its effect refers to the Consumer.
 - The Consumer may be **your opponent's** card.
+- **A Fruit's effect pays the Consumer's controller**, unless the Fruit says otherwise. Feed a
+  Provisions to an enemy card and *they* get the Root — so setting a Fruit on their side is a way
+  to buy board access, never a free choice.
 - Any card can eat multiple Fruits per turn.
 - **"Once per turn" is per card, not per player.** You may eat every Provisions in your hand in
   the same turn, each for its 1 Root.

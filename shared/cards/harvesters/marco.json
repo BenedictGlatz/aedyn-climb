@@ -1,15 +1,16 @@
 {
-  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [113].",
+  "$comment": "Imported in Phase 1d from 'Stat Analysis.xlsx' rows [113]. Phase 7 balance: HP 6 -> 5. Marco measured 90.3% under greedy and 91.5% under greedy-cautious over 330 games a Harvester -- the only Harvester in the set whose win rate does not move when the opponent learns to retreat, which is what makes it a property of the card rather than of the measuring bot. Both forms move together so the transformation still grants no heal. Phase 7 redesign. Attack 2 -> 1 and the Strike exhaust narrowed to CREATURES; the Root-Induced form loses the exhaust outright and keeps 2 attack. Measured: the exhaust was worth 36 points of win rate and the stat line about 1, and two thirds of the 36 was exhausting the enemy HARVESTER -- which denied them move, strike and summon arrows for a whole turn (Q30), every turn, for free. Transformation is the counterplay: Marco flips when the ENEMY Harvester does, so the opponent chooses when he trades control for damage.",
   "id": "marco",
   "name_key": "card.marco.name",
+  "subtitle_key": "card.marco.subtitle",
   "source": "starter",
   "type": "harvester",
   "faction": "water",
   "cost": null,
   "copies": 1,
   "stats": {
-    "attack": 2,
-    "hp": 6,
+    "attack": 1,
+    "hp": 5,
     "movement": 2
   },
   "attack_pattern": {
@@ -24,11 +25,11 @@
   },
   "summon_pattern": {
     "N": 0,
-    "NE": 1,
+    "NE": 0,
     "E": 0,
     "SE": 0,
     "S": 0,
-    "SW": 0,
+    "SW": 1,
     "W": 0,
     "NW": 0
   },
@@ -46,7 +47,10 @@
           "effect": "EXHAUST",
           "target": {
             "select": "event",
-            "role": "defender"
+            "role": "defender",
+            "where": {
+              "type": "creature"
+            }
           }
         }
       ]
@@ -54,6 +58,7 @@
   ],
   "transformation": {
     "into": "marco_root_induced",
+    "text_key": "card.marco.transformation.text",
     "condition": {
       "compare": {
         "left": {
@@ -71,5 +76,5 @@
       }
     }
   },
-  "art": "placeholder/marco.png"
+  "art": "card_backgrounds/water/marco.webp"
 }

@@ -41,6 +41,12 @@ def apply(state: State, action: Action, *, check: bool = True) -> State:
         # decision standing would stop `advance` on a question nobody still owes an answer to.
         # CHOOSE is the exception because it reads the decision to know which frame it belongs to.
         working["pending"]["decision"] = None
+    if body["type"] == "BEGIN_STEP":
+        # Entering a Step is what ends the Preparation Phase -- there is no action that ends it,
+        # because there is nothing in it to end (see `turn.py`). Only this one action does it:
+        # activating an exhaust effect and buying are legal on both sides of the line and so say
+        # nothing about which side we are on.
+        turn.enter_action_phase(working)
     _HANDLERS[body["type"]](working, player, body)
     return chain.advance(working)
 
@@ -71,20 +77,7 @@ def _eat_fruit(state: State, player: int, body: Action) -> None:
     (Q11). Attaching happens now rather than at resolution, so `{select: consumer}` answers and so
     the Fruit goes with the Consumer if the Consumer dies first (Q35)."""
     fruit, consumer = body["fruit"], body["consumer"]
-    inst = st.instance(state, fruit)
-    tile = st.instance(state, consumer)["tile"]
-    zones.to_zone(state, fruit, "field")
-    inst["zone"] = "field"
-    inst["attached_to"] = consumer
-    inst["tile"] = dict(tile)
-    inst["facing"] = st.instance(state, consumer)["facing"]
-    inst["exhausted"] = False
-    inst["damage"] = 0
-    inst["moved_this_turn"] = False
-    inst["attacks_used"] = 0
-    inst.setdefault("effect_uses", {})
-    inst.setdefault("modifiers", [])
-
+    zones.set_fruit_on(state, fruit, consumer)
     index = activation.fruit_effect_index(state, fruit)
     if index is not None:
         activation.activate(state, fruit, index, player)
@@ -103,9 +96,18 @@ def _refresh(state: State, player: int, body: Action) -> None:
     market.refresh(state, player, body["slot"])
 
 
-def _end_step(state: State, player: int, body: Action) -> None:
-    turn.enter_action_phase(state)
-    st.steps_used(state, player)[body["step"]] = True
+def _begin_step(state: State, player: int, body: Action) -> None:
+    """Enter a Step. It is spent the moment it is entered -- the three are any order, each once,
+    and *once* is counted by having been in it rather than by having done anything in it.
+
+    Whichever Step was open is simply left. There is no action for leaving one on its own,
+    because leaving one gains a player nothing they could not get by entering the next or ending
+    the turn, and an action that can only ever cost you something is a trap on a board and a
+    wasted index in Phase 6's mask.
+    """
+    step = body["step"]
+    st.steps_used(state, player)[step] = True
+    state["players"][player]["open_step"] = step
 
 
 def _end_turn(state: State, player: int, body: Action) -> None:
@@ -136,7 +138,7 @@ _HANDLERS = {
     "ACTIVATE": _activate,
     "BUY": _buy,
     "REFRESH": _refresh,
-    "END_STEP": _end_step,
+    "BEGIN_STEP": _begin_step,
     "END_TURN": _end_turn,
     "PASS": _pass,
     "CHOOSE": _choose,

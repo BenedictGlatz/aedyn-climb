@@ -29,12 +29,18 @@ def summon_tiles(state: State, player: int) -> list[board.Tile]:
     An exhausted card projects no range (Q32), and its summon arrows are range -- so an exhausted
     creature offers no summon tile, the same way it offers no attack. A card whose summon pattern
     is all zeroes has a Summon Step that reaches nowhere, which is not the same as having none.
+
+    **`PREVENT_SUMMON` is not asked here** (Q71). It is a player-level effect, checked once in
+    `legal._summons` against that player's Harvester, because Dan's text is *"can't summon until
+    end of turn"* and not *"this card cannot summon"*. Asking it per card as well made the same
+    atom mean the player-level thing on a Harvester and a card-level thing on a creature, with
+    nothing saying which was intended -- and a Harvester-targeted prevention silently deleted the
+    tiles offered by that player's CREATURES, which the docstring above says are not a Harvester
+    privilege.
     """
     tiles: list[board.Tile] = []
     for iid, inst in st.field(state):
         if inst["controller"] != player or inst.get("exhausted"):
-            continue
-        if effective.summon_prevented(state, iid):
             continue
         pattern = cards.card(st.card_id(state, iid))["summon_pattern"]
         if pattern is None:

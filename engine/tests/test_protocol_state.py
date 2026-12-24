@@ -226,6 +226,47 @@ def test_the_god_view_hides_nothing(
     assert not validator.is_valid(redacted)
 
 
+def test_a_spectator_document_is_a_god_document(validator: Draft202012Validator) -> None:
+    """What a replay is recorded as. `view.spectate` hides nothing and carries no `prices`, so it
+    has to validate down the god branch rather than the two view branches -- which is also what
+    keeps a recording structurally distinguishable from a view that leaked both hands."""
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
+    from aedyn_climb import game
+
+    watched = game.spectate(game.new_game(7, ("ember", "tharo")))
+    validator.validate(watched)
+    assert watched["perspective"] == "god"
+    assert "prices" not in watched, "a spectator is not a buyer"
+    assert all(isinstance(watched["players"][seat]["hand"], list) for seat in (0, 1))
+    # The derived numbers a view carries are here too: a spectator may read a card's current
+    # attack and remaining HP, which are sums the client is not allowed to do (hard rule 1).
+    on_field = [inst for inst in watched["instances"].values()
+                if inst["zone"] == "field" and inst.get("card_id")]
+    assert any("effective" in inst for inst in on_field), "no card on the field says what it is"
+    # ...and so is the one price a document with no reader CAN quote (2.10): what the player now
+    # to move would pay. Not a way round the rule above -- `prices` still means "what YOU pay" and
+    # is still absent -- but the answer to the neighbouring question, which `active_player` makes
+    # askable. Without it a replay drew six face-up Observation cards and no numbers.
+    # Asserted against the active player's OWN view rather than against six copied-out numbers:
+    # the claim is "a watcher sees what the player to move sees", and a literal would still pass
+    # if the two ever drifted apart.
+    state = game.new_game(7, ("ember", "tharo"))
+    playing = game.view(state, state["active_player"])["prices"]
+    assert game.spectate(state)["active_prices"] == playing
+
+
+def test_a_player_view_is_refused_a_spectator_s_prices(validator: Draft202012Validator,
+                                                       examples: dict) -> None:
+    """One document, one answer to "what does this cost". A view already carries `prices` for the
+    reader it was redacted for, so `active_prices` beside it would be a second price on the same
+    slot -- and a reader who is IN the game has no use for the other seat's terms."""
+    both = json.loads(json.dumps(examples["state_opening_p0"]))
+    both["active_prices"] = both["prices"]
+    assert not validator.is_valid(both)
+
+
 # --- the chain windows (Q23) ---------------------------------------------------------------
 
 

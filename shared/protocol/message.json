@@ -1,0 +1,354 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aedyn-climb/protocol/message.json",
+  "title": "Aedyn Climb wire message",
+  "$comment": "Phase 5. What travels over the socket between the engine and a client. It is the third contract, and it is deliberately the THINNEST of the three: state.json says what a game is, action.json says what a player may do, and this file says only who is talking and about which of those two. Eight message types and no free text. A message carries no rule -- a client that receives a STATE renders it, and a client that sends an ACT is asking, not telling (CLAUDE.md hard rule 1). Error reasons are locale KEYS rather than sentences, for the same reason no card stores its own name.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "message"
+  ],
+  "properties": {
+    "$comment": {
+      "type": "string"
+    },
+    "protocol_version": {
+      "$comment": "The same number state.json and action.json carry, checked by a test. One version names all three contracts, because a client that can read a state and not an action is broken in a way a second version number would only hide.",
+      "const": "2.10"
+    },
+    "message": {
+      "$ref": "#/$defs/message"
+    }
+  },
+  "$defs": {
+    "message": {
+      "$comment": "A closed union discriminated by `type`, written as eight records rather than one with optional fields -- so a JOIN carrying an action fails here instead of being ignored three layers down.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/join"
+        },
+        {
+          "$ref": "#/$defs/state"
+        },
+        {
+          "$ref": "#/$defs/act"
+        },
+        {
+          "$ref": "#/$defs/set_loadout"
+        },
+        {
+          "$ref": "#/$defs/new_game"
+        },
+        {
+          "$ref": "#/$defs/server_info"
+        },
+        {
+          "$ref": "#/$defs/seats"
+        },
+        {
+          "$ref": "#/$defs/error"
+        }
+      ]
+    },
+    "join": {
+      "$comment": "Client to server: I am sitting in this seat. Hotseat sends two JOINs down one socket and the network case sends one each; the server does not care, which is what makes hotseat-first honest rather than a special mode.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seat"
+      ],
+      "properties": {
+        "type": {
+          "const": "JOIN"
+        },
+        "seat": {
+          "enum": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "state": {
+      "$comment": "Server to client: here is your view, and here is what you may do with it. The two travel together on purpose -- a client that asked for them separately could render a board and offer actions computed against a different one. `legal` is empty for the player who is not to act, which is how a client knows to wait rather than having to work it out from `active_player` and the chain.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "state",
+        "legal",
+        "blocked"
+      ],
+      "properties": {
+        "type": {
+          "const": "STATE"
+        },
+        "state": {
+          "$comment": "A state.json document with `perspective` set to the receiving seat. Never the god state: what the server redacts is what the table hides.",
+          "type": "object"
+        },
+        "legal": {
+          "$comment": "Whole action.json envelopes rather than indices. Phase 6 indexes them into a mask; a client never does, because an index is a promise about ordering that nothing here makes.",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "blocked": {
+          "$comment": "Actions the receiving seat could otherwise take that a RULE is withholding, each with the rule that withholds it. The counterpart of `legal`, and it is for the player rather than for the engine: nothing consumes it, `apply` refuses every entry, and Phase 6 masks `legal` alone. It exists because a board that quietly stops offering a move is indistinguishable from a broken one -- a Taunt card removes every other target an attacker had, and the first person to meet that reported it as a bug. Deliberately NOT 'every illegal action', which is an enormous list that says nothing: this is the narrow case where geometry offered something and a rule took it back, which is the only kind a player is surprised by. Empty for the seat that may not act, like `legal`. A future rule of the same shape joins this list rather than getting a field of its own, which is why every entry carries its own reason.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/blocked_action"
+          }
+        }
+      }
+    },
+    "act": {
+      "$comment": "Client to server: I choose this one. The envelope is an action.json document, and it is checked for legality by the engine on arrival -- a client may send anything, and being well-formed is not being legal.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "action"
+      ],
+      "properties": {
+        "type": {
+          "const": "ACT"
+        },
+        "action": {
+          "type": "object"
+        }
+      }
+    },
+    "set_loadout": {
+      "$comment": "Client to server: this is what I am bringing -- my Harvester and the ten cards packed for it -- before the game begins. Replaced SET_BAG in 2.9. The two travel together because they are one choice: a bag is packed against its Harvester's faction, and the starter creatures and Fruits a Harvester brings are part of what packing for it means, so a Harvester without its bag is half a choice and a bag without its Harvester is the other half. Sending them apart made the order matter -- a bag was checked against whichever Harvester happened to be seated at the time -- which is a race no player could see. `seat` is optional and is ONLY honoured for a connection that already holds that seat, which is how a hotseat socket says which of its two players is speaking -- the server still reads the seat off the connection's claims first, so naming one you do not hold buys nothing. Without it a hotseat client could not send a second loadout at all: the server falls back to whoever is to act, and before anybody has acted that is the same seat both times, so the second message silently overwrote the first (which is what SET_BAG did). Refused once anybody has acted, and refused for a Harvester that is not playable or a bag the ENGINE will not take (setup.playable_harvesters, setup.check_bag). Ten is not a convention: new_game shuffles both bags off one seeded generator in player order, so a bag of another size would change the opponent's shuffle and one seed would stop meaning one game.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "harvester",
+        "bag"
+      ],
+      "properties": {
+        "type": {
+          "const": "SET_LOADOUT"
+        },
+        "harvester": {
+          "$comment": "The card id of a playable Harvester. The transformed forms are Harvesters too, and are refused: dealing one would start a game mid-transformation.",
+          "type": "string"
+        },
+        "seat": {
+          "$comment": "Which of this connection's own seats is speaking. Only meaningful to a hotseat client, which holds both; ignored for a connection that does not hold the seat named, so it grants nothing.",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "bag": {
+          "$comment": "Card ids, in the order they are to be packed. The order matters and is not cosmetic: it is what the seed shuffles, so two bags holding the same cards in a different order are different games.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "seats": {
+      "$comment": "Server to client, unprompted: who is sitting where. Sent when a connection opens and again whenever the answer changes -- a seat claimed, a seat freed by a client going away, a seat taken over by a policy. It is what lets a host draw 'waiting for an opponent' and stop drawing it, without the client deducing presence from a board that looks the same either way. Three words rather than a boolean because 'nobody is there yet' and 'the server is playing that seat' are different sentences to a player who is waiting, and a NEW_GAME can turn the second into the first. It is owned by the TABLE and not by the session: a session has no sockets and cannot know a client vanished, which is the same split that keeps every rule out of app.py.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "seats"
+      ],
+      "properties": {
+        "type": {
+          "const": "SEATS"
+        },
+        "seats": {
+          "$comment": "One word per seat, indexed by seat number. From the `seat_occupant` vocabulary in keywords.json, so the client reads it off the generated constants rather than from a literal.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "empty",
+              "player",
+              "bot"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "new_game": {
+      "$comment": "Client to server: deal a new game with this setup. Added with 2.8, because the client grew a menu and the setup stopped being a server command line. It carries what a game IS before anybody acts -- both Harvesters, who starts, the seed, and whether the other seat is a person or a policy -- and nothing about a rule: the engine still builds the game (`game.new_game`) and still decides every move afterwards. Refused with `error.game_begun` once anybody has acted, exactly as SET_LOADOUT is, so a menu can never pull a game out from under an opponent mid-play. `opponent` is a property of the TABLE rather than of the rules -- the engine cannot tell a bot seat from a person, and that is the point.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "harvesters"
+      ],
+      "properties": {
+        "type": {
+          "const": "NEW_GAME"
+        },
+        "harvesters": {
+          "$comment": "Two card ids, seat 0 first. Ids rather than names, for the reason every other contract here uses ids: a name is a translation away from being a different word.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "string"
+          }
+        },
+        "starting_player": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "seed": {
+          "$comment": "Omitted or null means the server picks one. A client that names a seed gets that exact game back, which is what makes a reported bug reproducible from the menu (hard rule 3); a client that does not is not made to invent randomness.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "opponent": {
+          "$ref": "#/$defs/opponent"
+        }
+      }
+    },
+    "opponent": {
+      "$comment": "Who is in the other seat. `human` leaves it empty for a connection to claim -- which is hotseat, a second window and another machine alike, since the server has never been able to tell those apart. `bot` names a policy from SERVER_INFO and the server plays that seat itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "human",
+            "bot"
+          ]
+        },
+        "policy": {
+          "$comment": "One of the names SERVER_INFO advertised. Null or absent for a human opponent.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seat": {
+          "$comment": "Which seat the bot takes. Defaults to the one the asking client is not in.",
+          "enum": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "server_info": {
+      "$comment": "Server to client, unprompted on connect, alongside SEATS: what this server can be asked for. Today that is the policy names, so the menu lists the opponents that EXIST rather than the ones somebody typed into GDScript -- which is what makes the Phase 6 agent appear as an opponent by being registered in `bots.POLICIES` and nothing else changing. It carries no Harvester list: the client already has every card in its generated bundle, and sending them twice is the drift this project keeps paying for.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "policies"
+      ],
+      "properties": {
+        "type": {
+          "const": "SERVER_INFO"
+        },
+        "policies": {
+          "$comment": "Policy names, sorted. Empty is legal and means this server offers no bot.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "error": {
+      "$comment": "Server to client: no. `reason` is a locale key, so the client shows a sentence in the player's language and the server never composes prose. The reasons here are the ways a message can be refused, and another would need a key before it could be sent.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "reason"
+      ],
+      "properties": {
+        "type": {
+          "const": "ERROR"
+        },
+        "reason": {
+          "enum": [
+            "error.bad_message",
+            "error.unknown_seat",
+            "error.not_your_turn",
+            "error.illegal_action",
+            "error.game_begun",
+            "error.bag_size",
+            "error.bag_card",
+            "error.seat_taken",
+            "error.unknown_policy",
+            "error.unknown_harvester"
+          ]
+        }
+      }
+    },
+    "blocked_action": {
+      "$comment": "An action.json envelope, plus why it is not on offer. The envelope is whole so that a client reads a withheld action exactly as it reads an offered one -- same shape, same code path, one flag apart.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "protocol_version",
+        "player",
+        "action",
+        "reason"
+      ],
+      "properties": {
+        "protocol_version": {
+          "type": "string"
+        },
+        "player": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "action": {
+          "type": "object"
+        },
+        "reason": {
+          "$ref": "#/$defs/blocked_reason"
+        }
+      }
+    },
+    "blocked_reason": {
+      "$comment": "Which rule took the action away. `keyword` is an id from keywords.json, so the client resolves a NAME through the locale files rather than being sent prose -- the server owns no sentences (the same rule ERROR.reason follows). `sources` is a LIST because the two Taunt rulings differ and one has no single culprit: one Taunt in range names itself, while two contradict each other and lock the attacker entirely (Q38), where blaming either alone would be a sentence that is not true.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keyword",
+        "sources"
+      ],
+      "properties": {
+        "keyword": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

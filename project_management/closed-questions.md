@@ -1871,3 +1871,806 @@ Card changes made for balance reasons rather than to fix an error. Each also has
 
       Two details for whoever builds it: the third row needs **two glyphs**, turn arrow and decay,
       and `(Quick)` is still printed as a word where it probably wants a symbol.
+
+
+---
+
+## Closed in Phase 5 — the client's first playtest
+
+Both of these came out of the same session: the owner played the client, and the two things that
+were wrong with it were rules rather than rendering.
+
+- [x] **Q59 — a Step is ENTERED, not merely finished. `BEGIN_STEP` replaces `END_STEP`.**
+
+      Owner's ruling, and the rules change is the point rather than a side effect of a UI one.
+
+      The complaint was that a mis-drag on the board took a Step nobody meant to take. Under the
+      old model there was no action that *began* a Step -- you began one by acting, and the
+      engine read which Step was under way off the board (a card that had moved said Movement was
+      open). So the first thing a player did with a card was also the thing that committed them
+      to the Step, with no moment in between in which to change their mind.
+
+      Now: `BEGIN_STEP` enters a Step, and nothing on the board is legal until one has been
+      entered. Entering the next leaves the current one. **A Step is spent by being entered**, so
+      the three are still any order and each once, with *once* counting having been in the Step.
+
+      **`END_STEP` is gone rather than kept alongside.** With `BEGIN_STEP` doing the leaving,
+      the only thing ending a Step on its own could do is lock a player out of it for nothing --
+      a trap on the board, and in Phase 6 an index in the mask that no policy should ever pick.
+      The action count is unchanged at eleven.
+
+      **What this bought that is not about the UI:** `legal.open_step()` used to infer the open
+      Step from `moved_this_turn` and its two siblings, which cannot tell a Step somebody entered
+      from an effect that pushed a card during Preparation. `player.open_step` says it outright
+      (protocol 2.3), and `client/ui/steps.gd` stopped having to read it out of the SHAPE of
+      `legal` -- the inference step 9a was built around, which was correct and was never
+      something a client should have had to do.
+
+      **Preparation keeps its activations and its buying.** Only the three Steps are gated. Root
+      is made by exhausting cards in Preparation and the Observation is bought from at any time,
+      and neither is a Step; gating those would have made the Preparation Phase a phase in which
+      a player may do nothing, and moved the whole economy behind a Step that has nothing to do
+      with it.
+
+      **The greedy bot had to learn to open doors.** Scoring `BEGIN_STEP` flat would have left it
+      tied with ending the turn, and it would have spent whole games passing. It scores a Step by
+      the best action that Step would unlock (`legal.actions_in_step`), which also keeps the order
+      right -- move into range, then strike -- that the old engine gave it for free by offering
+      everything at once.
+
+- [x] **Q60 — a spent Fruit drains as soon as its effect resolves, not at the End Phase.**
+
+      Owner's ruling. Q19's destination is unchanged and is still the Drained Zone; only the
+      moment moves.
+
+      Every Fruit in the set is a single `ACTIVATED` row that resolves once, so a spent one sat on
+      its Consumer for the rest of the turn with nothing left to do -- and on the board that read
+      as a card that still meant something. The playtest complaint was exactly that: a Provisions
+      standing on a tile beside the creature that ate it.
+
+      **What it costs, stated rather than discovered later:** a spent Fruit is no longer on the
+      field to leave with a dying Consumer (Q35). Nothing is lost by that, because a Fruit only
+      reaches the drain once its effect has already happened -- but the window in which Q35 can
+      fire at all is now precisely *eaten, not yet resolved*, and its test had to be rebuilt to
+      construct that board rather than drive an eat that resolves. A test that passes for the
+      wrong reason is worse than no test, and this one would have.
+
+      The `(Decay):` opt-in is untouched: it is paid at activation and sends the card somewhere a
+      reshuffle cannot reach.
+
+- [x] **Q33 variant 1 — the cross-buy surcharge does not apply to a card of your own faction.**
+
+      Owner's ruling, taken in the client's second playtest and exactly the variant the owner's
+      own Phase 4 answer said to test first. **Q33 is not closed by it**: variants 2 and 3 -- a
+      discount on your own row, and dropping the surcharge outright -- are still open, and they
+      are the ones that add a second variable to the balance order.
+
+      This is the half of Q17 that had never been paid. A Harvester's faction gated nothing, was
+      read by no rule, and two players with different Harvesters bought from the Aedyn on
+      identical terms. One number changes that: your colour is what you reach across the table
+      for, and the opponent watching their own row knows which of their cards are not safe.
+
+      **Stated as a surcharge that does not apply, never as a discount.** One number instead of
+      two, it is what a table would say out loud, and nothing ever drops below its printed price
+      -- which makes Q33's floor question moot and leaves your own row untouched. Behind
+      `market.CROSS_BUY_EXEMPTS_OWN_FACTION`, so variant 0 stays runnable: Q33 asks for Harvester
+      win rate before and after, and a baseline that cannot be re-run is not a baseline.
+
+      **Measured on the way in**, because Q33 asked for it. Thirty greedy-bot games each way, one
+      Harvester pair: 30/30 finished both ways, mean game length 12.1 -> 12.3 turns, total
+      purchases 619 -> 664 (+7%). The rule bites without stretching the game. That is a
+      *sanity check and not the answer* -- the greedy bot buys the most expensive thing it can
+      afford and has no view about colour, so what it cannot measure is the only thing the rule
+      is for. Phase 6's agent is what tests whether a player reaches across the table for it.
+
+      **It also put the price on the wire (protocol 2.4).** Until now the client showed the
+      *printed* cost and let the greyed-out state carry affordability. With the exemption, the
+      number on the card and the number you pay come apart, and which applies is a rule -- a
+      client adding 1 to the opponent's row would be holding a rule it is not allowed to hold
+      (hard rule 1). So a view carries `prices[row][slot]`, what THAT seat pays for each of the
+      six slots, and the god document carries none: a price is a fact about a buyer and a slot.
+
+      This is the opposite of what step 6 decided for effective stats, and the difference is the
+      point. A card's stats are printed **on the card** and the client draws what is printed there
+      with damage over the top. A price is printed nowhere, because it depends on who is buying.
+
+      **What it cost elsewhere:** every random game moved, so the shared `random_match` fixture
+      needed a seed that still reaches a winner -- and the seed now lives in `conftest.py` alone
+      rather than in two files that were quietly required to agree.
+
+---
+
+## Closed in Phase 5 — step 16, what the RL agent emits
+
+- [x] **Q61 — Three different things wear the word "output", and only one is fixed by the
+      protocol.**
+
+      The roadmap wrote this step down before there was an agent, for a stated reason: settling it
+      late produces a strong agent that answers no balance question, which is the failure mode
+      `CLAUDE.md` already warns about for reward shaping. Three answers, and each is a different
+      artefact.
+
+      **1. The action a policy picks is a CANONICAL FLAT INDEX**, defined in
+      `shared/protocol/action_index.json` and coded in `engine/src/aedyn_climb/rl/action_index.py`.
+
+      The alternative — an index into the list `legal_actions` happens to return — was rejected
+      outright. That list is variable-length and its order is an implementation detail, so index 7
+      would mean something different at every step; a policy cannot generalise over it, and a
+      logged action stops replaying the moment enumeration order changes, which breaks hard rule 3.
+
+      The design problem is that an action names instances by `iid`, a per-game string. So the
+      space is **positional** — a card is named by where it stands — and **agent-relative**, with
+      `own` always the player to act, so one policy plays both seats. That second property is the
+      same decision the 3D board made in step 6 when it gave the seat to the camera and left the
+      grid alone, and for the same reason: a mirror is invisible on a near-symmetric opening and is
+      the bug class Phase 4 found by eye.
+
+      **`MOVE`'s key is the engine's own dedup key**, which is the argument for the whole scheme.
+      `offered_paths` already collapses routes to the shortest per `(destination, was_a_jump)`
+      because, in its own words, "Phase 6 masks and indexes this list: duplicate actions split the
+      probability mass of one move across several". The offer key *is* the index key. Nothing new
+      was invented, and the redundancy that biases a uniform policy cannot come back.
+
+      **The claim was tested rather than asserted**, and that test is what the rest of Phase 6
+      rests on: over **545,465 offers** across fifty random and greedy games, every envelope
+      encodes, decodes back to itself, and **no two offers collide**. Two of the three things that
+      could have gone wrong were found by the sweep rather than by reasoning:
+
+      - **`ACTIVATE` drops `cost_choices` from its key**, which is safe only because no card in
+        the set offers two ways to pay for one effect. That is now a test, so a future card making
+        the cost a real choice fails loudly instead of having one option discarded.
+      - **`CHOOSE_TARGETS_MULTI` is the one non-positional index in the space**, and it is written
+        down rather than hidden. Apex Ibex names X and must then pick exactly X cards, so the
+        answer set is combinatorial and no fixed positional key can hold it. Exactly **one** such
+        answer occurred in 545,465 offers. It is an ordinal into `legal_answers`' own deterministic
+        enumeration: it costs generalisation on one card and keeps every other index meaning the
+        same thing everywhere. A test asserts Apex Ibex is still the only card reaching it — a
+        second one is a signal to design a real encoding, not to widen the bound.
+
+      **2. What a balance pass reads is `engine/data/results.db`.** SQLite, pulled forward from
+      Phase 7 deliberately. JSONL was right for Phase 4, where a run answered one question and was
+      then finished with. Balancing is the opposite shape of work: the question is almost always
+      *what changed since the last run*, and that is a join rather than a re-scan. A summary
+      printed at the end of a script answers the question somebody thought of while writing it.
+
+      Card definitions **stay as JSON in git**, exactly as the roadmap says. Nothing in the
+      database is a source of truth; every row is regenerable by replaying `(seed, action_log)`.
+
+      **3. What a run leaves behind is a checkpoint plus a manifest**, and the field that matters
+      is `card_set_hash`. A balance change invalidates an agent — that is the entire point of
+      Phase 7 — so an artefact that cannot say which card data produced it is a number nobody can
+      trace. `balance_report.py` **refuses** to diff two runs whose hashes differ rather than
+      averaging them, and the Phase 4 greedy sweep is imported as `legacy-unrecoverable` precisely
+      because it predates Q33 variant 1 and its games were played at different prices.
+
+      **One thing found the hard way, and it is the most useful part of this entry.** The bounds
+      were set from that 50-game probe, where a hand reached 15 cards, so the bound was 16. A
+      four-million-step training run then met a hand of **17** and died on the raise. The guard
+      worked — it refused to clamp, because a silently truncated action is an agent trained on a
+      lie — but a bound set from a probe is not a bound. Two changes came out of it: every bound
+      now carries deck-scale headroom rather than probe-scale, and an unencodable action ends the
+      **episode** with a full incident written to disk rather than ending the **process**. The
+      information the raise was protecting is preserved; four hours of training is not thrown away
+      to protect it.
+
+- [x] **Q62 — What must be balanced, and what must only be capped.**
+
+      Raised by the owner while reading Q61's plan, and it corrects a real overstatement: the first
+      draft said the Aedyn needed no balancing at all. It does. **Variance is not the same thing as
+      the absence of a ceiling**, and a card that wins ninety per cent of the games it is bought in
+      is not variance doing its job — it is a card that decides who reaches it first.
+
+      **Every card is measured. What differs is the acceptance rule.**
+
+      | Pool | Chosen by | Rule |
+      |---|---|---|
+      | Harvesters | the player, before the game | **converge** toward 50% |
+      | Starter Bag | the player, before the game | **converge**; no card an auto-include |
+      | Aedyn | nobody — shared and random | **band**; spread is fine, a breach is not |
+
+      The reasoning is `CLAUDE.md`'s own design frame carried one step further. It already says the
+      Aedyn carries variance and the Starter Bag carries skill, and it is **silent about the
+      Harvester** — which is a pre-game choice like the bag, and therefore carries skill too. That
+      silence is why the N×N matrix had never been named as a first-class output. Both halves are
+      now one line in the frame.
+
+      **The band needs a number, and the number needs a correction that was not obvious.** The
+      first honest look at the data showed `win rate given bought` tracking **cost** almost
+      perfectly — 8-cost cards near 63%, 1-cost cards near 49%, monotonic all the way up. That is
+      not a statement about those cards. It is reverse causation: a player who can afford an 8-cost
+      card on turn 40 was already winning, and the purchase is a symptom of the lead rather than
+      its cause. Read naively it would have argued for nerfing every expensive card in the set.
+
+      So a card is judged against **its own cost peers**, and by the **median** of them rather than
+      the mean — a cost bucket holds only a handful of cards, and with a mean a genuine outlier
+      drags the baseline far enough to hide itself. A bucket below three cards falls back to the
+      pool-wide median, since a two-card median *is* the midpoint and hides an outlier just as
+      effectively. Both were found by a test written to check something else.
+
+      Flags are raised on the **confidence interval**, not the point estimate: a card whose
+      interval still straddles the band has not been shown to breach it. **Both tails count** — a
+      card nobody ever wins with is dead weight in an eighty-card pool, which is a different
+      failure from a card that wins on sight but a failure all the same.
+
+      Under the Phase 4 greedy baseline, **no Aedyn card breaches the band.** That is a result, and
+      the pool is left alone until an agent that actually chooses says otherwise.
+
+      **A consequence worth writing down: starter-card balance is not a measurable question
+      today.** A starter is never in the Observation, and with the pool at eight cards both players
+      hold the same starters in every game — so win-rate-given-held is undefined for a starter by
+      construction, not by omission. What is measurable is the **ratio** (Q26). Per-card starter
+      balance waits for Q27 to widen the pool, which is the point at which a bag becomes a choice
+      between cards rather than a choice of how many.
+
+---
+
+## Closed in Phase 6 — four rulings the measurements walked into
+
+- [x] **Q63 — A Harvester at 0 HP stays on the field. The game ends; the card does not move.**
+
+      Found by the owner reading the end state of a Tharo mirror: one Harvester in the **Drained
+      Zone**, the other in **Decay**. Neither is a place a Harvester should ever be.
+
+      `checks._deaths` and `combat._resolve_deaths` both swept everything at 0 remaining HP off
+      the field with no exception, and `zones.drain` describes itself as "soft removal: the card
+      is back on the owner's next reshuffle". The asymmetry between the two piles was Conqueror,
+      an `ON_DRAIN` trigger written for creature kills, upgrading the drain to a decay and trying
+      to drag the killer onto a tile nothing had vacated.
+
+      The rules never said a dead Harvester goes anywhere, because at a table it does not. The
+      game simply ends and the board stays as it is.
+
+      **What it cost to fix, and the ordering lesson in it.** Exempting the Harvester from the
+      death sweep broke an invariant nothing had written down: `checks.run` calls `dmg.cap_all`
+      immediately after `_deaths`, and that was only safe *because* the sweep had already removed
+      everything genuinely dead. With the Harvester still standing, the Q9 cap forgave the lethal
+      damage that had just ended the game. Two attempts at fixing that failed before the real
+      answer arrived — which was Q65, below, not a change to the ordering at all.
+
+      Guarded by `test_no_harvester_ever_reaches_a_pile_across_many_games`, which reads
+      `shared/cards/` rather than the schema: an instance carries a `card_id` and not a type, so
+      `state.json` cannot express "no Harvester in Drained". Same division of labour as Q20's
+      field-only rule for tokens.
+
+- [x] **Q65 — Q9's protection is a CREATURE rule. A Harvester can die when a bonus wears off.**
+      *(narrows Q9)*
+
+      The owner's correction, and it goes to Q9's own argument rather than around it. Q9 rests on
+      the End Phase being simultaneous: a creature's damage clearing and its buff expiring are one
+      instant, so there is no lethal gap to die in. **A Harvester never clears damage (Q10)**, so
+      for a Harvester there is no simultaneity to appeal to. The maximum falls, the damage is
+      still marked, and it dies.
+
+      Q9 extended the cap to Harvesters deliberately and named the price: an Adamant Pear on your
+      Harvester could "permanently erase damage above what its base HP could hold… that is the
+      price of *never die from a wearing-off buff*, and it is small". That consequence is what
+      this reverses. It was the ruling's weakest part — a temporary bonus that quietly became a
+      permanent heal on the one card that keeps its damage.
+
+      `damage.cap_to_survive` now returns early for a Harvester, and
+      `test_a_harvester_keeps_the_reduced_damage_after_losing_a_bonus` became
+      `test_a_harvester_dies_when_a_bonus_wears_off_below_its_damage`. The creature half of Q9 is
+      untouched and has a test of its own.
+
+- [x] **Q66 — An `ABSORB` amount is a POOL that depletes, not a per-hit cap.**
+
+      Q65 left Adamant Pear doing the wrong thing for a different reason. It printed *the Consumer
+      gains 0/+3/0 until end of turn*, which is a temporary **maximum**: the damage still lands and
+      is merely ceilinged for a turn. On a creature that is indistinguishable from a barrier
+      because creature damage clears anyway; on a **Harvester** it merely postponed the death by a
+      turn. The owner's intent was a barrier — "three damage is free this turn".
+
+      `ABSORB` was already the right atom, already `v1`, already had an optional `amount`, and
+      already had a handler. What it did not have was a card using the amount, and the
+      implementation read it as a **per-hit cap that never depleted** — so `absorb 3` would have
+      meant *three off every hit, all turn*, which is a far stronger card than the one intended.
+      The bug was latent rather than live: Granite Magora omits the amount and Bulwark Shieldfruit
+      prints `times: 1`, so nothing exercised the path.
+
+      **`times` and `amount` answer different questions**, and keeping them apart is what makes the
+      set's two barrier Fruits distinct rather than one being a worse copy of the other:
+
+      | | shape |
+      |---|---|
+      | Bulwark Shieldfruit | the next **hit**, however big (`times: 1`) |
+      | Adamant Pear | three **damage**, however it arrives (`amount: 3`) |
+
+      The stored `amount` is now what is LEFT — the same kind of running record `used` already is,
+      which is why it needed no new field and no protocol version. A spent shield reads `amount: 0`.
+
+      One latent bug fixed alongside: the atom handed **one shared record to every target**.
+      Harmless while every Absorb was unlimited or single-target; the moment an amount depletes,
+      one card's damage would spend the shield on everybody else's.
+
+      The Pear now reads *"Gain 2 Root. Absorb the next 3 damage taken by the Consumer this
+      turn."* It is also no longer a card whose behaviour depends on an edge-case ruling: with the
+      damage prevented rather than ceilinged, Q65 never comes up for it at all. **A card whose
+      correctness rests on a rules edge case is a fragile card**, and that is worth more than the
+      balance change.
+
+      **Not yet measured.** On a creature this is roughly what the old version did; on a Harvester
+      it is *stronger* than the post-Q65 stat buff, because prevented damage is prevented forever
+      where marked damage never clears. It wants a run before it is called balanced.
+
+- [x] **Q64 — Both Harvesters falling at once is a LOSS for the player whose turn it is. There is
+      no draw.**
+
+      The tiebreak `checks._winner` already had, kept — but kept **on its merits** rather than as
+      the formality it was adopted as. The comment beside it read "nothing in the set can actually
+      produce this today", and that was false by a wide margin: retaliation produces it in **4.2%**
+      of greedy self-play games (60/1,440), **23%** of mirrors, and **97% of the Tharo mirror**
+      (67/69). A rule nobody expected to fire was deciding whole matchups.
+
+      **The owner's reason, and it is the one written on the cards' side of the line:** *there is
+      no honour in killing the other person while also dying.* A player who takes the enemy
+      Harvester down and falls in the same blow has not won the climb; they have thrown themselves
+      at its ending. The fiction and the fairness agree here, which is why this needed no argument
+      about win rates to settle:
+
+      - **Retaliation is not a choice** (`combat._retaliation`). Of the two players in a mutual
+        kill, exactly one chose anything, and it is the one who swung.
+      - **Nobody is surprised by it.** A Harvester never clears damage (Q10) and its marks are
+        public, so walking into a mutual kill is always a decision taken with the numbers face up.
+      - A draw would also have been an *escape hatch*: the player who is behind gains a reason to
+        seek one, which mutes exactly the difference between good and bad play that the Phase 6/7
+        win rates exist to measure. And it is a third outcome the whole pipeline would have to
+        carry — `matches.winner` is documented "NULL when unfinished; **never** 'half a win'", every
+        metric filters on `winner IS NOT NULL`, and the RL reward is sparse ±1 by design.
+
+      **Worded about the ACTIVE PLAYER, not the attacker.** The last point does not have to come
+      from a strike — a defender's `PERMANENT` row can land it during your turn, and there is no
+      attacker to name in that case. The player whose turn it is still chose to be there.
+
+      **The alternative that was considered and rejected: chaining the two damages and resolving
+      them back-to-front**, so the retaliation lands before the attacker's blow. It splits in two
+      and neither half is worth having:
+
+      - If both numbers are still read before either is applied — which is what
+        `combat.resolve_strike` does, and what makes a defender exhausted *by the attack it is
+        defending against* still hit back — then ordering the application changes **nothing**. The
+        attacker's already-computed damage still lands, both Harvesters still fall, and the mutual
+        kill still needs this ruling.
+      - If instead dying between the two applications stops your damage landing, then it is not an
+        ordering rule at all but a new one: *a dead card's computed damage is cancelled*. That
+        makes attacking anything that can kill you back a pure loss rather than a trade, moves the
+        real value of nearly every creature in the set toward defence, and buys the tiebreak at the
+        price of the whole combat game. It also costs the table a second decision point: a Strike is
+        **one link** (Q23), and splitting it opens a Quick Fruit window inside the commonest action
+        in the game.
+
+      One misreading corrected on the way, because it is an easy one to repeat: *"A Strike is
+      cancelled if the striker's HP reached 0 in the same chain"* is the guard at the **top** of
+      `resolve_strike`, about an **earlier link** having killed the striker. It is not about
+      retaliation, which is computed and applied long after that check has passed.
+
+      **Not a fix for the mirror.** A mirror that runs from 4.3% to 71.0% on the diagonal is a
+      statement about the combat maths: if striking an equal defender always loses, the first
+      player is in zugzwang in every symmetric position, and the tiebreak is the messenger. Worth
+      re-measuring when `attack` and retaliation are next looked at. This also corrects a Phase 4
+      reading — "first-player advantage is not visible: 50.1% random, 52.0% greedy" was an
+      **average of very large effects in both directions**, so what it says is "the effects cancel",
+      not "there is no effect".
+
+      Guarded by `test_a_mutual_harvester_kill_is_a_loss_for_the_player_who_swung`, which reaches
+      the position through a real exchange rather than by setting damage — a **Dan** mirror,
+      because retaliation needs the two in range of *each other* and Bronn's pattern covers no
+      direction whose opposite it also covers, so two Bronns can never trade at all. The
+      active-player wording has its own test.
+
+- [x] **Q67 — A Fruit's effect pays the CONSUMER'S CONTROLLER, not the player who ate it.**
+
+      Variant **B**, scoped to the Fruit and deliberately not to `GAIN_ROOT`.
+
+      **What was wrong.** `GAIN_ROOT` credits `context.resolver`, so feeding your own Provisions
+      to the *enemy* Harvester paid **you**. Confirmed on `new_game(4242)`: `EAT_FRUIT p0_bag_01
+      -> p1_harvester` left the Root at `[1, 0]`. The Phase 6 agents did it constantly, and that
+      is the tell — Provisions never mentions its Consumer, so under the old rule the choice of
+      Consumer changed nothing any policy could observe. It was a decision the game asked for and
+      then ignored, and a policy with no reason to prefer one legal target picks whichever the
+      mask happens to favour.
+
+      **Why B and not C.** C — *Provisions may only be set on your own card* — kills the
+      behaviour by legality, at the cost of an exception to "a Fruit may be eaten off any card".
+      B kills it by economics: feeding the enemy is now a gift, so nobody does it unless the
+      board access is worth a Root, which is a real decision. The choice prices itself instead of
+      being legislated away, and the rules text stays one sentence with no special case.
+
+      **Why the scope matters more than the rule.** Crediting the resolver is not an accident —
+      it is what makes Coral Koi-Dragon firing an enemy card's effect pay *you*. So this is a rule
+      about **Fruit**, not about `GAIN_ROOT`: *a Fruit's effect pays the Consumer's controller
+      unless the Fruit says otherwise*. Koi-Dragon is about firing another card's effect rather
+      than about feeding, and it is untouched. `params.to: "resolver"` is the "unless it says
+      otherwise" half; no First Set card needs it, and it exists so a later Fruit that genuinely
+      pays its eater can say so on its own face instead of by an exception in the engine.
+
+      Guarded by `test_feeding_an_enemy_card_pays_the_enemy`, its own-card twin, and
+      `test_the_fruit_rule_does_not_reach_gain_root_in_general` — which asserts the scope, because
+      widening it to every `GAIN_ROOT` is the likeliest way to implement this wrongly.
+
+      **It also found a server bug, which is the part worth remembering.** `session._act` promised
+      that a misshapen action leaves the game standing, and a **float seat** — every number Godot
+      parses out of JSON is a float, and `0.0 == 0` — was caught only because it eventually
+      indexed `state["players"]` and raised, which `_act`'s catch-all turned into a polite error.
+      Rerouting one `GAIN_ROOT` away from that index was enough for a float seat to sail through
+      and mutate the game. A guarantee that depends on which line happens to index a list first is
+      not a guarantee, so `_act` now checks the seat's type outright. The catch-all stays for the
+      shapes nothing enumerates.
+
+      **Worth about a percent, and deliberately taken between runs** rather than during one: it
+      moves the world under every trained agent, so it invalidates the card set hash and every
+      checkpoint measured against it.
+
+---
+
+## Closed in Phase 7 — making the measurements trustworthy
+
+- [x] **Q68 — a run now records a fingerprint of the RULES, not just of the cards.** Option C:
+      hash behaviour, not source.
+
+      **The hole.** `card_set_hash` digests `shared/cards/`. Q67 edited no card file, so the hash
+      was byte-identical either side of a change to who a Fruit pays — and `balance_report`'s
+      refusal to compare across card sets is the guarantee the whole phase leans on. It would have
+      averaged a pre-Q67 run and a post-Q67 one into one table and said nothing.
+
+      **Why behaviour and not source.** Hashing `engine/src/` catches it, and catches a renamed
+      variable and a reworded comment with it. A guard that fires on every refactor is a guard
+      that gets ignored inside a week, and an ignored guard is worse than none because it is
+      still quoted in the docs. `rules_hash` instead plays a fixed battery — three seeded games,
+      mixed Harvesters, 120 actions each, driven by "always take the engine's first offer" — and
+      digests the states it reaches. It moves when play moves. It cost 0.4s, cached for the
+      process, and it changes under Q67 while `card_set_hash` does not, which is the test.
+
+      The driver is deliberately a *bad* player. It does not need to be good, it needs to be
+      reproducible and to touch enough rules to notice a change — and `legal_actions`' ordering is
+      itself part of what gets fingerprinted, which is worth having.
+
+      **An unknown warns; two known-and-different refuse.** Every run recorded before this column
+      existed has NULL, and they all share ONE `unknown` bucket rather than one bucket each. One
+      each would refuse every comparison between two pre-Q68 runs, including the sound ones
+      already drawn — and a guard that fires on everything is the failure mode above, arriving by
+      the other door. So an absence of evidence warns and says to check the git shas by hand; a
+      difference between two recorded hashes is a fact and refuses.
+
+      Guarded by four tests: the fingerprint is stable across calls, it moves when `GAIN_ROOT` is
+      monkeypatched while `card_set_hash` holds still, an unrecorded hash lands in the shared
+      unknown bucket, and the report refuses rather than printing the table it refused.
+
+---
+
+## Closed in Phase 7 — the Lie in Wait gap
+
+- [x] **Q69 — the Lie in Wait snapshot is per LINK and gated on relocation.**
+
+      Not really a ruling on the rule -- the rule was never in doubt. `keywords.json` says on
+      SWAP that *one Swap can trigger two LIE_IN_WAIT effects*, says on CONQUEROR and on the bare
+      MOVE atom that each *can trigger the opponent's LIE_IN_WAIT*, and
+      `effects/triggering.enemies_entering_range`'s own docstring says a Swap fires two of these.
+      None of it was reachable: the snapshot/diff pair had exactly four call sites, all in
+      `movement.py`, so only the Movement Step and the Summon Step were ever bracketed. Teleport,
+      Swap, Push, Conqueror's advance and effect-summons moved cards in silence.
+
+      Found by eye in a recorded self-play game and confirmed on the frames:
+      `dalora_vs_eery_seed500173` frame 159, a Warperry teleport walking Supersonic Beetle
+      (3,0)->(4,1) into an enemy Craxolobster's range, and frame 253, a Swap doing the same.
+
+      **What IS a ruling is where the diff goes, and it took a false positive to find out.**
+      Lie in Wait is a comparison of who each watcher can see, and an exhausted card projects no
+      range at all (Q32). So a diff taken around any link -- rather than around a link that
+      relocates something -- reads an `UNTAP` on a watcher as an empty "before" and a full
+      "after", and fires the trigger for every enemy already standing in range with nobody having
+      moved. Zenzon (`Gain 1 Root` + `Untap`) is the live case; `WHIRL` and `EXTEND_RANGE` are the
+      same class, because they change a range without moving a card.
+
+      So: **`{MOVE, TELEPORT, PUSH, SWAP, SUMMON}` earn a snapshot and nothing else does**, and
+      the check sits in `effects.resolve` -- once per link, not once per atom. Per-link is what
+      makes a multi-target Push one movement as far as a watcher is concerned, and it is what
+      stops SWAP being missed a second time, since `swap` bypasses `placement._place` entirely,
+      which is how it escaped in the first place.
+
+      Ordering needed nothing new. `fire_on` pools the trigger and Q23 ruling 7 keeps the pool
+      waiting until the chain empties, and the existing promotion already splits by resolver and
+      asks each side to order its own -- which is exactly what Q3 (either side's Lie in Wait, and
+      the triggering player chooses) requires of a Swap that fires one per side.
+
+      Two negatives are pinned by tests because both are easy to "fix" wrongly later: a Harvester
+      entering range triggers nothing, since the printed text says *an opponent's creature* and
+      the filter is on the intruder only -- a Harvester may still be the watcher; and an untap
+      triggers nothing, which is the test that justifies the gate existing at all.
+
+      Nine tests where there were **none**. The trigger had no coverage firing it, in either
+      direction, which is most of why the effect-driven half went unnoticed for three phases.
+      `rules_hash` is unchanged at `51fd06550fbe6750` and both goldens replay byte-identical --
+      the fixed battery never happens to relocate a card into a watcher's range -- so nothing
+      needed re-recording and no checkpoint was invalidated.
+
+      **A second bug found beside it, fixed separately:** `cardflow.summon` never fired `ENTER`
+      while `movement.resolve_summon` always has. Latent today, since the only printed `ENTER`
+      row is on a Root-Induced Harvester and a Harvester is never effect-summoned. Deliberately
+      not `ON_SUMMON` as well: that is the Harvester's *each time you play a creature*, a cost
+      attached to the Summon Step (Ricon's drain), and Q51 already says an effect-summon is not
+      that Step.
+
+- [x] **Q70 — Lie in Wait fires only when the INTRUDER moved.**
+
+      Answered by the owner, against what the engine was doing: *Lie in Wait should only trigger
+      when the opponent moves and lands on a tile in attack range of the card that has Lie in
+      Wait.*
+
+      The engine compared who each watcher could see before against who it can see now, and that
+      set also changes when the **watcher** moves. So a Craxolobster could walk up to a motionless
+      enemy and collect a free `-1/0/0` off a card that never went anywhere. Nobody designed that;
+      it fell out of implementing "entered my range" as a set difference, and it survived because
+      the trigger had no test coverage at all until Q69.
+
+      **The printed text was always right.** *Whenever an opponent's creature moves or is moved
+      into this card's range* is about the intruder moving, and the keyword is called Lie in
+      *Wait* -- the four cards that carry it are ambushers, not chargers. So this is the code
+      being brought to the card rather than a rule being changed on the table.
+
+      **What it cost to implement: a second half to the snapshot.** A set difference cannot
+      express *who moved*, so `range_snapshot` now carries `visible` per watcher **and** `tiles`
+      for the whole field, and a trigger needs both -- newly visible and standing somewhere other
+      than where it was. Positions are taken for the entire field rather than for watchers only,
+      because which cards are intruders is not knowable until after the move has happened.
+
+      A Swap still fires two of these when both cards genuinely move; a Swap that carries the
+      **watcher** to a stationary enemy now fires nothing, which is the same ruling seen from the
+      other side and is the harder of the two tests.
+
+      **A summon does NOT fire it, decided immediately afterwards.** Flagged rather than
+      inherited, and then answered: appearing is not *moving*, and the keyword says *moves or is
+      moved*. Lorewise the other reading is better -- you lie in wait and snap at whatever enters
+      -- and it lost to two things at the table.
+
+      The first is **Bronn's Shieldog**, a continuous summon maintained by a state-based check
+      (Q36): it appears the instant the tile in front of him is free and leaves when the condition
+      lapses, so over a game it arrives again and again with nobody choosing anything. If arriving
+      fired Lie in Wait, an enemy watcher parked on that tile would collect a PERMANENT -1/0/0
+      every other turn, for ever, for free. That is a farm, not an ambush.
+
+      The second is that **summoning is the one action a developing player cannot decline**, so
+      punishing it is a lockout with no counterplay but *do not develop*.
+
+      It also **collapsed three paths onto one answer by deleting code rather than wiring a
+      fourth**. The Summon Step snapshotted, an effect-summon inside a chain snapshotted after
+      Q69, and `checks._ensure_summoned` -- which calls `cardflow.summon` directly and is how the
+      Shieldog is maintained -- never did. Three summons, three behaviours. Now none of them fire,
+      and `enemies_entering_range` enforces it from the other side too: an intruder that was not
+      standing anywhere before did not move, whatever route put it on the board.
+
+      No card text changes. *Moves or is moved into this card's range* already said so.
+
+      `rules_hash` did not move, which is worth stating out loud because this **is** a rules
+      change: the fixed battery never happens to walk a watcher into a stationary enemy. The two
+      new tests failing against the old behaviour are the guard, not the hash.
+
+- [x] **Q71 — `PREVENT_SUMMON` is player-level, and asked exactly once.**
+
+      Kept the player-level reading and deleted the second check, as recommended.
+
+      The engine asked the question twice and meant different things by the answers.
+      `legal._summons` closed the **whole Summon Step** when the Harvester carried it, which is
+      what Dan's card says -- *"Teleport. Can't summon until end of turn after using this
+      effect"*, player-scoped English. `summoning.summon_tiles` separately removed the arrows of
+      any single card carrying it, which is the card-level reading. Nothing recorded which was
+      intended, and with both live a Harvester-targeted prevention silently deleted the tiles
+      offered by that player's **creatures** -- the very thing `summoning.py`'s own docstring
+      insists are not a Harvester privilege.
+
+      The atom still lands on a card, because every modifier does, and the card is the Harvester.
+      What it prevents is the player summoning at all.
+
+      **It changes no game today, and the first test says why**: no creature in the shipped set
+      has a summon arrow, so the deleted branch was only ever reachable in theory. That test fails
+      the day a creature is printed with one, which is exactly when somebody needs to re-read this
+      entry. The trap is removed before a card walks into it rather than after.
+
+
+## Closed in Phase 7 — what the replays showed
+
+- [x] **Q72 — Q67's economics do not price the choice, because Root does not survive the turn.
+      The legality stays; the fix is agent-side and measured.**
+
+      **What Q67 assumed.** Its ruling picked variant B over C precisely because "feeding the
+      enemy is now a gift, so nobody does it unless the board access is worth a Root". Read that
+      sentence against `turn.begin_turn`, which sets `side["root"] = 0` at the top of every turn,
+      and against the fact that buying is illegal while a chain is open and otherwise is not the
+      opponent's to do. **Root handed to the opponent during your turn is never spent by anybody.**
+      It is not a gift; it evaporates. So the choice does not price itself, and B kills the
+      behaviour no more effectively than doing nothing would.
+
+      **What that cost.** Measured over seven recorded games of the searching agent
+      (`client/replays/`, 808 `EAT_FRUIT` actions): 162 fed the actor's own Fruit to an opponent's
+      card, in every single case with one of the actor's own cards also on offer. 76 of those were
+      Provisions — a card whose entire text is "gain Root" — so they gave up a Root, gave the
+      opponent one they could not use, and bought nothing at all. Roughly eleven a game. The plain
+      checkpoint is worse: 1,306 of 4,645 over 144 games.
+
+      **Why the legality still stays.** The owner's ruling, and it is the right one: the rule
+      should read the same for every Fruit. Variant C would have to say *which* Fruits may only be
+      fed to your own cards, and the honest boundary is not a card shape — Abyssal Tempora's
+      `eaten_by` can leave an enemy water creature as the only legal Consumer in the game, so the
+      same card is a blunder in one position and forced in another. A rule that needs the board
+      state to say whether it applies is not a rule a table would keep.
+
+      **So it is a scoring bug, not a rules bug, and it was scored.** `analysis/feeding.py`
+      derives the dominated set from card data — no atom in the eaten row references the Consumer,
+      *and* an own-controlled Consumer was on offer — and counts it. `greedy_bot._eat_fruit` now
+      prices a feed by the Root the actor receives rather than a flat 12, which is what matters
+      because greedy teaches the clones and generates the games the value net is fitted on. A
+      searching agent could not see the difference either: `CriticEvaluator` scores end-of-turn
+      positions, where Root has already been spent or reset, so the two feeds tie at every leaf.
+
+      **The premise is load-bearing and is stated in the probe's docstring for that reason.** If a
+      card is ever printed that reads an opponent's Root, or if Root is ever carried across turns,
+      every number this produces becomes meaningless. Whether to make the gift real instead is
+      re-opened as Q74.
+
+- [x] **Q73 — the `expand` cut CAN drop a move that changes what is strikeable, and it does not
+      matter. The bottleneck is the evaluator, not the cut.**
+
+      **The hypothesis, which still looks right on paper.** `rl/search.plan_turn` keeps the prior's
+      top `expand` children at every node below the root. A Movement Step offers fifteen to forty
+      MOVEs, and the one that matters — the sidestep that puts the enemy Harvester on a diagonal —
+      is *by construction* the one the policy ranks worst: the reward is sparse, the payoff is two
+      actions away, and PPO was never rewarded for making one. At `expand=4` it is dropped at every
+      node of every Movement Step. That is the shape of the bug the module already fixed once at
+      the root, where an unanswerable win on `seed 900000` sat outside the policy's top five.
+
+      So `expansion.unlocking_moves` was built to promote such a move past the cut — pure geometry,
+      no `apply`, capped at two — and `test_search_expansion.py` demonstrates it finding a forced
+      win the cut otherwise loses, at the production width of 16 and cut of 4.
+
+      **It measures as a no-op, twice.** Against greedy over 144 games with `value3` scoring
+      leaves: win rate **41.7% on against 41.0% off**, one game. And on `analysis/reach.py`'s own
+      metric — the number it was built to move — the enemy Harvester went unstruck on **91.8%** of
+      the turns it was reachable-only-by-moving **either way** (293 of 319 against 281 of 306).
+
+      **Why, and this is the part worth keeping.** The root fix it was modelled on protects a
+      *terminal* win, and `CriticEvaluator` scores those exactly at ±1 — so there, getting the
+      action looked at IS the whole problem. A repositioning move has no terminal value: its worth
+      is entirely the critic's estimate of the position it leads to, and `value3` was fitted on
+      greedy-vs-greedy games in which nobody repositions to attack. **The beam is not failing to
+      look at these moves. It looks, scores them with an evaluator that cannot see what they
+      bought, and ranks them last anyway.** Widening what gets looked at cannot fix an evaluator.
+
+      Shipped **off by default**, code and test kept, because the mechanism is real and one flag
+      turns it on the day the critic can tell those positions apart.
+
+      **Which is not the day this entry first guessed.** The obvious follow-on — that `value3` was
+      fitted on the wrong distribution — was then measured and is false: `critic_probe.py` reports
+      AUC 0.739 with the encoding seat to act and 0.732 with the opponent to act, the same number,
+      so the off-distribution approximation `CriticEvaluator` warns about costs nothing here. The
+      real finding is that probe's third measurement: **sibling spread 0.125 of the run-wide
+      spread.** The critic tells a won game from a lost one and cannot tell two children of the
+      same position apart, which is the only comparison a beam makes. So what is wanted is not
+      more games from a different distribution but an objective that rewards ranking siblings —
+      and that is now the roadmap item, rewritten.
+
+      **`BEGIN_STEP` was going to be the follow-up and is not worth trying under this critic.**
+      43% of the searching agent's turns still open with the Strike Step, but if promoting a move
+      past the cut buys nothing, promoting a Step will not either.
+
+- [x] **Q75 — the search was losing to the policy it wraps because it threw the policy's line
+      away. Keeping one beam slot for it is worth ten points, before any other change.**
+
+      **The symptom.** `search_probe` over 144 games against the post-Q72 greedy: the plain
+      checkpoint 51.4%, the same checkpoint planning its turns 41.0%. The search took **52 of 52**
+      unanswerable forced wins where the policy missed 8.1% of them, and lost the run anyway. That
+      split is the diagnosis in one line: where the evaluator is EXACT — `CriticEvaluator`
+      short-circuits a finished game to ±1 — searching helps; where it is an estimate, searching
+      hurts. A search winning exactly where its evaluator cannot be wrong is not short of depth.
+
+      **The mechanism is the optimizer's curse**, and Q73's sibling-spread number is what makes it
+      quantitative: the critic's spread between the children of one position is 0.125 of its spread
+      across a run, so the evaluation errors are the size of the differences being ranked. An
+      argmax over thousands of candidate turns then does not find the best line, it finds the line
+      whose error is most positive. The more the beam looks, the worse that gets.
+
+      **The fix arrived by accident, which is worth admitting.** A trust region was the intended
+      change — play the plan only when it beats the policy's own turn by more than the critic can
+      resolve — and it needed a reference point, so `plan_turn` gained a reserved beam slot for the
+      line the policy wanted. Without that slot the beam pruned the policy's line away and **248 of
+      341 searches could not be priced at all**; the gate was reading a hole and letting every plan
+      through. Reserving the slot dropped that to 4 of 267 — and, with no gate attached, took the
+      search from 41.0% to 51.4%. Keeping a sane line in the pool is most of the cure, because the
+      search can then only depart from it by outscoring it at every level.
+
+      The trust region does add on top: **56.2% at 0.07 and 55.6% at 0.30**, a plateau rather than
+      a knife-edge, with 0% of forced wins missed throughout. So the searching seat is now better
+      than the policy at ordinary play AND keeps the finishing the policy does not have.
+
+      **Three limitations, stated because the numbers are quotable and the caveats are not
+      obvious.** n=144 puts the standard error near 4.1 points, so the reservation (~2.5 SE) is
+      solid and the trust region's further 4.8 (~1.2 SE) is suggestive pending a 1440-game run.
+      `policy_gap` prices the policy's opening using the best continuation **the search** found,
+      which the policy has no obligation to follow, so it is systematically generous to the policy
+      — the won-turn guard patches the worst symptom, which was forced wins missed going 0% → 8.3%
+      the moment the comparison started working, but not the bias. And a deferral covers a whole
+      turn, reopened only by a forced win, because re-searching every decision would cost thirteen
+      searches a turn instead of one.
+
+      **It does not repeal Q73.** The critic still cannot separate siblings; what changed is that
+      the search no longer amplifies that weakness into a loss. A better critic is still the
+      ceiling — this stops the search being worse than not searching, which is a different and
+      much cheaper problem than making it good.
+
+- [x] **Q76 — half the critic's blindness was an input problem: nothing it was handed changed
+      when a creature moved.**
+
+      Q73 measured the critic's spread between the children of one position at 0.125 of its spread
+      across a whole run, and called the fix an objective that ranks siblings. That is still the
+      structural answer, and it was not the cheap one.
+
+      **What was actually wrong.** `value_features.py` exists because the critic could not find
+      Harvester HP in 8,349 mostly-zero planes, so eighteen scalars were handed to it directly.
+      None of the eighteen moves when a creature does. Work through what separates two children of
+      one position: a strike changes HP and creature counts, a buy changes Root and deck size, a
+      summon changes creature count, a feed changes Root and hand size — and a **move changes
+      nothing at all**. So for the most common kind of sibling pair the critic was back to reading
+      the planes, which is the exact thing the scalars were introduced to stop it having to do.
+
+      **Six columns for what a move changes**: threat on each Harvester and the difference, bodies
+      standing where one enemy strike would kill them, and Chebyshev distance from the nearest own
+      body to the enemy Harvester. All geometry off `effective.covered_tiles`, so it cannot
+      disagree with the rules about what reaches what, and the at-risk test is the one
+      `analysis/exposure.py` scores a policy on so the feature and the metric agree.
+
+      Measured on the same 20,778 positions, and then in play:
+
+      | | value3 | value5 |
+      |---|---|---|
+      | AUC, all positions | 0.736 | 0.745 |
+      | AUC, off-turn (what a beam leaf is) | 0.732 | 0.737 |
+      | sibling spread | 0.0696 | 0.0999 |
+      | **ratio** | **0.125** | **0.155** |
+      | searching agent vs greedy | 56.2% | **59.0%** |
+
+      Sibling spread up 44% against a run-wide spread up 16%. It also ran *faster* despite an 8%
+      dearer encode, because the games got shorter — 21.0 turns against 22.1.
+
+      **Why this route is nearly exhausted.** Two children of the same position in the same game
+      carry the **same outcome label**, so a regression on outcomes can only separate them through
+      features that happen to correlate with winning across the whole dataset. Hand-picking
+      features works exactly as far as one can guess which correlations matter, and 0.155 is not a
+      fixed critic. Targets that genuinely differ between siblings require bootstrapping from a
+      deeper search, which is Q73's answer and still open.
+
+      **It also nearly broke every earlier net, silently.** A saved net records its input width and
+      nothing about which columns produced it. Adding a column therefore invalidates `value3.pt` —
+      the one the search actually ran on — and not loudly: an old net handed six columns it has
+      never seen returns confident nonsense rather than raising. `value_net.scalar_names_for`
+      resolves the column set from the width, `LEGACY_NAMES` keeps the old eighteen addressable,
+      and an unrecognisable width now raises. Worth remembering the next time a column is added.
+
+
+- [x] **Q77 — the trust region reached the player and not the labeller, so the overnight clone was
+      being taught the plans the gate exists to reject.** *(2026-09-09)*
+
+      Q75 added the trust region to `rl/search_policy.SearchOpponent` and measured what it was
+      worth. `rl/search_teacher.SearchTeacher` calls the same `search.plan_turn` and is the other
+      consumer of a `Plan` — it is what labels decisions for `tools/clone_greedy.py`, which is
+      stage 2 of `tools/overnight.sh` and gets a six-hour time box. It took every plan
+      unconditionally.
+
+      **The two ends are already measured, which is what makes this a defect rather than a
+      preference.** An ungated search plays at 41.0%; the gated one plays at 60.3% over 1440 games.
+      Cloning the ungated teacher is therefore not "cloning a slightly weaker expert" — it is
+      copying, on purpose, the plans that were selected precisely because their evaluation error
+      happened to be most positive. That is the optimizer's curse turned into a training target.
+
+      **The fix is deliberately not a second implementation.** `WON` and `TRUST` are imported from
+      `search_policy` rather than restated, and `SearchTeacher._worth_overriding` says outright
+      that the argument lives in one place. The two consumers of a `Plan` drifting apart is the
+      whole bug; a copied constant would be the same bug with a longer fuse.
+
+      Three details carried across from the player, for the same reasons: the deferral is scoped to
+      `(turn, player)` so a turn costs one search and not thirteen; a plan worth `>= WON` is taught
+      whatever `policy_gap` says, because ±1 from a finished game is not the kind of estimate the
+      gate distrusts; and an unpriceable plan is taught and counted, because a gate that fires on
+      missing information fires at random.
+
+      **What is NOT claimed.** No run has yet been trained through the gated teacher. The
+      justification is that the teacher now plays the line that measured 60.3% instead of the one
+      that measured 41.0%, not that a resulting student has been evaluated. The next
+      `overnight.sh` produces that number.

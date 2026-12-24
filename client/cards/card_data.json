@@ -1,0 +1,3031 @@
+{
+  "$comment": "GENERATED FILE -- DO NOT EDIT. Produced by engine/tools/gen_card_data.py from shared/cards/ and shared/protocol/keywords.json; engine/tests/test_card_data.py fails if it is out of date. Holds the PRINTED card only -- what never changes during a game. Live state arrives on the wire and is drawn over the top. The `row` and `glyph` on each effect are DERIVED by aedyn_climb.frame.frame_row, the single implementation of Q30's row rule; the client is handed the answer rather than deriving it a second time (Q54).",
+  "version": 5,
+  "row_order": [
+    "permanent",
+    "once_per_turn",
+    "spend"
+  ],
+  "starter_pools": {
+    "forest": [
+      "provisions_forest",
+      "supersonic_beetle"
+    ],
+    "mountain": [
+      "chomper",
+      "provisions_mountain"
+    ],
+    "valley": [
+      "emberfox",
+      "provisions_valley"
+    ],
+    "water": [
+      "craxolobster",
+      "provisions_water"
+    ]
+  },
+  "bag_size": 10,
+  "default_bags": {
+    "forest": [
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "provisions_forest",
+      "supersonic_beetle",
+      "supersonic_beetle",
+      "supersonic_beetle"
+    ],
+    "mountain": [
+      "chomper",
+      "chomper",
+      "chomper",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain",
+      "provisions_mountain"
+    ],
+    "valley": [
+      "emberfox",
+      "emberfox",
+      "emberfox",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley",
+      "provisions_valley"
+    ],
+    "water": [
+      "craxolobster",
+      "craxolobster",
+      "craxolobster",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water",
+      "provisions_water"
+    ]
+  },
+  "harvesters": [
+    "bronn",
+    "butch",
+    "dalora",
+    "dan",
+    "doralu",
+    "eery",
+    "ember",
+    "frost",
+    "marco",
+    "nobb_apprentice",
+    "ricon",
+    "tharo"
+  ],
+  "keywords": {
+    "DRAW": {
+      "name_key": "keyword.draw.name",
+      "kind": "activated"
+    },
+    "ENTER": {
+      "name_key": "keyword.enter.name",
+      "kind": "trigger"
+    },
+    "EXHAUST": {
+      "name_key": "keyword.exhaust.name",
+      "kind": "activated"
+    },
+    "FRENZY": {
+      "name_key": "keyword.frenzy.name",
+      "kind": "trigger"
+    },
+    "IN_RANGE": {
+      "name_key": "keyword.in_range.name",
+      "kind": "term"
+    },
+    "NEARBY": {
+      "name_key": "keyword.nearby.name",
+      "kind": "term"
+    },
+    "SCOUT": {
+      "name_key": "keyword.scout.name",
+      "kind": "activated"
+    },
+    "STRIKE": {
+      "name_key": "keyword.strike.name",
+      "kind": "trigger"
+    },
+    "SWIFT": {
+      "name_key": "keyword.swift.name",
+      "kind": "static"
+    },
+    "BREAKTHROUGH": {
+      "name_key": "keyword.breakthrough.name",
+      "kind": "combat"
+    },
+    "CONQUEROR": {
+      "name_key": "keyword.conqueror.name",
+      "kind": "combat"
+    },
+    "DIVE": {
+      "name_key": "keyword.dive.name",
+      "kind": "activated"
+    },
+    "FLY": {
+      "name_key": "keyword.fly.name",
+      "kind": "movement"
+    },
+    "JUMP": {
+      "name_key": "keyword.jump.name",
+      "kind": "movement"
+    },
+    "LIE_IN_WAIT": {
+      "name_key": "keyword.lie_in_wait.name",
+      "kind": "trigger"
+    },
+    "MOBILIZE": {
+      "name_key": "keyword.mobilize.name",
+      "kind": "static"
+    },
+    "PUSH": {
+      "name_key": "keyword.push.name",
+      "kind": "movement"
+    },
+    "SHOOT_HIGH": {
+      "name_key": "keyword.shoot_high.name",
+      "kind": "combat"
+    },
+    "SWAP": {
+      "name_key": "keyword.swap.name",
+      "kind": "movement"
+    },
+    "SYMBIOSIS": {
+      "name_key": "keyword.symbiosis.name",
+      "kind": "trigger"
+    },
+    "TAUNT": {
+      "name_key": "keyword.taunt.name",
+      "kind": "combat"
+    },
+    "TELEPORT": {
+      "name_key": "keyword.teleport.name",
+      "kind": "movement"
+    },
+    "VENOMOUS": {
+      "name_key": "keyword.venomous.name",
+      "kind": "combat"
+    },
+    "WHIRL": {
+      "name_key": "keyword.whirl.name",
+      "kind": "activated"
+    },
+    "BLIND_SPOT": {
+      "name_key": "keyword.blind_spot.name",
+      "kind": "combat"
+    },
+    "HEAL": {
+      "name_key": "keyword.heal.name",
+      "kind": "activated"
+    },
+    "DRAIN": {
+      "name_key": "keyword.drain.name",
+      "kind": "activated"
+    },
+    "DECAY": {
+      "name_key": "keyword.decay.name",
+      "kind": "activated"
+    },
+    "UNTAP": {
+      "name_key": "keyword.untap.name",
+      "kind": "activated"
+    },
+    "ABSORB": {
+      "name_key": "keyword.absorb.name",
+      "kind": "combat"
+    },
+    "PREVENT_SUMMON": {
+      "name_key": "keyword.prevent_summon.name",
+      "kind": "modifier"
+    },
+    "SUMMON": {
+      "name_key": "keyword.summon.name",
+      "kind": "activated"
+    },
+    "OBSERVE": {
+      "name_key": "keyword.observe.name",
+      "kind": "activated"
+    },
+    "MOVE_DIAGONALLY": {
+      "name_key": "keyword.move_diagonally.name",
+      "kind": "movement"
+    },
+    "MOVE": {
+      "name_key": "keyword.move.name",
+      "kind": "movement"
+    },
+    "MOVED_BY_EFFECT": {
+      "name_key": "keyword.moved_by_effect.name",
+      "kind": "term"
+    },
+    "MODIFY_STATS": {
+      "name_key": "keyword.modify_stats.name",
+      "kind": "modifier"
+    },
+    "IMMOVABLE": {
+      "name_key": "keyword.immovable.name",
+      "kind": "static"
+    },
+    "HURT": {
+      "name_key": "keyword.hurt.name",
+      "kind": "trigger"
+    },
+    "DOUBLE_STRIKE": {
+      "name_key": "keyword.double_strike.name",
+      "kind": "combat"
+    },
+    "AMBUSH": {
+      "name_key": "keyword.ambush.name",
+      "kind": "combat"
+    },
+    "CHARM": {
+      "name_key": "keyword.charm.name",
+      "kind": "combat"
+    },
+    "LEAP": {
+      "name_key": "keyword.leap.name",
+      "kind": "movement"
+    },
+    "SWEEPING_BLOW": {
+      "name_key": "keyword.sweeping_blow.name",
+      "kind": "combat"
+    },
+    "HIDE": {
+      "name_key": "keyword.hide.name",
+      "kind": "static"
+    },
+    "BOND": {
+      "name_key": "keyword.bond.name",
+      "kind": "static"
+    },
+    "FORMATION": {
+      "name_key": "keyword.formation.name",
+      "kind": "static"
+    },
+    "GAIN_ROOT": {
+      "name_key": "keyword.gain_root.name",
+      "kind": "activated"
+    },
+    "TRIGGER_EFFECT": {
+      "name_key": "keyword.trigger_effect.name",
+      "kind": "activated"
+    },
+    "MODIFY_EFFECT": {
+      "name_key": "keyword.modify_effect.name",
+      "kind": "modifier"
+    },
+    "EXTRA_ATTACKS": {
+      "name_key": "keyword.extra_attacks.name",
+      "kind": "combat"
+    },
+    "EXTEND_RANGE": {
+      "name_key": "keyword.extend_range.name",
+      "kind": "combat"
+    },
+    "DAMAGE": {
+      "name_key": "keyword.damage.name",
+      "kind": "activated"
+    },
+    "GRANT_KEYWORD": {
+      "name_key": "keyword.grant_keyword.name",
+      "kind": "modifier"
+    },
+    "GRANT_EFFECT": {
+      "name_key": "keyword.grant_effect.name",
+      "kind": "modifier"
+    }
+  },
+  "cards": {
+    "abyssal_tempora": {
+      "name_key": "card.abyssal_tempora.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 7,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/abyssal_tempora.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.abyssal_tempora.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "adamant_pear": {
+      "name_key": "card.adamant_pear.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 4,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/adamant_pear.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.adamant_pear.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "apex_ibex": {
+      "name_key": "card.apex_ibex.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 8,
+      "stats": {
+        "attack": 5,
+        "hp": 5,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/mountain/apex_ibex.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.apex_ibex.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.apex_ibex.effect.2.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.apex_ibex.effect.3.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "aquagem": {
+      "name_key": "card.aquagem.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 4,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/aquagem.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.aquagem.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "decay",
+          "text_key": "card.aquagem.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "beetle_matriarch": {
+      "name_key": "card.beetle_matriarch.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 8,
+      "stats": {
+        "attack": 5,
+        "hp": 5,
+        "movement": 3
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/forest/beetle_matriarch.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.beetle_matriarch.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.beetle_matriarch.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "blinding_lumoth": {
+      "name_key": "card.blinding_lumoth.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 3,
+      "stats": {
+        "attack": 2,
+        "hp": 3,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/blinding_lumoth.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.blinding_lumoth.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.blinding_lumoth.effect.2.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.blinding_lumoth.effect.3.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "bronn": {
+      "name_key": "card.bronn.name",
+      "subtitle_key": "card.bronn.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 5,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/mountain/bronn.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.bronn.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.bronn.transformation.text",
+        "into": "bronn_root_induced"
+      },
+      "print_ready": true
+    },
+    "bronn_root_induced": {
+      "name_key": "card.bronn_root_induced.name",
+      "subtitle_key": "card.bronn_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 5,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 0,
+        "SW": 1,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/mountain/bronn.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.bronn_root_induced.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.bronn_root_induced.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "buffo": {
+      "name_key": "card.buffo.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 2,
+      "stats": {
+        "attack": 3,
+        "hp": 3,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "CONQUEROR"
+      ],
+      "art": "card_backgrounds/mountain/buffo.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.buffo.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.buffo.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "bulwark_shieldfruit": {
+      "name_key": "card.bulwark_shieldfruit.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 3,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/bulwark_shieldfruit.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.bulwark_shieldfruit.effect.1.text",
+          "quick": true
+        }
+      ],
+      "print_ready": true
+    },
+    "butch": {
+      "name_key": "card.butch.name",
+      "subtitle_key": "card.butch.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 5,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/water/butch.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.butch.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.butch.transformation.text",
+        "into": "butch_root_induced"
+      },
+      "print_ready": true
+    },
+    "butch_root_induced": {
+      "name_key": "card.butch_root_induced.name",
+      "subtitle_key": "card.butch_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 5,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "keywords": [],
+      "art": "card_backgrounds/water/butch.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.butch_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "chomper": {
+      "name_key": "card.chomper.name",
+      "type": "creature",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 2,
+        "movement": 0
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "CONQUEROR",
+        "TAUNT"
+      ],
+      "art": "card_backgrounds/mountain/chomper.webp",
+      "rows": [
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.chomper.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "chronowraith": {
+      "name_key": "card.chronowraith.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 4,
+      "stats": {
+        "attack": 4,
+        "hp": 1,
+        "movement": 0
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/chronowraith.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.chronowraith.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.chronowraith.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "coral_koi_dragon": {
+      "name_key": "card.coral_koi_dragon.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 8,
+      "stats": {
+        "attack": 3,
+        "hp": 8,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 1,
+        "E": 2,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 2,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "SHOOT_HIGH"
+      ],
+      "art": "card_backgrounds/water/coral_koi_dragon.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.coral_koi_dragon.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "coralwhipper": {
+      "name_key": "card.coralwhipper.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 2,
+      "stats": {
+        "attack": 1,
+        "hp": 3,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 1,
+        "S": 0,
+        "SW": 1,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/coralwhipper.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.coralwhipper.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.coralwhipper.effect.2.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.coralwhipper.effect.3.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "craxolobster": {
+      "name_key": "card.craxolobster.name",
+      "type": "creature",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": {
+        "attack": 0,
+        "hp": 2,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/craxolobster.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.craxolobster.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.craxolobster.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "crimson_nightstalker": {
+      "name_key": "card.crimson_nightstalker.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 4,
+      "stats": {
+        "attack": 2,
+        "hp": 2,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 0,
+        "SW": 1,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "MOBILIZE",
+        "SWIFT"
+      ],
+      "art": "card_backgrounds/forest/crimson_nightstalker.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.crimson_nightstalker.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.crimson_nightstalker.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "crowngourd": {
+      "name_key": "card.crowngourd.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 4,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/mountain/crowngourd.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.crowngourd.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "dalora": {
+      "name_key": "card.dalora.name",
+      "subtitle_key": "card.dalora.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 0,
+        "SW": 1,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/forest/dalora.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.dalora.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.dalora.transformation.text",
+        "into": "dalora_root_induced"
+      },
+      "print_ready": true
+    },
+    "dalora_root_induced": {
+      "name_key": "card.dalora_root_induced.name",
+      "subtitle_key": "card.dalora_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/forest/dalora.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.dalora_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "dan": {
+      "name_key": "card.dan.name",
+      "subtitle_key": "card.dan.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 6,
+        "movement": 3
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [
+        "JUMP"
+      ],
+      "art": "card_backgrounds/forest/dan.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.dan.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.dan.transformation.text",
+        "into": "dan_root_induced"
+      },
+      "print_ready": true
+    },
+    "dan_root_induced": {
+      "name_key": "card.dan_root_induced.name",
+      "subtitle_key": "card.dan_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 6,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [
+        "JUMP"
+      ],
+      "art": "card_backgrounds/forest/dan.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.dan_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "doralu": {
+      "name_key": "card.doralu.name",
+      "subtitle_key": "card.doralu.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 7,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/mountain/doralu.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.doralu.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.doralu.transformation.text",
+        "into": "doralu_root_induced"
+      },
+      "print_ready": true
+    },
+    "doralu_root_induced": {
+      "name_key": "card.doralu_root_induced.name",
+      "subtitle_key": "card.doralu_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 7,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 2,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/mountain/doralu.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.doralu_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "dreadcoil_leviathan": {
+      "name_key": "card.dreadcoil_leviathan.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 3,
+      "stats": {
+        "attack": 3,
+        "hp": 3,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/dreadcoil_leviathan.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.dreadcoil_leviathan.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.dreadcoil_leviathan.effect.2.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "decay",
+          "text_key": "card.dreadcoil_leviathan.effect.3.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "eery": {
+      "name_key": "card.eery.name",
+      "subtitle_key": "card.eery.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 7,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/water/eery.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.eery.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.eery.transformation.text",
+        "into": "eery_root_induced"
+      },
+      "print_ready": true
+    },
+    "eery_root_induced": {
+      "name_key": "card.eery_root_induced.name",
+      "subtitle_key": "card.eery_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 7,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 2,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/water/eery.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.eery_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "elemental_nectapple": {
+      "name_key": "card.elemental_nectapple.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 3,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/elemental_nectapple.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.elemental_nectapple.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "ember": {
+      "name_key": "card.ember.name",
+      "subtitle_key": "card.ember.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/valley/ember.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.ember.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.ember.transformation.text",
+        "into": "ember_root_induced"
+      },
+      "print_ready": true
+    },
+    "ember_root_induced": {
+      "name_key": "card.ember_root_induced.name",
+      "subtitle_key": "card.ember_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 0,
+        "SW": 1,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/valley/ember.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.ember_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "emberfox": {
+      "name_key": "card.emberfox.name",
+      "type": "creature",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 1,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/emberfox.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.emberfox.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.emberfox.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "enigma_berries": {
+      "name_key": "card.enigma_berries.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 6,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/forest/enigma_berries.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.enigma_berries.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "decay",
+          "text_key": "card.enigma_berries.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "feastweaver": {
+      "name_key": "card.feastweaver.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 1,
+      "stats": {
+        "attack": 1,
+        "hp": 1,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "MOBILIZE",
+        "SWIFT",
+        "JUMP"
+      ],
+      "art": "card_backgrounds/forest/feastweaver.webp",
+      "rows": [
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.feastweaver.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "fire_berries": {
+      "name_key": "card.fire_berries.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 3,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/mountain/fire_berries.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.fire_berries.effect.1.text",
+          "quick": true
+        }
+      ],
+      "print_ready": true
+    },
+    "frost": {
+      "name_key": "card.frost.name",
+      "subtitle_key": "card.frost.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/valley/frost.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.frost.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.frost.transformation.text",
+        "into": "frost_root_induced"
+      },
+      "print_ready": true
+    },
+    "frost_root_induced": {
+      "name_key": "card.frost_root_induced.name",
+      "subtitle_key": "card.frost_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "keywords": [],
+      "art": "card_backgrounds/valley/frost.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.frost_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "granite_magora": {
+      "name_key": "card.granite_magora.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 7,
+      "stats": {
+        "attack": 5,
+        "hp": 5,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 1,
+        "SE": 1,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "BREAKTHROUGH"
+      ],
+      "art": "card_backgrounds/mountain/granite_magora.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.granite_magora.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.granite_magora.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "ice_golem": {
+      "name_key": "card.ice_golem.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 6,
+      "stats": {
+        "attack": 4,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/mountain/ice_golem.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.ice_golem.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.ice_golem.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "inferno_phoenix": {
+      "name_key": "card.inferno_phoenix.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 6,
+      "stats": {
+        "attack": 2,
+        "hp": 5,
+        "movement": 4
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "FLY"
+      ],
+      "art": "card_backgrounds/valley/inferno_phoenix.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.inferno_phoenix.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.inferno_phoenix.effect.2.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.inferno_phoenix.effect.3.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "marco": {
+      "name_key": "card.marco.name",
+      "subtitle_key": "card.marco.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 5,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 1,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/water/marco.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.marco.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.marco.transformation.text",
+        "into": "marco_root_induced"
+      },
+      "print_ready": true
+    },
+    "marco_root_induced": {
+      "name_key": "card.marco_root_induced.name",
+      "subtitle_key": "card.marco_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 5,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 1,
+        "S": 0,
+        "SW": 1,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/water/marco.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.marco_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "mountain_imp": {
+      "name_key": "card.mountain_imp.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 1,
+      "stats": {
+        "attack": 3,
+        "hp": 1,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "BREAKTHROUGH"
+      ],
+      "art": "card_backgrounds/mountain/mountain_imp.webp",
+      "rows": [
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.mountain_imp.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "nobb_apprentice": {
+      "name_key": "card.nobb_apprentice.name",
+      "subtitle_key": "card.nobb_apprentice.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 5,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [
+        "JUMP"
+      ],
+      "art": "card_backgrounds/forest/nobb_apprentice.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.nobb_apprentice.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.nobb_apprentice.transformation.text",
+        "into": "nobb_root_induced"
+      },
+      "print_ready": true
+    },
+    "nobb_root_induced": {
+      "name_key": "card.nobb_root_induced.name",
+      "subtitle_key": "card.nobb_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": {
+        "attack": 3,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [
+        "JUMP"
+      ],
+      "art": "card_backgrounds/forest/nobb_apprentice.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.nobb_root_induced.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.nobb_root_induced.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "provisions_forest": {
+      "name_key": "card.provisions_forest.name",
+      "type": "fruit",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/forest/provisions_forest.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.provisions_forest.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "provisions_mountain": {
+      "name_key": "card.provisions_mountain.name",
+      "type": "fruit",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/mountain/provisions_mountain.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.provisions_mountain.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "provisions_valley": {
+      "name_key": "card.provisions_valley.name",
+      "type": "fruit",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/provisions_valley.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.provisions_valley.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "provisions_water": {
+      "name_key": "card.provisions_water.name",
+      "type": "fruit",
+      "source": "starter",
+      "faction": "water",
+      "cost": null,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/provisions_water.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.provisions_water.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "rayguard_beetle": {
+      "name_key": "card.rayguard_beetle.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 7,
+      "stats": {
+        "attack": 4,
+        "hp": 2,
+        "movement": 0
+      },
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [
+        "SHOOT_HIGH"
+      ],
+      "art": "card_backgrounds/forest/rayguard_beetle.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.rayguard_beetle.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.rayguard_beetle.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "razorback_boar": {
+      "name_key": "card.razorback_boar.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 3,
+      "stats": {
+        "attack": 4,
+        "hp": 3,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 1,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/mountain/razorback_boar.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.razorback_boar.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.razorback_boar.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "ricon": {
+      "name_key": "card.ricon.name",
+      "subtitle_key": "card.ricon.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": {
+        "attack": 0,
+        "hp": 4,
+        "movement": 2
+      },
+      "attack_pattern": null,
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/valley/ricon.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.ricon.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.ricon.transformation.text",
+        "into": "ricon_root_induced"
+      },
+      "print_ready": true
+    },
+    "ricon_root_induced": {
+      "name_key": "card.ricon_root_induced.name",
+      "subtitle_key": "card.ricon_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "valley",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 4,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "keywords": [],
+      "art": "card_backgrounds/valley/ricon.webp",
+      "rows": [],
+      "print_ready": true
+    },
+    "root_bat": {
+      "name_key": "card.root_bat.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 1,
+      "stats": {
+        "attack": 1,
+        "hp": 1,
+        "movement": 3
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/root_bat.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.root_bat.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.root_bat.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "royal_sovereign": {
+      "name_key": "card.royal_sovereign.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 4,
+      "stats": {
+        "attack": 3,
+        "hp": 3,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "MOVE_DIAGONALLY"
+      ],
+      "art": "card_backgrounds/mountain/royal_sovereign.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.royal_sovereign.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.royal_sovereign.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "shieldog": {
+      "name_key": "card.shieldog.name",
+      "type": "token",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 0,
+        "hp": 1,
+        "movement": 0
+      },
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [
+        "TAUNT"
+      ],
+      "art": "card_backgrounds/mountain/shieldog.webp",
+      "rows": [],
+      "print_ready": true
+    },
+    "supersonic_beetle": {
+      "name_key": "card.supersonic_beetle.name",
+      "type": "creature",
+      "source": "starter",
+      "faction": "forest",
+      "cost": null,
+      "stats": {
+        "attack": 1,
+        "hp": 2,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/forest/supersonic_beetle.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.supersonic_beetle.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.supersonic_beetle.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "temporal_shifter": {
+      "name_key": "card.temporal_shifter.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 3,
+      "stats": {
+        "attack": 2,
+        "hp": 2,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "MOBILIZE",
+        "JUMP"
+      ],
+      "art": "card_backgrounds/forest/temporal_shifter.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.temporal_shifter.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.temporal_shifter.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "tharo": {
+      "name_key": "card.tharo.name",
+      "subtitle_key": "card.tharo.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 5,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "keywords": [
+        "CONQUEROR"
+      ],
+      "art": "card_backgrounds/mountain/tharo.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.tharo.effect.1.text",
+          "quick": false
+        }
+      ],
+      "transformation_row": {
+        "glyph": "transformation",
+        "text_key": "card.tharo.transformation.text",
+        "into": "tharo_root_induced"
+      },
+      "print_ready": true
+    },
+    "tharo_root_induced": {
+      "name_key": "card.tharo_root_induced.name",
+      "subtitle_key": "card.tharo_root_induced.subtitle",
+      "type": "harvester",
+      "source": "starter",
+      "faction": "mountain",
+      "cost": null,
+      "stats": {
+        "attack": 2,
+        "hp": 6,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 0,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 0
+      },
+      "summon_pattern": {
+        "N": 0,
+        "NE": 1,
+        "E": 0,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 0,
+        "NW": 1
+      },
+      "keywords": [
+        "CONQUEROR"
+      ],
+      "art": "card_backgrounds/mountain/tharo.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.tharo_root_induced.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "thunderhoove": {
+      "name_key": "card.thunderhoove.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "mountain",
+      "cost": 5,
+      "stats": {
+        "attack": 3,
+        "hp": 4,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 2,
+        "NE": 1,
+        "E": 0,
+        "SE": 1,
+        "S": 0,
+        "SW": 1,
+        "W": 0,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "CONQUEROR"
+      ],
+      "art": "card_backgrounds/mountain/thunderhoove.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.thunderhoove.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.thunderhoove.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "thunderstorm_behemoth": {
+      "name_key": "card.thunderstorm_behemoth.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 8,
+      "stats": {
+        "attack": 7,
+        "hp": 7,
+        "movement": 0
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 1,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/thunderstorm_behemoth.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.thunderstorm_behemoth.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.thunderstorm_behemoth.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "timid_megalodon": {
+      "name_key": "card.timid_megalodon.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 5,
+      "stats": {
+        "attack": 2,
+        "hp": 1,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 1,
+        "E": 1,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 1,
+        "NW": 1
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "SWIFT"
+      ],
+      "art": "card_backgrounds/water/timid_megalodon.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.timid_megalodon.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.timid_megalodon.effect.2.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.timid_megalodon.effect.3.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "trunkswinging_prowler": {
+      "name_key": "card.trunkswinging_prowler.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 5,
+      "stats": {
+        "attack": 4,
+        "hp": 4,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 1,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 1,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/trunkswinging_prowler.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.trunkswinging_prowler.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.trunkswinging_prowler.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "turtle_lion": {
+      "name_key": "card.turtle_lion.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 6,
+      "stats": {
+        "attack": 3,
+        "hp": 5,
+        "movement": 1
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 1,
+        "S": 1,
+        "SW": 1,
+        "W": 1,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/turtle_lion.webp",
+      "rows": [
+        {
+          "row": "permanent",
+          "glyph": "permanent",
+          "text_key": "card.turtle_lion.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "decay",
+          "text_key": "card.turtle_lion.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "valorheart_berries": {
+      "name_key": "card.valorheart_berries.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 7,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/valley/valorheart_berries.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.valorheart_berries.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "venomplum": {
+      "name_key": "card.venomplum.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 3,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/forest/venomplum.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.venomplum.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "decay",
+          "text_key": "card.venomplum.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "verdant_scalehunter": {
+      "name_key": "card.verdant_scalehunter.name",
+      "type": "creature",
+      "source": "aedyn",
+      "faction": "valley",
+      "cost": 2,
+      "stats": {
+        "attack": 2,
+        "hp": 3,
+        "movement": 2
+      },
+      "attack_pattern": {
+        "N": 0,
+        "NE": 0,
+        "E": 1,
+        "SE": 0,
+        "S": 0,
+        "SW": 0,
+        "W": 1,
+        "NW": 0
+      },
+      "summon_pattern": null,
+      "keywords": [
+        "SYMBIOSIS"
+      ],
+      "art": "card_backgrounds/valley/verdant_scalehunter.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "once_per_turn",
+          "text_key": "card.verdant_scalehunter.effect.1.text",
+          "quick": false
+        },
+        {
+          "row": "spend",
+          "glyph": "exhaust",
+          "text_key": "card.verdant_scalehunter.effect.2.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "vortex_bloom": {
+      "name_key": "card.vortex_bloom.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "water",
+      "cost": 1,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/water/vortex_bloom.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.vortex_bloom.effect.1.text",
+          "quick": true
+        }
+      ],
+      "print_ready": true
+    },
+    "warperry": {
+      "name_key": "card.warperry.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 2,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/forest/warperry.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.warperry.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    },
+    "zenzon": {
+      "name_key": "card.zenzon.name",
+      "type": "fruit",
+      "source": "aedyn",
+      "faction": "forest",
+      "cost": 5,
+      "stats": null,
+      "attack_pattern": null,
+      "summon_pattern": null,
+      "keywords": [],
+      "art": "card_backgrounds/forest/zenzon.webp",
+      "rows": [
+        {
+          "row": "once_per_turn",
+          "glyph": "fruit",
+          "text_key": "card.zenzon.effect.1.text",
+          "quick": false
+        }
+      ],
+      "print_ready": true
+    }
+  }
+}

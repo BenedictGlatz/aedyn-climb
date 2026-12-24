@@ -1,5 +1,5 @@
 {
-  "$comment": "Hand-written Phase 1b example. An Aedyn Fruit: no stats, targets a Consumer, and is the first card whose single activation resolves TWO atoms in order. Pairs a Root gain with a buff in one activation, so `atoms` has to be an ordered list rather than a single effect. This is why the shape is {trigger, condition, cost, atoms[]} and not {trigger, effect}. The (2 Root) is a GAIN, so eating the Pear is free and profitable once bought. The 4-Root buy price is the whole cost. Answered (Q9): losing the +3 HP never kills. The End Phase resolves as one instant, so a card that survived the turn survives the turn ending; if the loss would leave damage at or above the new maximum, marked damage is reduced to leave the card at 1 HP. On a creature the clause barely matters -- its damage clears anyway (Q10) -- but the Pear can be eaten by a Harvester, which keeps its damage forever. Answered (Q11): a Fruit ALWAYS needs a Consumer, so `{select: \"consumer\"}` is a selector mode of its own rather than a predicate -- there is exactly one and it is never chosen. Reconstruction note: the 1c revision of this file was lost to an over-broad delete during 1d and rebuilt from the 1b version plus the recorded rulings. The data was re-derived and re-validated against the schema; this $todo list is a rewrite rather than the original wording.",
+  "$comment": "Hand-written Phase 1b example. An Aedyn Fruit: no stats, targets a Consumer, and is the first card whose single activation resolves TWO atoms in order. Pairs a Root gain with a barrier in one activation, so `atoms` has to be an ordered list rather than a single effect. The (2 Root) is a GAIN, so eating the Pear is free and profitable once bought; the 4-Root buy price is the whole cost. Q66 made it a BARRIER rather than a temporary maximum. It printed `0/+3/0 until end of turn`, which is a stat buff: damage still lands and is merely ceilinged for a turn. On a creature that is indistinguishable from a shield, because creature damage clears anyway (Q10) -- but on a HARVESTER, which keeps its damage forever, the bonus wearing off simply postponed the death by a turn (Q65). `ABSORB` with an amount is the atom that actually means `three damage is free this turn`, and it makes the Pear the sibling of Bulwark Shieldfruit rather than a worse version of it: Bulwark stops the next HIT however big, the Pear soaks three DAMAGE however it arrives. Answered (Q11): a Fruit ALWAYS needs a Consumer, so `{select: \"consumer\"}` is a selector mode of its own rather than a predicate -- there is exactly one and it is never chosen.",
   "id": "adamant_pear",
   "name_key": "card.adamant_pear.name",
   "source": "aedyn",
@@ -31,19 +31,17 @@
           }
         },
         {
-          "effect": "MODIFY_STATS",
+          "effect": "ABSORB",
           "target": {
             "select": "consumer"
           },
           "params": {
-            "attack": 0,
-            "hp": 3,
-            "movement": 0,
+            "amount": 3,
             "duration": "END_OF_TURN"
           }
         }
       ]
     }
   ],
-  "art": "placeholder/adamant_pear.png"
+  "art": "card_backgrounds/valley/adamant_pear.webp"
 }

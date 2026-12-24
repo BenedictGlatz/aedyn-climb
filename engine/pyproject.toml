@@ -8,7 +8,27 @@ dependencies = []
 [dependency-groups]
 # openpyxl is a TOOL dependency, not an engine one: only engine/tools/ reads or
 # writes the spreadsheet, and the engine itself must never touch it.
-dev = ["pytest>=8", "jsonschema>=4", "openpyxl>=3.1"]
+# Pillow is a TOOL dependency too: only engine/tools/resize_art.py touches an image, and
+# the engine itself never opens one.
+dev = ["pytest>=8", "jsonschema>=4", "openpyxl>=3.1", "pillow>=10"]
+# websockets is a SERVER dependency, not an engine one. `engine/server/session.py` -- the whole
+# protocol -- imports nothing outside the standard library, so the tests never need this and the
+# engine core keeps its empty dependency list.
+server = ["websockets>=13"]
+# The Phase 6 stack, and the heaviest thing in the project by a wide margin. It is a GROUP for the
+# same reason the other two are: `aedyn_climb` itself imports none of it, and `engine/src/`'s only
+# use of numpy is inside `rl/`, which nothing else imports. A checkout that only wants to play the
+# game never downloads two gigabytes of CUDA.
+#
+# torch is NOT pinned to a CUDA build here, because an index URL is not expressible in a
+# dependency group. Install it deliberately:
+#
+#     python -m pip install torch --index-url https://download.pytorch.org/whl/cu128
+#     python -m pip install numpy gymnasium sb3-contrib tensorboard
+#
+# Training runs on the GPU; evaluation deliberately does not -- batch-of-one inference in sixteen
+# CPU workers beats one GPU doing round trips per action. See `engine/tools/eval_agent.py`.
+rl = ["torch>=2.5", "numpy>=2", "gymnasium>=1", "sb3-contrib>=2.4", "tensorboard>=2.16"]
 
 [build-system]
 requires = ["hatchling"]
