@@ -235,7 +235,7 @@ def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None
     imitating itself, learning nothing and setting its mistake in stone.
     """
     pair = tuple(game_setup.playable_harvesters()[:2])
-    job = (0, list(pair), 4242, None, 0.99, "first", None, "greedy")
+    job = (0, list(pair), 4242, None, 0.99, "first", None, "greedy", "planes")
     _obs, taught, _mask, _ret, _margin, _accept = teacher.one_game(job)
 
     class Contrarian:
@@ -245,7 +245,7 @@ def test_the_student_moves_but_the_label_stays_the_teachers(monkeypatch) -> None
             return int(np.nonzero(action_masks)[0][-1]), None
 
     monkeypatch.setitem(teacher._DRIVER, "model", Contrarian())
-    driven_job = (0, list(pair), 4242, None, 0.99, "first", 0, "greedy")
+    driven_job = (0, list(pair), 4242, None, 0.99, "first", 0, "greedy", "planes")
     _obs2, driven, _mask2, _ret2, _margin2, _accept2 = teacher.one_game(driven_job)
 
     assert driven[0] == taught[0], "same opening position, so the same teacher label"
@@ -314,9 +314,9 @@ def test_the_teacher_is_chosen_by_name() -> None:
     two otherwise identical games diverge.
     """
     pair = tuple(game_setup.playable_harvesters()[:2])
-    plain = teacher.one_game((0, list(pair), 77, None, 0.99, "first", None, "greedy"))[1]
+    plain = teacher.one_game((0, list(pair), 77, None, 0.99, "first", None, "greedy", "planes"))[1]
     careful = teacher.one_game((0, list(pair), 77, None, 0.99, "first", None,
-                                "greedy-cautious"))[1]
+                                "greedy-cautious", "planes"))[1]
 
     assert len(plain) and len(careful)
     shared = min(len(plain), len(careful))

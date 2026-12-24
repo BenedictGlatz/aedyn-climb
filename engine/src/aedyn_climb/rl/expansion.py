@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from .. import board, effective, game, state as st
+from . import networks
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -41,13 +42,14 @@ class PolicyPrior:
     def __init__(self, model: Any, device: str = "cpu") -> None:
         self._model = model
         self._device = device
+        self._encode = networks.encoder_for_model(model).encode
 
     def __call__(self, nodes: list[Node], player: int) -> list[list[Action]]:
         import torch
 
-        from . import action_index as ai, observation as obs
+        from . import action_index as ai
 
-        vectors = np.asarray([obs.encode(game.view(node.state, player)) for node in nodes],
+        vectors = np.asarray([self._encode(game.view(node.state, player)) for node in nodes],
                              dtype=np.float32)
         masks = np.asarray([ai.mask(node.state, node.legal) for node in nodes], dtype=bool)
         with torch.no_grad():

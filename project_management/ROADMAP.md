@@ -2792,6 +2792,24 @@ that nothing is being missed on the other side.
       `engine/data/incidents/unencodable_45028199_984.json`. An abandoned episode is a masking or
       codec gap and should be read before the next long run.
 
+#### The network could not see which card is where (2026-12-24)
+
+- [x] **Two gaps in the observation, both measured.** The board planes carry stats, keywords and
+      reach but never card identity: Doralu, Eery, Ember and Frost encode exactly like their own
+      Root-Induced forms, and Butch like Bronn's. And every hidden pile reads as the same size,
+      because `_scalars` takes `len()` of the `{"hidden", "count"}` record. The old encoder keeps
+      both, since old checkpoints were trained on them; `rl/card_observation.py` fixes both.
+- [x] **Moves rated from their parts** (`rl/card_net.py`). The old head has 10,509 unrelated
+      outputs, so nothing learned about a strike from one tile carries over to the next. The new
+      one rates a strike from the two cards involved. 4.0M weights instead of 14.5M, and training
+      runs at 268 steps/s against 278.
+- [ ] **Find out whether either one wins games.** `run_networks.ps1` trains `planes`, `cards-flat`
+      (identity only) and `cards` (both) for the same steps and evaluates each. A first look at
+      200-game clones shows **no difference in win rate** (34.7%, 37.4% and 33.7% over 720 games,
+      about +-3.5 each). That was to be expected of a copy of greedy, which barely reads card
+      identity, and it is not evidence that the change helps. The PPO stage is the test. If neither
+      new network beats `planes` there, stop before spending a long run on them.
+
 #### Margin-weight and oversample sweep, unspent
 
 Four clones at 400 games, `DECISIVE` agreement on the same 146 held-out decisions in round 1:

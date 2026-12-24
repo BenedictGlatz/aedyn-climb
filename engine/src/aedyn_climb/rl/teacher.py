@@ -31,7 +31,8 @@ from .. import cards, setup as game_setup
 from .. import bots as bot_registry
 from ..bots.greedy_bot import GreedyBot
 from ..bots.match import MatchSetup
-from . import action_index as ai, observation as obs
+from . import action_index as ai, networks
+from .dataset import split, weights  # noqa: F401 -- re-exported, callers use teacher.*
 from .env import Match
 
 #: A guard against a game that never ends, not a rule. Far above the ~217 actions a real game
@@ -114,10 +115,11 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
     every evaluation runs. Decisions are recorded for BOTH seats -- a position reached in a
     student-vs-greedy game is on-distribution whoever is to act in it.
     """
-    number, pair, seed, bags, gamma, tie_break, student_seat, teacher_name = job
+    number, pair, seed, bags, gamma, tie_break, student_seat, teacher_name, encoder_name = job
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
                        bags=None if bags is None else tuple(list(b) for b in bags))
     match = Match(setup)
+    encoder = networks.encoder_named(encoder_name)
     # Which greedy is teaching. `greedy-cautious` is the same bot with a danger term in `_move`,
     # and it takes the same two arguments -- so the teacher is a name rather than a class here.
     make = (_DRIVER["teacher_factory"] if teacher_name == "search"
@@ -155,7 +157,7 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
             if e in acceptable:
                 accept[offered] = True
         rows_accept.append(np.packbits(accept))
-        encoded = obs.encode(view).astype(np.float32)
+        encoded = encoder.encode(view).astype(np.float32)
         rows_obs.append(encoded)
         rows_act.append(index)
         rows_mask.append(np.packbits(mask))
@@ -167,16 +169,16 @@ def one_game(job: tuple) -> tuple[np.ndarray, ...]:
         else:
             match.step_envelope(envelope)
     if not rows_obs:
-        return _empty()
+        return _empty(encoder.size())
 
     return (np.stack(rows_obs), np.array(rows_act, dtype=np.int64), np.stack(rows_mask),
             _returns(rows_player, match.winner, gamma),
             np.array(rows_margin, dtype=np.float32), np.stack(rows_accept))
 
 
-def _empty() -> tuple[np.ndarray, ...]:
+def _empty(width: int) -> tuple[np.ndarray, ...]:
     packed = (ai.space_size() + 7) // 8
-    return (np.zeros((0, obs.size()), np.float32), np.zeros(0, np.int64),
+    return (np.zeros((0, width), np.float32), np.zeros(0, np.int64),
             np.zeros((0, packed), np.uint8), np.zeros(0, np.float32),
             np.zeros(0, np.float32), np.zeros((0, packed), np.uint8))
 
@@ -202,7 +204,8 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
             gamma: float, tie_break: str = "first", log: Any = sys.stderr,
             driver: str | None = None, first_game: int = 0,
             teacher: str = "greedy",
-            search_spec: dict[str, Any] | None = None) -> tuple[np.ndarray, ...]:
+            search_spec: dict[str, Any] | None = None,
+            encoder: str = "planes") -> tuple[np.ndarray, ...]:
     """Every decision from `games` games, as one array each.
 
     Returns `(observations, actions, masks, returns, game_of, margins, accept)`. All of it is held in RAM,
@@ -228,7 +231,7 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
     pairs = ordered_pairs()
     work = [(n, list(pairs[n % len(pairs)]), seed + n,
              None if counts is None else [list(b) for b in bags_for(pairs[n % len(pairs)], counts)],
-             gamma, tie_break, (n % 2) if driver else None, teacher)
+             gamma, tie_break, (n % 2) if driver else None, teacher, encoder)
             for n in range(games)]
     kept: list[list[np.ndarray]] = [[] for _ in range(7)]
     started = time.time()
@@ -259,51 +262,3 @@ def collect(games: int, jobs: int, counts: dict[str, int] | None, seed: int,
     observations, actions, masks, returns, margins, accept, game_of = (
         np.concatenate(chunk) if chunk else np.zeros(0) for chunk in kept)
     return observations, actions, masks, returns, game_of, margins, accept
-
-
-def weights(margins: np.ndarray, strength: float) -> np.ndarray:
-    """Per-decision loss weights, from how far the teacher's choice outscored the next one.
-
-    **Why weight at all.** Plain cross-entropy treats every decision as equally worth getting
-    right. They are nothing like equal: a game is ~200 decisions, one missed lethal loses it, and
-    a thousand arbitrary choices between interchangeable Provisions lose nothing. Measured: a
-    clone at 94.4% by-type agreement still declined **47.5% of the unanswerable wins** it was
-    offered, because those positions were 0.16% of its decisions and an average cannot see 0.16%.
-
-    **Why `log1p` and not the margin itself.** A Harvester kill scores 1000 against an ordinary
-    action's handful, so weighting by the raw margin would make one decision worth a thousand
-    others and the gradient would BE that decision. Compressed, a lethal is worth roughly eight
-    ordinary choices: enough to be learned, not enough to be all that is learned.
-
-    A tie has margin 0 and therefore weight 1, never 0. The action is still legal and sensible and
-    the network should still learn to produce it; what it must not be is punished for picking a
-    different member of the tie, which collecting with `tie_break="first"` already prevents.
-    """
-    return (1.0 + strength * np.log1p(np.maximum(margins, 0.0))).astype(np.float32)
-
-
-def split(game_of: np.ndarray, holdout: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """Which rows train and which are held out, split by GAME rather than by decision.
-
-    Two decisions from the same game are nearly the same position with nearly the same answer, so
-    a decision-level split leaks the test set into the training set and reports memorisation as
-    skill. Whole games go one side or the other.
-
-    **Each game's side is decided from its own id, and that is what makes it safe across DAgger
-    rounds.** Shuffling the games present and taking the first slice looks equivalent and is not:
-    the set grows every round, so the shuffle changes, and a game trained on in round 2 could
-    become "held out" in round 3 -- scoring the network on rows it had already fitted. Hashing the
-    id instead fixes a game's side the first time it is seen and never moves it.
-
-    The cost is that the held-out share is only approximately `holdout`, since each game is decided
-    independently. That is the right trade: an exact 5% that silently leaks is worth less than a
-    4.7% that does not. At least one game is always held back -- rounding to nothing would score
-    the gate over an empty set, and an empty gate does not fail, it passes.
-    """
-    games = np.unique(game_of)
-    draws = np.array([np.random.default_rng([seed, int(game)]).random() for game in games])
-    held = games[draws < holdout]
-    if not len(held):
-        held = games[np.argmin(draws)][None]
-    is_held = np.isin(game_of, held)
-    return np.nonzero(~is_held)[0], np.nonzero(is_held)[0]

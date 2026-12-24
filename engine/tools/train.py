@@ -30,7 +30,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
 from aedyn_climb import cards, setup as game_setup  # noqa: E402
-from aedyn_climb.rl import manifest  # noqa: E402
+from aedyn_climb.rl import manifest, networks  # noqa: E402
+from aedyn_climb.rl.checkpoint import load_for_play  # noqa: E402
 from aedyn_climb.rl.gym_env import make_env  # noqa: E402
 from aedyn_climb.rl.policies import DEFAULT_BASELINES, baseline_pool  # noqa: E402
 
@@ -69,7 +70,11 @@ def build(args: argparse.Namespace):
     counts = bag_counts(args.bag)
     pool = baseline_pool(args.seed, baseline_share=args.baseline_share,
                          names=tuple(args.baselines), max_checkpoints=args.pool_checkpoints)
-    factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed)
+    # A fine-tune keeps the network it started with, so the checkpoint decides, not the flag.
+    encoder = (networks.encoder_for_model(load_for_play(args.start_from)) if args.start_from
+               else networks.encoder_for_network(args.network))
+    factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed,
+                       encoder=encoder.name)
     maker = SubprocVecEnv if args.envs > 1 else DummyVecEnv
     envs = maker([factory for _ in range(max(args.envs, 1))])
 
@@ -83,12 +88,13 @@ def build(args: argparse.Namespace):
         model._logger = None
         _apply_hyperparameters(model, args)
     else:
+        policy, policy_kwargs = networks.policy_for(args.network)
         model = MaskablePPO(
-            "MlpPolicy", envs, verbose=1, device=args.device, seed=args.seed,
+            policy, envs, verbose=1, device=args.device, seed=args.seed,
             n_steps=args.rollout, batch_size=args.batch, learning_rate=rate_at(args, 0),
             gamma=args.gamma, ent_coef=args.entropy, n_epochs=args.n_epochs,
             target_kl=args.target_kl,
-            policy_kwargs={"net_arch": [512, 512]},
+            policy_kwargs=policy_kwargs,
             tensorboard_log=str(RUNS_DIR / args.run / "tb"),
         )
     return model, envs, pool, counts
@@ -165,6 +171,7 @@ def run(args: argparse.Namespace) -> int:
     # for rather than what took effect is how the fine-tune bug above stayed invisible for
     # 11.3M steps.
     config = {
+        "network": networks.network_of(model),
         "steps": args.steps, "envs": args.envs, "bag": args.bag, "seed": args.seed,
         "rollout": args.rollout, "batch": args.batch,
         "lr": args.lr, "lr_schedule": args.lr_schedule,
@@ -179,7 +186,8 @@ def run(args: argparse.Namespace) -> int:
         "bag_counts": counts,
     }
     record = manifest.build(run_id=args.run, kind="finetune" if args.start_from else "baseline",
-                            config=config, parent=args.start_from)
+                            config=config, parent=args.start_from,
+                            observation_size=model.observation_space.shape[0])
     manifest.write(out / "manifest.json", record)
     print(f"card set {record['card_set_hash']}  git {record['git_sha']}"
           f"{' (dirty)' if record['git_dirty'] else ''}")
@@ -241,6 +249,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bag", default="7/3",
                         help="fruits/creatures, held FIXED for the run; 'default' for the "
                              "engine's own")
+    parser.add_argument("--network", default=networks.DEFAULT, choices=networks.NETWORKS,
+                        help="what a NEW model sees and how it rates moves; see rl/networks.py. "
+                             "Ignored with --start-from, where the checkpoint decides")
     parser.add_argument("--start-from", dest="start_from", default=None,
                         help="a checkpoint to fine-tune, which is how Q26's equal-budget sweep "
                              "stays a comparison rather than three unrelated runs")

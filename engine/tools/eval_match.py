@@ -114,7 +114,9 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     """
     import numpy as np
 
-    from aedyn_climb.rl import observation as obs
+    from aedyn_climb.rl import networks
+
+    encode = networks.encoder_for_model(model).encode
 
     match = Match(setup, telemetry=True)
     watchers = Watchers(probes)
@@ -133,7 +135,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
             if watchers and len(match.log) > before:
                 watchers.watch(position, offers, match.log[before])
             continue
-        vector = obs.encode(match.view(player))
+        vector = encode(match.view(player))
         mask = np.array(match.mask(), dtype=bool)
         index, _ = model.predict(vector, action_masks=mask, deterministic=deterministic)
         if watchers:

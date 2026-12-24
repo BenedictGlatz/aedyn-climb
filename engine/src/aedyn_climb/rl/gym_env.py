@@ -35,7 +35,7 @@ from gymnasium import spaces
 from .. import cards, setup as game_setup
 from ..bots.match import TURN_CAP, MatchSetup
 from . import action_index as ai
-from . import observation as obs
+from . import networks
 from .action_index import Unencodable
 from .env import Match, Stalled
 from .policies import Pool, baseline_pool
@@ -62,7 +62,7 @@ class AedynEnv(gym.Env):
 
     def __init__(self, harvesters: list[tuple[str, str]], *, pool: Pool | None = None,
                  bag_counts: dict[str, int] | None = None, seed: int = 0,
-                 turn_cap: int = TURN_CAP) -> None:
+                 turn_cap: int = TURN_CAP, encoder: str = "planes") -> None:
         super().__init__()
         if not harvesters:
             raise ValueError("no Harvester pairs to play")
@@ -70,11 +70,15 @@ class AedynEnv(gym.Env):
         self._pool = pool if pool is not None else baseline_pool(seed)
         self._bag_counts = bag_counts
         self._turn_cap = turn_cap
+        # The LEARNER's encoder. An opponent checkpoint brings its own, so a new network can train
+        # against an old one. Passed by name because this is pickled into every worker.
+        self._encoder = networks.encoder_named(encoder)
         self._rng = random.Random(seed)
         self._episodes = 0
 
         self.action_space = spaces.Discrete(ai.space_size())
-        self.observation_space = spaces.Box(low=-10.0, high=10.0, shape=(obs.size(),),
+        self.observation_space = spaces.Box(low=-10.0, high=self._encoder.high,
+                                            shape=(self._encoder.size(),),
                                             dtype=np.float32)
 
         self.match: Match | None = None
@@ -241,8 +245,8 @@ class AedynEnv(gym.Env):
         terminal observation is never acted on -- but it must still have the right shape."""
         match = self.match
         if match.over or self._broken:
-            return np.zeros(obs.size(), dtype=np.float32)
-        return obs.encode(match.view(self.seat)).astype(np.float32)
+            return np.zeros(self._encoder.size(), dtype=np.float32)
+        return self._encoder.encode(match.view(self.seat)).astype(np.float32)
 
     def _info(self, **extra) -> dict[str, Any]:
         match = self.match

@@ -21,6 +21,43 @@ import numpy as np
 
 from aedyn_climb.rl import action_index as ai, agreement, teacher
 
+#: Rows reserved per game in the aggregate buffer.
+#:
+#: **This is what silently truncates a DAgger run when it is too low**, and it was. 260 was set
+#: against greedy's ~210 decisions a game. `greedy-cautious` retreats instead of trading, so its
+#: games run LONGER -- measured at 374 rows a game, 44% over the reservation. Round 1 of a
+#: 600/4x100 run therefore ate 96% of the buffer on its own, round 2 got the crumbs and rounds 3
+#: and 4 collected nothing at all, leaving a plain behaviour clone. Which is exactly the shape the
+#: header above says does not improve play.
+#:
+#: 460 covers the measured 374 with room for a teacher that stalls more still. The headroom costs
+#: memory that is allocated either way; a truncated round costs the whole point of the run.
+ROWS_PER_GAME = 460
+
+#: The same trap, one teacher later. A SEARCH teacher logs 720-930 decisions a game, so 460
+#: truncates it by roughly half -- silently, exactly as 260 truncated `greedy-cautious`. Kept
+#: teacher-dependent rather than raised for everyone: the buffer is allocated up front, and 960
+#: rows for a greedy run would double a reservation already measured in gigabytes to hold rows
+#: nothing will write.
+SEARCH_ROWS_PER_GAME = 960
+
+#: Score margin above which a decision counts as decisive, per teacher.
+#:
+#: **The two teachers report margins in different UNITS, and that is the whole hazard.** Greedy's
+#: is a difference of hand-written scores where a Harvester kill is 1000; 50 sits sensibly between
+#: ordinary play and a real decision. `Plan.first_gap` is a difference of critic values, which live
+#: in about [-2, +2], so 50 selects nothing: the last run recorded `decisive: null` and printed
+#: BELOW THE GATE, and the `--oversample` machinery did nothing at all.
+DECISIVE = {"search": 0.25}
+DEFAULT_DECISIVE = 50.0
+
+
+def rows_per_game(teacher: str) -> int:
+    """Rows to reserve per game. Too LOW does not raise -- `Aggregate.add` truncates and returns a
+    smaller count -- so this has to be right, not merely usually large enough."""
+    return SEARCH_ROWS_PER_GAME if teacher == "search" else ROWS_PER_GAME
+
+
 def _with_decisive_repeated(rows: np.ndarray, margins: np.ndarray, args) -> np.ndarray:
     """`rows`, with the decisions that decide games repeated `--oversample` times.
 
@@ -134,5 +171,3 @@ def _score(policy, data, test_rows, args, device) -> dict:
         policy, observations[decisive], actions[decisive], masks[decisive],
         device=device, batch=args.bc_batch, accept=accept[decisive]) if len(decisive) else None
     return scored
-
-

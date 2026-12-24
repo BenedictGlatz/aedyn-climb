@@ -24,7 +24,7 @@ from typing import Any, Callable, Protocol
 import numpy as np
 
 from ..bots import POLICIES
-from . import observation as obs
+from . import networks
 from .env import Match
 
 
@@ -58,10 +58,11 @@ class ModelOpponent:
         self.name = name
         self._model = model
         self._deterministic = deterministic
+        self._encode = networks.encoder_for_model(model).encode
 
     def act(self, match: Match) -> None:
         player = match.player_to_act()
-        vector = obs.encode(match.view(player))
+        vector = self._encode(match.view(player))
         mask = np.array(match.mask(), dtype=bool)
         index, _ = self._model.predict(vector, action_masks=mask,
                                        deterministic=self._deterministic)
@@ -92,6 +93,7 @@ class FinisherOpponent:
         self.name = name
         self._model = model
         self._deterministic = deterministic
+        self._encode = networks.encoder_for_model(model).encode
         self.finishes = 0
 
     def act(self, match: Match) -> None:
@@ -104,7 +106,7 @@ class FinisherOpponent:
                 self.finishes += 1
                 match.step_envelope(envelope)
                 return
-        vector = obs.encode(match.view(player))
+        vector = self._encode(match.view(player))
         mask = np.array(match.mask(), dtype=bool)
         index, _ = self._model.predict(vector, action_masks=mask,
                                        deterministic=self._deterministic)
