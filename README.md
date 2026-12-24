@@ -44,6 +44,8 @@ Run everything from the repo root. If you use a virtualenv, activate it before s
 
 5. **Godot 4.7, standard build (not .NET)** — `godot --version`, and make sure it's on your PATH.
    The .NET build can't export to web, which is why the client is pure GDScript.
+   To open it in the **editor**, see [Opening the client in the Godot editor](#opening-the-client-in-the-godot-editor)
+   -- import `client/project.godot`, never Create.
 
 6. **Web export templates** — only needed to [play online](#play-online-with-someone) with someone
    who hasn't set up the project. *Editor → Manage Export Templates.* Tick both **Web** and
@@ -141,6 +143,35 @@ godot --headless --path client --import
 
 If you'll be doing this often with the same small group, **Tailscale** is worth installing instead
 — everyone gets a LAN-like address permanently, no tunnel dance per session.
+
+## Opening the client in the Godot editor
+
+You only need this to *edit* the client -- `godot --path client` runs it without ever opening the
+editor. Do it this way, because the project manager's **Create** and **Import** buttons look
+alike and picking the wrong one makes a second, empty project inside this one:
+
+1. Launch Godot with no arguments to get the **project manager**.
+2. If a stale `Aedyn Climb` row from the old folder path is listed, select it and press
+   **Remove** -- the row stores an absolute path, and moving the repo does not update it.
+3. Press **Import** (*not* Create, and not Scan).
+4. Browse to **`client/project.godot`** -- the file itself, not the folder. Godot fills in the
+   project name from it.
+5. **Import & Edit.** The first open takes a minute while it reimports the art.
+
+Two things go wrong here:
+
+* **"No main scene has ever been defined. Select one?"** means you are in a different project than
+  this one. `client/project.godot` already sets `run/main_scene="res://main.tscn"`, so the real
+  client never asks. What normally happened: **Create** was pressed instead of **Import**, with
+  `client/` as the parent folder, which leaves an empty project at `client/<name>/`. Close Godot,
+  delete that folder, and import `client/project.godot` instead.
+* **Picking the folder instead of the file** in the Import dialog. Point at `project.godot`.
+
+If the editor opens but the board looks unskinned, the art has not synced -- it lives outside the
+Godot project on purpose:
+```
+python engine/tools/sync_assets.py
+```
 
 ---
 
@@ -242,6 +273,9 @@ Covers the card set, the effect model, protocol schemas, engine rules, the serve
 including headless checks against the **real Godot client**, which is how "no game logic in the
 client" stays true.
 
+GitHub Actions runs the same suite on every push to `main`, `dev` and `phase-*`
+([`tests.yml`](.github/workflows/tests.yml)), and fails if any test was skipped.
+
 Never hand-edit: `client/protocol/protocol.gd`, `client/cards/card_data.json`,
 `client/locale/strings.csv`, `shared/docs/keywords.md`. Change the source and regenerate.
 
@@ -256,3 +290,13 @@ Never hand-edit: `client/protocol/protocol.gd`, `client/cards/card_data.json`,
 | [`shared/cards/`](shared/cards/) | The card set (source of truth, not the spreadsheet) |
 | [`project_management/`](project_management/) | Roadmap, and every design question open and closed |
 | [`CLAUDE.md`](CLAUDE.md) | Architecture, hard rules, and why the stack is what it is |
+
+---
+
+## License and art
+
+The **code is MIT**. The **game is not**: cards, rules text, artwork and design notes are all rights
+reserved. [`LICENSE`](LICENSE) lists which folder falls under which.
+
+The card illustrations are **AI-generated placeholders** and will be replaced. The card frame is the
+author's own design.
