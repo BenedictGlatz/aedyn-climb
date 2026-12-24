@@ -75,6 +75,13 @@ def test_a_recording_shows_both_hands_and_offers_nothing() -> None:
     # A price is a fact about a buyer and a spectator is not one. `state.json` forbids the field
     # here, so a recording that carried it would be a document the client is never served.
     assert "prices" not in middle
+    # `active_prices` is the field a watcher reads instead (2.10), and it prices the seat that is
+    # about to act rather than a seat chosen once at the top of the file -- so it has to MOVE.
+    # Six slots, two rows of three, on every frame.
+    assert all(len(frame["state"]["active_prices"]) == 2 for frame in built)
+    assert all(len(row) == 3 for row in middle["active_prices"])
+    seats = {frame["state"]["active_player"] for frame in built}
+    assert seats == {0, 1}, "a recording that never changes hands cannot test that prices follow it"
 
 
 def test_hidden_still_records_one_seat_s_view() -> None:

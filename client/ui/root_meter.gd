@@ -10,6 +10,17 @@
 ## Reads `players[perspective].root` and nothing else. No arithmetic: what a purchase would leave
 ## is the engine's business, and the cross-buy surcharge means the client cannot do that sum
 ## anyway.
+##
+## **A god document has no seat, so it shows the ACTIVE player's Root instead** -- the same move
+## `zone_view.gd` makes for `active_prices`, and for the same reason: a replay is watched, the
+## watcher owns no purse, and the number worth seeing is the one belonging to whoever is acting.
+## Root is public at a physical table (it is counted out in front of everybody), so nothing is
+## revealed here that a spectator could not already read off the state.
+##
+## The amount is then drawn in that SEAT's colour rather than the usual amber, because in a
+## recording the meter changes hands every turn and a number that silently swaps owner is worse
+## than no number. `CardPiece.SIDE_COLOUR` is looked up rather than restated -- it is the colour
+## already rimming every card on the board, so a watcher has learned it before reading this.
 class_name RootMeter
 extends Control
 
@@ -24,6 +35,8 @@ const AMOUNT_COLOUR := Color(1.0, 0.93, 0.78)
 
 var _amount: int = 0
 var _known := false
+## Amber for your own Root; the acting seat's colour when this is a recording being watched.
+var _colour: Color = AMOUNT_COLOUR
 
 
 func _init() -> void:
@@ -36,17 +49,18 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Redraw from a state. A "god" view is nobody's seat and has no Root of its own, which is the
-## same guard the hand and the steps bar make.
+## Redraw from a state. Whose Root it is depends on who the document was written for: a player's
+## view has a seat and it is theirs, a god document has none and shows whoever is to move.
 func show_root(state: Dictionary, _legal: Array, _blocked: Array) -> void:
-	var perspective: Variant = state.get("perspective")
-	if not (perspective is float or perspective is int):
-		return
 	var players: Array = state.get("players", [])
-	var seat := int(perspective)
-	if seat >= players.size():
+	var perspective: Variant = state.get("perspective")
+	var watching := not (perspective is float or perspective is int)
+	# `active_player` is required on every state, so a god document always has an answer here.
+	var seat := int(state.get("active_player", 0)) if watching else int(perspective)
+	if seat < 0 or seat >= players.size():
 		return
 	_amount = int((players[seat] as Dictionary).get("root", 0))
+	_colour = CardPiece.SIDE_COLOUR.get(seat, AMOUNT_COLOUR) if watching else AMOUNT_COLOUR
 	_known = true
 	queue_redraw()
 
@@ -66,4 +80,4 @@ func _draw() -> void:
 	font.draw_string_outline(get_canvas_item(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		FONT_SIZE, 6, Color(0.02, 0.04, 0.07, 0.9))
 	font.draw_string(get_canvas_item(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		FONT_SIZE, AMOUNT_COLOUR)
+		FONT_SIZE, _colour)

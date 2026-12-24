@@ -26,11 +26,29 @@
       "type": "string"
     },
     "protocol_version": {
-      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without. 2.3 adds `player.open_step`, because a Step is now entered with BEGIN_STEP and which one is open stopped being derivable from the board. 2.4 adds `prices`, because Q33 made what a card costs YOU a question the client could no longer answer by reading the number on the card. 2.5 adds `instance.effective`, which reverses Phase 5 step 6 for the same shape of reason: a card's remaining HP and its buffed attack are sums of base stats, modifiers and auras, and a client that computed one would be holding a rule. 2.6 adds the STATE message's `blocked` list (message.json): the actions a RULE is withholding, each with the rule that withholds it. Nothing in the state document itself changed -- a board that silently stops offering a move looks broken, and the reason it stopped was the engine's alone.",
-      "const": "2.9"
+      "$comment": "Duplicated in action.json and in the generated client/protocol/protocol.gd, with a test asserting all three agree. A mismatch has to fail loudly rather than half-decode. 2.1 is Phase 3's revision (Q56): `frame.kind`, four more `modifier` slots and the two per-turn instance counters, all of which the engine could not be written without. 2.3 adds `player.open_step`, because a Step is now entered with BEGIN_STEP and which one is open stopped being derivable from the board. 2.4 adds `prices`, because Q33 made what a card costs YOU a question the client could no longer answer by reading the number on the card. 2.5 adds `instance.effective`, which reverses Phase 5 step 6 for the same shape of reason: a card's remaining HP and its buffed attack are sums of base stats, modifiers and auras, and a client that computed one would be holding a rule. 2.6 adds the STATE message's `blocked` list (message.json): the actions a RULE is withholding, each with the rule that withholds it. Nothing in the state document itself changed -- a board that silently stops offering a move looks broken, and the reason it stopped was the engine's alone. 2.10 adds `active_prices`, which answers for a SPECTATOR the question `prices` answers for a player: a replay frame is a god document, so it carries no `prices`, and until this field existed the Observation in a recording showed six cards and no numbers.",
+      "const": "2.10"
     },
     "prices": {
       "$comment": "What the player whose view this is would pay for each Observation slot, indexed [row][slot] -- so `prices[1][0]` is the cross-buy price of the first card in the OTHER row. Null for a slot with no card, and null for a card with no printed cost. THE WHOLE FIELD IS ABSENT from the god document, which has no viewer and therefore no answer: a price is a fact about a buyer and a slot, not about a card. Derived, and on the wire anyway. That was the exception when this field was added and it is the rule since 2.5, which put `instance.effective` beside it on reasoning of the same shape. What still makes a price its own case is that it is a TERM of a purchase rather than a fact about a card: it is printed nowhere, and it depends on WHO IS BUYING, which is why it hangs off the document rather than off the card it prices. Since Q33 it is not even arithmetic the client could do: the cross-buy surcharge is waived for a card of the buyer's own faction, and a client adding 1 to the opponent's row would be restating a rule it is not allowed to hold (CLAUDE.md hard rule 1). The alternative was showing the printed cost and letting the greyed-out state carry affordability, which is what the client did before this field and which told a player the wrong number.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "active_prices": {
+      "$comment": "What the ACTIVE player would pay for each Observation slot, shaped exactly like `prices` above. Present only on a god document, and only on one written for somebody to WATCH -- `view.spectate` adds it, the engine's own state never carries it, and a player view is forbidden it because `prices` already answers the question for the reader who has one. It is not a loophole in the rule that a god document has no `prices`. That rule stands and still does its job: `prices` means \"what YOU pay\", a spectator is not a you, and a recording that grew a `prices` field would be indistinguishable from a view that leaked one. This field asks a different question -- \"what does the player now to move pay?\" -- which has an answer for a document with no reader, because `active_player` is on the state and a price needs a buyer rather than a viewer. Why it exists: a replay is recorded as a god document (see `spectate`), so before 2.10 the Observation in a recording drew six face-up cards with the price on every one of them blank. Which seat it prices moves with the turn, so a watcher reads the numbers the player they are watching is actually weighing. Derived, like `prices` and like `instance.effective`, and on the wire for the same reason: since Q33 the cross-buy surcharge is waived for a card of the buyer's own faction, so a client working the number out would be restating a rule (CLAUDE.md hard rule 1).",
       "type": "array",
       "minItems": 2,
       "maxItems": 2,
@@ -192,6 +210,12 @@
         "required": [
           "prices"
         ],
+        "$comment": "`active_prices` is a SPECTATOR's field and a player is not one: `prices` above already prices this reader's own purchases, and carrying both would put two answers to \"what does this cost\" on one document.",
+        "not": {
+          "required": [
+            "active_prices"
+          ]
+        },
         "properties": {
           "aedyn": {
             "$ref": "#/$defs/hidden_zone"
@@ -236,6 +260,12 @@
         "required": [
           "prices"
         ],
+        "$comment": "`active_prices` is a SPECTATOR's field and a player is not one: `prices` above already prices this reader's own purchases, and carrying both would put two answers to \"what does this cost\" on one document.",
+        "not": {
+          "required": [
+            "active_prices"
+          ]
+        },
         "properties": {
           "aedyn": {
             "$ref": "#/$defs/hidden_zone"

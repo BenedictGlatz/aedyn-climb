@@ -128,15 +128,21 @@ func _show_observation(seat: int, contents: Variant, state: Dictionary) -> void:
 		_place(pad, inst, seat).set_dimmed(not offered)
 
 
-## What this seat would pay for a slot, or -1 for a slot with no price.
+## What the reader of this document would pay for a slot, or -1 for a slot with no price.
 ##
-## Read off `state.prices` (protocol 2.4), never worked out here. Since Q33 the cross-buy
-## surcharge is waived for a card of your own faction, so the number on the card and the number
-## you pay are different questions and which applies is a rule -- the client showing printed cost
-## plus one would be restating it in GDScript (CLAUDE.md hard rule 1). A god document carries no
-## prices at all, because it has no buyer.
+## Read off the state (protocol 2.4), never worked out here. Since Q33 the cross-buy surcharge is
+## waived for a card of your own faction, so the number on the card and the number you pay are
+## different questions and which applies is a rule -- the client showing printed cost plus one
+## would be restating it in GDScript (CLAUDE.md hard rule 1).
+##
+## **Which field holds the answer depends on who is reading.** A player's view carries `prices`,
+## meaning what THEY pay. A replay frame is a god document and carries none, because a watcher is
+## nobody's purse -- it carries `active_prices` instead (protocol 2.10), what the player now to
+## move would pay. Falling back to it is the whole reason a recorded Observation shows numbers at
+## all; before 2.10 every price in a replay was blank. Still not a rule being made here: both
+## fields are the engine's arithmetic and this picks whichever one the document brought.
 static func _price(state: Dictionary, row: int, slot: int) -> int:
-	var prices: Variant = state.get("prices")
+	var prices: Variant = state.get("prices", state.get("active_prices"))
 	if not (prices is Array) or row >= (prices as Array).size():
 		return -1
 	var of_row: Variant = prices[row]
