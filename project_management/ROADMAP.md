@@ -2750,6 +2750,13 @@ that nothing is being missed on the other side.
       wired into the seat that PLAYS and not the one that LABELS, so `clone_greedy` would have
       cloned a 41% teacher while the same code played at 60.3%. Fixed before the run, not after
       it -- which is the only reason it is a footnote here rather than a wasted night.
+
+      **Run on 2026-09-09, twice, and it did not work.** A network cloned from scratch on search
+      labels wins **28.1%** against greedy (`search-clone-0909`) and **28.4%** with `--oversample 1`
+      (`clone-oversample1-0909`), 1440 games each. The plain `phase7` checkpoint scores 44.4% against
+      the same greedy and 60.3% when it searches. So the eightfold repetition of decisive rows was
+      not the cause: removing it moved the result by 0.3 points. Both clones match the teacher on
+      only 35-38% of the decisions its margin calls decisive.
 - [ ] **Decide what the search default should be, once the critic can carry it.** Today the choice
       is between winning and finishing and the committed default picks neither well. Do not settle
       this by taste while the evaluator is the binding constraint.
