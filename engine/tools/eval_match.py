@@ -28,6 +28,7 @@ from aedyn_climb.analysis import (exposure as exposure_probe,  # noqa: E402
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
 from aedyn_climb.rl import checkpoint  # noqa: E402
 from aedyn_climb.rl.env import Match  # noqa: E402
+from aedyn_climb.rl.move_filter import play_mask  # noqa: E402
 from aedyn_climb.rl.policies import BotOpponent, ModelOpponent, RandomIndexOpponent  # noqa: E402
 
 #: What each probe is called on the wire and on the command line, and how to make one.
@@ -97,7 +98,8 @@ def make_opponent(spec: str, seed: int, device: str):
 
 
 def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
-             deterministic: bool = True, probes: tuple[str, ...] = (), searcher=None) -> dict:
+             deterministic: bool = True, probes: tuple[str, ...] = (), searcher=None,
+             block_waste: bool = False) -> dict:
     """One match: the agent in `agent_seat`, the opponent in the other.
 
     **Deterministic by default, and it has to match how the opponent plays.** `ModelOpponent`
@@ -112,8 +114,6 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     handed to the opponent for nothing. The first three cost `apply` calls -- `lethal` about 3.5%
     of a run and `reach` about 1.2%, measured -- and `feeding` costs nothing at all.
     """
-    import numpy as np
-
     from aedyn_climb.rl import networks
 
     encode = networks.encoder_for_model(model).encode
@@ -136,7 +136,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
                 watchers.watch(position, offers, match.log[before])
             continue
         vector = encode(match.view(player))
-        mask = np.array(match.mask(), dtype=bool)
+        mask = play_mask(match, block_waste)
         index, _ = model.predict(vector, action_masks=mask, deterministic=deterministic)
         if watchers:
             # Before stepping, and against the same cached offer table the mask was built
@@ -160,16 +160,20 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     return record
 
 
-def init_worker(model_path: str, device: str, search: dict | None = None) -> None:
+def init_worker(model_path: str, device: str, search: dict | None = None,
+                block_waste: bool = False) -> None:
     checkpoint.single_threaded()
     _WORKER["model"] = checkpoint.load_for_play(model_path, device)
     _WORKER["device"] = device
     _WORKER["search"] = search
+    _WORKER["block_waste"] = block_waste
 
 
-def set_worker(model, device: str, search: dict | None = None) -> None:
+def set_worker(model, device: str, search: dict | None = None,
+               block_waste: bool = False) -> None:
     """The single-process path, where there is no pool to initialise."""
     _WORKER["model"], _WORKER["device"], _WORKER["search"] = model, device, search
+    _WORKER["block_waste"] = block_waste
 
 
 def make_searcher(model, device: str):
@@ -210,7 +214,8 @@ def play_job(job: tuple) -> dict:
     try:
         record = play_one(_WORKER["model"], opponent, setup, seat, device,
                           deterministic=deterministic, probes=tuple(probes),
-                          searcher=make_searcher(_WORKER["model"], device))
+                          searcher=make_searcher(_WORKER["model"], device),
+                          block_waste=bool(_WORKER.get("block_waste")))
     except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
         return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
                 "agent_seat": seat, "match_id": number,

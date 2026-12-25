@@ -96,7 +96,8 @@ def run(args: argparse.Namespace) -> int:
         notes=args.notes,
         config={"games": args.games, "model": str(args.model), "opponent": args.opponent,
                 "swap_seats": args.swap_seats, "deterministic": args.deterministic,
-                "parent_run": manifest.get("run_id")})
+                "parent_run": manifest.get("run_id"),
+                "block_wasted_feeds": args.block_wasted_feeds})
 
     # One tuple rather than a flag per probe on every job. See `eval_match.PROBES`: the point of
     # the registry is that adding a probe is a flag here and nothing else.
@@ -125,7 +126,8 @@ def run(args: argparse.Namespace) -> int:
                        "keep_policy_line": args.keep_policy_line}
         print(f"agent plans its turns: width {args.search_width}, expand {args.search_expand}, "
               f"leaves by {args.search_value_net or 'the checkpoint value head'}", file=sys.stderr)
-    for record in _results(jobs, args.jobs, str(args.model), args.device, model, search_spec):
+    for record in _results(jobs, args.jobs, str(args.model), args.device, model, search_spec,
+                           args.block_wasted_feeds):
         records.append(record)
         seat = record["agent_seat"]
         if record["outcome"] == "crash":
@@ -167,15 +169,16 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _results(jobs, workers: int, model_path: str, device: str, model, search=None):
+def _results(jobs, workers: int, model_path: str, device: str, model, search=None,
+             block_waste: bool = False):
     if workers == 1:
-        set_worker(model, device, search)
+        set_worker(model, device, search, block_waste)
         yield from (play_job(job) for job in jobs)
         return
     from concurrent.futures import ProcessPoolExecutor
 
     with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
-                             initargs=(model_path, device, search)) as pool:
+                             initargs=(model_path, device, search, block_waste)) as pool:
         yield from pool.map(play_job, jobs, chunksize=2)
 
 
@@ -217,6 +220,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-promote-unlocks", dest="promote_unlocks", action="store_false",
                         help="ABLATION ONLY: restore the pre-fix cut, which drops the one move "
                              "that creates a strike because the policy ranks it low")
+    parser.add_argument("--block-wasted-feeds", action="store_true", default=False,
+                        help="the AGENT never feeds a Root-only Fruit to an enemy card when its "
+                             "own card could eat it. A different player from the plain "
+                             "checkpoint, so say so on anything quoted from it. Not with --search")
     parser.add_argument("--seed", type=int, default=500_000)
     parser.add_argument("--device", default="cpu",
                         help="cpu is faster here: batch-of-one inference in many workers beats "
@@ -245,6 +252,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-feeding", dest="feeding", action="store_false")
     parser.add_argument("--progress-every", type=int, default=50)
     args = parser.parse_args(argv)
+    if args.search and args.block_wasted_feeds:
+        parser.error("--block-wasted-feeds does nothing to a searching agent yet")
     if args.trust is None:
         from aedyn_climb.rl.search_policy import TRUST
 
