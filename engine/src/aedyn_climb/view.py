@@ -14,10 +14,10 @@ instances themselves are dropped from the map too.
 
 from __future__ import annotations
 
-import copy
 from typing import Any
 
 from . import cards, effective, market, state as st
+from .copying import copy_state
 
 State = dict[str, Any]
 
@@ -26,7 +26,7 @@ def view(state: State, player: int) -> State:
     """The state as `player` may be shown it. The result validates against the same schema, with
     the perspective conditionals doing the checking -- a leaking view fails validation rather
     than failing review."""
-    seen = copy.deepcopy(state)
+    seen = copy_state(state)
     seen["perspective"] = player
     seen["prices"] = _prices(state, player)
     _add_effective(state, seen)
@@ -129,7 +129,7 @@ def spectate(state: State) -> State:
     do itself (hard rule 1). Omitting it would hide from a spectator something both players can
     read off the table in front of them.
     """
-    seen = copy.deepcopy(state)
+    seen = copy_state(state)
     seen["active_prices"] = _prices(state, state["active_player"])
     _add_effective(state, seen)
     return seen

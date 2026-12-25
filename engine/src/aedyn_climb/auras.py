@@ -18,6 +18,7 @@ today and the alternative, a fixpoint, would be machinery for a card that does n
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Any, Iterator
 
 from . import cards, state as st
@@ -34,6 +35,33 @@ _AURA_ATOMS = frozenset({
 })
 
 
+#: One printed effect and its atoms of the kind asked about.
+_Printed = tuple[dict[str, Any], tuple[dict[str, Any], ...]]
+
+
+@lru_cache(maxsize=None)
+def _printed_auras(atom_effect: str) -> dict[str, tuple[_Printed, ...]]:
+    """Which card types print a PERMANENT effect with this kind of atom: `{card id: effects}`.
+
+    Cached because it is a fact about the card SET, which never changes during a run. What does
+    change -- whether the card is on the field and its condition holds -- is still asked on every
+    read. Only a handful of types are in any of these tables, so looking here first is what saves
+    reading the effects of the whole field again for every single stat.
+    """
+    table: dict[str, tuple[_Printed, ...]] = {}
+    for card in cards.card_index():
+        printed = []
+        for effect in card["effects"]:
+            if effect["trigger"] != "PERMANENT":
+                continue
+            atoms = tuple(a for a in effect["atoms"] if a["effect"] == atom_effect)
+            if atoms:
+                printed.append((effect, atoms))
+        if printed:
+            table[card["id"]] = tuple(printed)
+    return table
+
+
 def of_kind(state: State, atom_effect: str, shallow: bool) -> Iterator[tuple[str, dict[str, Any]]]:
     """Every live aura atom of one kind, as `(owning instance, atom)`.
 
@@ -45,13 +73,14 @@ def of_kind(state: State, atom_effect: str, shallow: bool) -> Iterator[tuple[str
         return
     from . import queries  # deferred: queries reads effective stats for `stat_of`
 
-    for iid, _inst in list(st.field(state)):
-        for effect in cards.effects(st.card_id(state, iid)):
-            if effect["trigger"] != "PERMANENT":
-                continue
-            atoms = [a for a in effect["atoms"] if a["effect"] == atom_effect]
-            if not atoms:
-                continue
+    # Listed up front, so a caller that changes the field mid-iteration cannot disturb this.
+    table = _printed_auras(atom_effect)
+    if not table:
+        return
+    owners = [iid for iid, inst in state["instances"].items()
+              if inst["card_id"] in table and inst["zone"] == "field"]
+    for iid in owners:
+        for effect, atoms in table[st.card_id(state, iid)]:
             context = Context(state=state, source=iid,
                               resolver=st.controlled_by(state, iid)).shallowly()
             if not queries.condition_holds(effect["condition"], context):

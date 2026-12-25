@@ -14,6 +14,7 @@ So a PERMANENT `GRANT_KEYWORD` never becomes a modifier, and an `END_OF_TURN` on
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Any, Iterator
 
 from . import auras, board, cards, registry, shapes, state as st
@@ -55,13 +56,15 @@ def has_keyword(state: State, iid: str, keyword: str, *, shallow: bool = False) 
     return keyword in keywords(state, iid, shallow=shallow)
 
 
-def _implied_by_effects(card_id: str) -> set[str]:
-    return {
+@lru_cache(maxsize=None)
+def _implied_by_effects(card_id: str) -> frozenset[str]:
+    """Cached and therefore frozen: it depends only on what the card prints."""
+    return frozenset({
         keyword
         for effect in cards.effects(card_id)
         for keyword in [_keyword_for_trigger(effect["trigger"])]
         if keyword is not None
-    }
+    })
 
 
 def _keyword_for_trigger(trigger: str) -> str | None:
