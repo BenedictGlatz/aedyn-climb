@@ -49,3 +49,25 @@ def test_grouped_games_match_separate_ones_step_for_step() -> None:
     finally:
         grouped.close()
         plain.close()
+
+
+def test_games_in_one_process_keep_different_past_selves(tmp_path) -> None:
+    """Games in one process share a pool and each reports the same new checkpoint. It must count
+    once: counted per game, the newest version filled every place and pushed the older ones out."""
+    from aedyn_climb.rl import networks
+    from aedyn_climb.rl.policies import baseline_pool
+    from sb3_contrib import MaskablePPO
+
+    pool = baseline_pool(1, names=("greedy",), max_checkpoints=2)
+    factory = make_env(PAIRS, pool=pool, encoder="cards")
+    policy, kwargs = networks.policy_for("cards")
+    model = MaskablePPO(policy, DummyVecEnv([factory]), policy_kwargs=kwargs, device="cpu",
+                        n_steps=8, batch_size=8)
+    grouped = GroupedVecEnv([factory] * 4, workers=2)
+    try:
+        for step in (1, 2, 3):
+            model.save(tmp_path / f"step_{step}.zip")
+            names = grouped.env_method("add_pool_checkpoint", str(tmp_path / f"step_{step}.zip"))
+        assert names == ["greedy,step_2,step_3"] * 4
+    finally:
+        grouped.close()

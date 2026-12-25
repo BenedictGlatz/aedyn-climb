@@ -158,6 +158,7 @@ class Pool:
         self._baseline_count = len(members)
         self._baseline_share = baseline_share
         self._max_checkpoints = max_checkpoints
+        self._added: set[str] = set()
         self._rng = random.Random(seed)
 
     def sample(self) -> Opponent:
@@ -183,6 +184,12 @@ class Pool:
         held per worker: twenty-four workers times a 172 MB checkpoint is four gigabytes
         for ONE frozen opponent, so even a cap of two is a serious bill.
         """
+        # Games that share a process share this pool (`grouped_env.py`), and each of them passes
+        # the same checkpoint on. Without this, eight copies of the newest one pushed every older
+        # version out, and the variety the pool exists for was gone.
+        if str(path) in self._added:
+            return
+        self._added.add(str(path))
         model = loader(path)
         name = path.stem
         self._members.append(lambda seed: ModelOpponent(model, name))
