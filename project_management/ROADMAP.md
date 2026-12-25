@@ -2825,7 +2825,8 @@ All rows are plain play, without search, 1440 games each:
 | `league1-small` (2M steps, rollout 128, batch 1024) | `net1-cards-ppo` | 63.6% |
 | `league1-big` (2M steps, rollout 256, batch 4096) | `net1-cards-ppo` | 61.2% |
 | `league2` (9M steps) | `league1-small` | 74.2% |
-| `league3` (1.5M steps, rate 5e-5) | `league2` | **75.8%** |
+| `league3` (1.5M steps, rate 5e-5) | `league2` | 75.8% (79.0% with the feeding filter) |
+| `league4` (9M steps, feeding filter on) | `league3` | **84.4%** with the filter |
 
 - **Greedy is running out as a yardstick.** `league2` scored 73.3% at 5.25M steps and 74.2% at 9M,
   which looks like a standstill. Played directly, the 9M version beats the 5.25M one **61.0%** of
@@ -2840,17 +2841,23 @@ All rows are plain play, without search, 1440 games each:
 
 Open:
 
-- [ ] **Train with the feeding filter on.** The agent gives about ten Provisions a game to an enemy
-      card, which gains it nothing, and longer training made that worse. `rl/move_filter.py` keeps
-      it from choosing those moves, and `eval_agent.py --block-wasted-feeds` switches it on.
-      Measured on `league3` against greedy, on two sets of 1440 paired setups: **75.8% to 80.2%**
-      and **75.8% to 79.0%**. It also buys 5.4 cards a game instead of 4.3, so **use the filter
-      before quoting card statistics from this agent**. So far it only applies to evaluation:
-      training, replays, the search and the Play menu do not use it.
-- [ ] **It rarely moves and then strikes.** On 65.2% of the turns where a move would have put the
-      enemy Harvester in range, `league3` did not take the strike. Not every one of those is a mistake.
+- [x] **Train with the feeding filter on** (`rl/move_filter.py`). Evaluation alone had shown the gain:
+      `league3` went from 75.8% to 80.2% and 79.0% on two sets of 1440 setups, and bought 5.4 cards a
+      game instead of 4.3. `league4` was then trained with it, as were its past selves, and beats
+      `league3` **58.7%** of the time with the filter on for both. The run cannot say how much of
+      that is the filter and how much the 9M extra steps. Evaluate it with
+      `--block-wasted-feeds`; replays, the search and the Play menu do not use the filter.
+- [ ] **Check the first balance numbers of a strong agent.** `league4` against itself, 2,880 games,
+      run `league4-mirror`. One agent's opinion, so confirm before changing a card:
+      - First player wins **58.9%**.
+      - Harvesters spread over 23.3 points: Eery 61.8% down to Dalora 40.2% and Frost 38.5%.
+      - Two Aedyn cards clear the 35-65% band after adjusting for cost: Razorback Boar (70.6%) and
+        Inferno Phoenix (68.7%).
+- [ ] **It rarely moves and then strikes.** On 66.2% of the turns where a move would have put the
+      enemy Harvester in range, `league4` did not take the strike. Not every one of those is a mistake.
 - [ ] **Five or more triggers at once do not fit the action space**, which has room to order four.
-      Such games are abandoned safely in training (three in one night), but the gap is real.
+      Such games are abandoned safely in training (three in one night) and count as
+      crashes in evaluation, but the gap is real.
 
 #### Margin-weight and oversample sweep, unspent
 
