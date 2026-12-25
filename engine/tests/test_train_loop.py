@@ -30,7 +30,8 @@ import train
 def _args(tmp_path, **overrides) -> argparse.Namespace:
     """The real defaults, shrunk. Anything not overridden is what a real run uses."""
     base = dict(
-        run="smoke", steps=512, workers=0, envs=2, bag="7/3", start_from=None, baselines=["greedy"],
+        run="smoke", steps=512, workers=0, envs=2, bag="7/3", start_from=None,
+        baselines=["greedy"],
         baseline_share=0.5, pool_checkpoints=0, snapshot_every=256, seed=1, rollout=64,
         batch=64, lr=1e-4, lr_schedule="linear", gamma=0.99, entropy=0.01, n_epochs=2,
         target_kl=0.02, device="cpu", progress=False, network="planes",

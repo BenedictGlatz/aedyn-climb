@@ -141,7 +141,8 @@ def run(args: argparse.Namespace) -> int:
     # 11.3M steps.
     config = {
         "network": networks.network_of(model),
-        "steps": args.steps, "envs": args.envs, "workers": args.workers, "bag": args.bag, "seed": args.seed,
+        "steps": args.steps, "envs": args.envs, "workers": args.workers,
+        "bag": args.bag, "seed": args.seed,
         "rollout": model.n_steps, "batch": model.batch_size,
         "lr": args.lr, "lr_schedule": args.lr_schedule,
         "gamma": model.gamma, "entropy": model.ent_coef, "n_epochs": model.n_epochs,
