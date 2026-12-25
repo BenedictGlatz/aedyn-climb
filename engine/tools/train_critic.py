@@ -26,7 +26,6 @@ which is noise for a ranking. `gamma` belongs to a return, not to a static evalu
 from __future__ import annotations
 
 import argparse
-import random
 import sys
 import time
 from pathlib import Path
@@ -35,129 +34,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from aedyn_climb import bots, game, setup as game_setup  # noqa: E402
 from aedyn_climb.rl import manifest, value_net  # noqa: E402
-
-TURN_CAP = 200
-ACTION_CAP = 20_000
-
-
-def collect_game(job: tuple) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """One game as (observations, labels, turns). float16 to keep a big run in memory.
-
-    8,349 floats per row is what makes storage the binding constraint rather than compute: at
-    float32 a quarter of a million rows is 8 GB. Halved here and widened again per batch, which
-    costs nothing a gradient can notice.
-    """
-    seed, pair, policy, stride, scalars = job
-    state = game.new_game(seed, tuple(pair), seed % 2, None)
-    make = bots.POLICIES[policy]
-    seats = (make(seed * 2), make(seed * 2 + 1))
-    rows: list[np.ndarray] = []
-    seat_of: list[int] = []
-    turns: list[int] = []
-    ply = actions = 0
-
-    while state["winner"] is None and state["turn"] <= TURN_CAP and actions < ACTION_CAP:
-        offers = game.legal_actions(state)
-        if not offers:
-            break
-        player = offers[0]["player"]
-        if ply % stride == 0:
-            # Both seats, so the off-turn case a beam leaf lands in is in the data rather than
-            # extrapolated to. The two rows are different views, not one row counted twice.
-            for seat in (0, 1):
-                rows.append(value_net.encode(game.view(state, seat),
-                                             scalars).astype(np.float16))
-                seat_of.append(seat)
-                turns.append(state["turn"])
-        state = game.apply(state, seats[player](game.view(state, player), offers, player),
-                           check=False)
-        ply += 1
-        actions += 1
-
-    if state["winner"] is None or not rows:
-        return None  # an unfinished game has no label worth attaching
-    winner = state["winner"]
-    labels = np.array([1.0 if seat == winner else -1.0 for seat in seat_of], dtype=np.float32)
-    return np.stack(rows), labels, np.array(turns, dtype=np.int16)
-
-
-#: Rows a game can contribute before the store refuses more. Measured at ~108 at stride 4 with
-#: both seats recorded, so this is generous by three times -- it exists to size a file, not to cap
-#: a game, and a run that overflows it loses the tail of its last games rather than crashing.
-ROWS_PER_GAME = 320
-
-
-def collect(games: int, seed: int, policy: str, stride: int, jobs: int, scalars: bool,
-            scratch: Path | None = None):
-    """Play the games and stack the rows.
-
-    **`scratch` is what makes a big run possible at all.** A row is 8,349 float16s, so a million
-    positions is 17 GB and the concatenation briefly needs twice that -- past this machine before
-    the interesting sizes start. With a path, the rows go into a `np.memmap` instead and RAM holds
-    only the labels. The same trade `clone_greedy --memmap` makes, for the same reason.
-    """
-    rng = random.Random(seed)
-    harvesters = game_setup.playable_harvesters()
-    todo = [(seed + n, [rng.choice(harvesters), rng.choice(harvesters)], policy, stride,
-             scalars) for n in range(games)]
-
-    # **Streamed into the store, not collected and then written.** The first version of this
-    # gathered every game's rows into a list and only afterwards copied them to the memmap, which
-    # meant peak RAM was the whole dataset either way -- the file bought nothing and a 20,000-game
-    # run walked the machine down to 1 GB free. Rows now go to disk as each game returns, and RAM
-    # holds only the labels.
-    store = None
-    if scratch is not None:
-        scratch.parent.mkdir(parents=True, exist_ok=True)
-        width = value_net.input_size(scalars)
-        store = np.memmap(scratch, dtype=np.float16, mode="w+",
-                          shape=(games * ROWS_PER_GAME, width))
-
-    rows: list[np.ndarray] = []
-    labels: list[np.ndarray] = []
-    stages: list[np.ndarray] = []
-    owners: list[np.ndarray] = []
-    at = 0
-    kept_games = 0
-
-    pool = None
-    if jobs == 1:
-        stream = (collect_game(job) for job in todo)
-    else:
-        from concurrent.futures import ProcessPoolExecutor
-
-        pool = ProcessPoolExecutor(max_workers=jobs)
-        stream = pool.map(collect_game, todo, chunksize=2)
-    try:
-        for result in stream:
-            if result is None:
-                continue
-            block, label, turn = result
-            if store is not None:
-                if at + len(label) > len(store):
-                    print("  store full; stopping collection early", file=sys.stderr)
-                    break
-                store[at:at + len(label)] = block
-            else:
-                rows.append(block)
-            labels.append(label)
-            stages.append(turn)
-            owners.append(np.full(len(label), kept_games, dtype=np.int32))
-            at += len(label)
-            kept_games += 1
-    finally:
-        if pool is not None:
-            pool.shutdown()
-
-    y = np.concatenate(labels)
-    turns = np.concatenate(stages)
-    owner = np.concatenate(owners)
-    if store is None:
-        return np.concatenate(rows), y, turns, owner
-    store.flush()
-    return store[:at], y, turns, owner
+from aedyn_climb.rl.critic_games import collect  # noqa: E402
 
 
 def auc(scores: np.ndarray, labels: np.ndarray) -> float | None:
@@ -258,7 +136,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--games", type=int, default=400)
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--policy", default="greedy", choices=sorted(bots.POLICIES))
+    parser.add_argument("--policy", default="greedy",
+                        help="who plays the games: a bot's name, or model:<path> for a trained "
+                             "checkpoint. A value net judges the kind of play it was shown, so "
+                             "it should be shown the player it will search for")
     parser.add_argument("--stride", type=int, default=2,
                         help="keep every Nth ply; consecutive plies are near-duplicates")
     parser.add_argument("--holdout", type=float, default=0.15, help="fraction of GAMES held out")
