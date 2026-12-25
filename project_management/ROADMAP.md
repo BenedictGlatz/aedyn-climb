@@ -15,6 +15,27 @@ to fix at the end of its own phase and expensive to fix three phases later.
 
 ---
 
+## Next steps (as of 2026-12-25)
+
+Start here when picking the work up again, and keep this list current.
+
+Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best agent:
+`engine/data/runs/league4/final.zip` (on the owner's PC only), always evaluated with
+`--block-wasted-feeds`.
+
+1. [ ] **Test the starting-player rule (Q78).** The first player wins 58.9%. Try drawing **4 cards
+       instead of 5** in their very first turn, and if that is not enough, 3. Then +1 and +2 Root
+       for the second player as the fallback. One variant at a time, 2,880 games of `league4`
+       against itself each, compared with run `league4-mirror`. The hand is drawn in `turn.py`
+       (`HAND_SIZE`). Keep it switchable until the owner has chosen a rule.
+2. [ ] **Fine-tune the agent on the chosen rule and measure again**, since it only knows the old one.
+3. [ ] **Make room for more than four simultaneous triggers** in the action space. Changing its size
+       affects existing checkpoints, so plan that before step 2's training.
+4. [ ] **Cross-check the balance numbers with `league3`**, then try one card change at a time.
+       Candidates: Razorback Boar from cost 3 to 4, Inferno Phoenix, Eery, Frost, Dalora.
+
+---
+
 ## Phase 0 — Setup `[x]`
 
 - [x] Repo created (private), `.gitignore` per directory

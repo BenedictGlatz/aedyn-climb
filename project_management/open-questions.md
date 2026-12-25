@@ -18,7 +18,7 @@ numbers ascend within a group but not across the file.
 | A. Effect model | *(none — all answered in 1b)* | Nothing. 1c models the answers. |
 | B. Import | *(none — all answered)* | Nothing. Every 1d stub is modelled. |
 | C. Engine rules | *(none — all answered)* | Nothing. Q56 – Q58 closed as the engine met them. |
-| D. Balance | Q26 – Q27, Q33 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
+| D. Balance | Q26 – Q27, Q33, Q78 | **Phase 7**, moved there from Phase 4: each needs an agent that chooses, which is Phase 6's output. |
 | E. Housekeeping | *(none — Q54 answered in Phase 4)* | Nothing. |
 | F. RL output | *(none — Q61 and Q62 answered in Phase 5 step 16)* | Nothing. The contracts are in `shared/protocol/action_index.json` and `results.db`. |
 | G. Engine rules, from Phase 6 | *(none — all answered)* | Nothing. Q63 – Q68 are all closed; Q68 added a rules fingerprint beside the card one, so a rules change can no longer leave two incomparable runs looking comparable. |
@@ -190,6 +190,22 @@ so they wait for Phase 6's agent and are answered in Phase 7 against the Phase 4
       Non-economic alternatives, if the discount does warp: give each Harvester a faction-keyed
       ability instead (a Water Harvester's cards Swim, a Mountain Harvester's summon range is
       wider), which makes the colour matter without touching the Root economy at all.
+
+- [ ] **Q78 — should the first player draw fewer cards in their first turn?**
+
+The first player wins **58.9%** (`league4` against itself, 2,880 games, about +-2 points), and no
+rule makes up for going first: both players draw 5 cards every turn.
+
+**Recommendation: 4 cards instead of 5 in the first player's very first turn, or 3 if that is not
+enough.** It slows the lead where it starts, is one sentence at setup, and leaves nothing to
+remember afterwards. Side effect: that player goes through their 10-card bag slightly out of step.
+
+* **+1 or +2 Root for the second player's first turn** is the fallback. The bag stays in step, but
+  it may allow strong purchases too early.
+* **No attack in the first player's first turn** may do little, if hardly anyone attacks then.
+* **More HP for the second player** is finely adjustable but contradicts the printed number.
+
+Take the simplest rule that lands between 48% and 52%. Not measured yet.
 
 ---
 
