@@ -33,6 +33,7 @@ from aedyn_climb import cards, setup as game_setup  # noqa: E402
 from aedyn_climb.rl import manifest, networks  # noqa: E402
 from aedyn_climb.rl.checkpoint import load_for_play  # noqa: E402
 from aedyn_climb.rl.gym_env import make_env  # noqa: E402
+from aedyn_climb.rl.learning_rate import ConstantRate, rate_at  # noqa: E402
 from aedyn_climb.rl.policies import DEFAULT_BASELINES, baseline_pool  # noqa: E402
 
 RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
@@ -65,7 +66,9 @@ def bag_counts(ratio: str) -> dict[str, int] | None:
 
 def build(args: argparse.Namespace):
     from sb3_contrib import MaskablePPO
-    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+    from stable_baselines3.common.vec_env import DummyVecEnv
+
+    from aedyn_climb.rl.grouped_env import GroupedVecEnv
 
     counts = bag_counts(args.bag)
     pool = baseline_pool(args.seed, baseline_share=args.baseline_share,
@@ -75,11 +78,15 @@ def build(args: argparse.Namespace):
                else networks.encoder_for_network(args.network))
     factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed,
                        encoder=encoder.name)
-    maker = SubprocVecEnv if args.envs > 1 else DummyVecEnv
-    envs = maker([factory for _ in range(max(args.envs, 1))])
+    factories = [factory for _ in range(max(args.envs, 1))]
+    envs = (GroupedVecEnv(factories, args.workers or args.envs) if args.envs > 1
+            else DummyVecEnv(factories))
 
     if args.start_from:
-        model = MaskablePPO.load(args.start_from, env=envs, device=args.device)
+        # Rollout and batch are passed here because they size the buffer `load` builds, so
+        # `_apply_hyperparameters` would be too late for them.
+        model = MaskablePPO.load(args.start_from, env=envs, device=args.device,
+                                 n_steps=args.rollout, batch_size=args.batch)
         model.set_env(envs)
         # `load` does not carry the logging destination, so every fine-tune ran blind until this
         # was noticed -- and a fine-tune is exactly the run whose curve you want, because it is
@@ -98,44 +105,6 @@ def build(args: argparse.Namespace):
             tensorboard_log=str(RUNS_DIR / args.run / "tb"),
         )
     return model, envs, pool, counts
-
-
-class ConstantRate:
-    """A learning rate SB3 can call and `model.save()` can pickle.
-
-    It exists because a lambda closing over the model cannot be saved. `save()` cloudpickles the
-    algorithm's `__dict__`, `lr_schedule` is in it, a closure over `model` drags in `model.env`,
-    and a `SubprocVecEnv` holds multiprocessing handles -- so the first checkpoint dies with
-    "Pickling an AuthenticationString object is disallowed". That is not a hypothetical: it killed
-    a ten-million-step run forty minutes in, at the first save, having trained perfectly until
-    then. A module-level class pickles by reference and carries only a float.
-    """
-
-    def __init__(self, value: float) -> None:
-        self.value = value
-
-    def __call__(self, _progress_remaining: float) -> float:
-        return self.value
-
-
-def rate_at(args: argparse.Namespace, done: int) -> float:
-    """The learning rate `done` steps into the run.
-
-    **Decayed against the whole budget, which SB3 cannot do for us here.** `run()` calls `learn()`
-    once per snapshot interval so it can freeze a checkpoint in between, and SB3 measures progress
-    within each call -- with `reset_num_timesteps=False` it sets that call's total to
-    `already_done + this_chunk`. A "linear" schedule therefore sawtooths: the first million falls
-    to zero, the second starts at half, the tenth starts at a tenth and decays to nothing. Caught
-    at 1.4M steps reading 3.2e-5 where a real decay gives 8.6e-5.
-
-    So the rate is computed here and installed fresh before each chunk: piecewise constant across
-    the run, one step per snapshot interval, which is close enough to linear and picklable.
-    Floored at 5% rather than 0, because a run whose last stretch sits at exactly zero is burning
-    the GPU.
-    """
-    if args.lr_schedule == "constant":
-        return args.lr
-    return args.lr * max(0.05, 1.0 - done / max(args.steps, 1))
 
 
 def _apply_hyperparameters(model, args: argparse.Namespace) -> None:
@@ -172,8 +141,8 @@ def run(args: argparse.Namespace) -> int:
     # 11.3M steps.
     config = {
         "network": networks.network_of(model),
-        "steps": args.steps, "envs": args.envs, "bag": args.bag, "seed": args.seed,
-        "rollout": args.rollout, "batch": args.batch,
+        "steps": args.steps, "envs": args.envs, "workers": args.workers, "bag": args.bag, "seed": args.seed,
+        "rollout": model.n_steps, "batch": model.batch_size,
         "lr": args.lr, "lr_schedule": args.lr_schedule,
         "gamma": model.gamma, "entropy": model.ent_coef, "n_epochs": model.n_epochs,
         "target_kl": model.target_kl, "device": args.device,
@@ -246,6 +215,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steps", type=int, default=2_000_000)
     parser.add_argument("--envs", type=int, default=12,
                         help="parallel games; throughput is engine-bound, so this is the knob")
+    parser.add_argument("--workers", type=int, default=0,
+                        help="processes to share those games between; 0 means one each. Each "
+                             "costs about 1.4 GB, so more games than workers saves memory")
     parser.add_argument("--bag", default="7/3",
                         help="fruits/creatures, held FIXED for the run; 'default' for the "
                              "engine's own")
