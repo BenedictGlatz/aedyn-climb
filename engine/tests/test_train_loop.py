@@ -35,6 +35,7 @@ def _args(tmp_path, **overrides) -> argparse.Namespace:
         baseline_share=0.5, pool_checkpoints=0, snapshot_every=256, seed=1, rollout=64,
         batch=64, lr=1e-4, lr_schedule="linear", gamma=0.99, entropy=0.01, n_epochs=2,
         target_kl=0.02, device="cpu", progress=False, network="planes",
+        block_wasted_feeds=False,
     )
     base.update(overrides)
     return argparse.Namespace(**base)

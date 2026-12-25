@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
+
 import boards
 from aedyn_climb import legal, state as st
 from aedyn_climb.bots.match import MatchSetup
-from aedyn_climb.rl import move_filter
+from aedyn_climb.rl import move_filter, policies
 from aedyn_climb.rl.env import Match
+from aedyn_climb.rl.gym_env import AedynEnv
+from aedyn_climb.rl.policies import baseline_pool
 
 PLAIN = "provisions_valley"  # Root and nothing else
 AIMED = "vortex_bloom"  # acts on whoever eats it
@@ -46,3 +51,29 @@ def test_the_mask_loses_exactly_the_wasted_feeds_and_only_when_asked() -> None:
         seen += len(wasted)
         match.step(int(blocked.nonzero()[0][0]))
     assert seen, "the game never offered a wasted feed, so this proved nothing"
+
+
+def test_the_training_environment_hides_the_wasted_feeds_from_the_learner() -> None:
+    env = AedynEnv([("bronn", "doralu")], pool=baseline_pool(0, names=("greedy",)), seed=5,
+                   block_waste=True)
+    env.reset(seed=5)
+    seen = 0
+    for _ in range(60):
+        mask = env.action_masks()
+        wasted = move_filter.wasted_feeds(env.match.state, env.match.legal())
+        assert mask.sum() == len(env.match.indices()) - len(wasted)
+        seen += len(wasted)
+        _, _, terminated, truncated, _ = env.step(int(mask.nonzero()[0][0]))
+        if terminated or truncated:
+            env.reset()
+    assert seen, "the learner was never offered a wasted feed, so this proved nothing"
+
+
+def test_past_selves_play_by_the_same_filter(monkeypatch) -> None:
+    """Otherwise the learner would train against a weaker habit it no longer has."""
+    monkeypatch.setattr(policies.networks, "encoder_for_model",
+                        lambda model: SimpleNamespace(encode=None))
+    pool = baseline_pool(0, baseline_share=0.0, block_waste=True)
+    pool.add_checkpoint(Path("old.zip"), lambda path: object())
+
+    assert pool.sample()._block_waste

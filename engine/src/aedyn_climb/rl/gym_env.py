@@ -38,6 +38,7 @@ from . import action_index as ai
 from . import networks
 from .action_index import Unencodable
 from .env import Match, Stalled
+from .move_filter import play_mask
 from .policies import Pool, baseline_pool
 
 State = dict[str, Any]
@@ -62,7 +63,8 @@ class AedynEnv(gym.Env):
 
     def __init__(self, harvesters: list[tuple[str, str]], *, pool: Pool | None = None,
                  bag_counts: dict[str, int] | None = None, seed: int = 0,
-                 turn_cap: int = TURN_CAP, encoder: str = "planes") -> None:
+                 turn_cap: int = TURN_CAP, encoder: str = "planes",
+                 block_waste: bool = False) -> None:
         super().__init__()
         if not harvesters:
             raise ValueError("no Harvester pairs to play")
@@ -70,6 +72,8 @@ class AedynEnv(gym.Env):
         self._pool = pool if pool is not None else baseline_pool(seed)
         self._bag_counts = bag_counts
         self._turn_cap = turn_cap
+        # Keeps the learner from choosing moves that cannot be right; see `move_filter.py`.
+        self._block_waste = block_waste
         # The LEARNER's encoder. An opponent checkpoint brings its own, so a new network can train
         # against an old one. Passed by name because this is pickled into every worker.
         self._encoder = networks.encoder_named(encoder)
@@ -180,7 +184,7 @@ class AedynEnv(gym.Env):
         if match is None or match.over or self._broken:
             return np.zeros(ai.space_size(), dtype=bool)
         try:
-            return np.array(match.mask(), dtype=bool)
+            return play_mask(match, self._block_waste)
         except Unencodable as error:
             self._encoding_failed(error)
             return np.zeros(ai.space_size(), dtype=bool)

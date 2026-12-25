@@ -26,6 +26,7 @@ import numpy as np
 from ..bots import POLICIES
 from . import networks
 from .env import Match
+from .move_filter import play_mask
 
 
 class Opponent(Protocol):
@@ -54,16 +55,18 @@ class ModelOpponent:
     """A frozen checkpoint. Deterministic by default, because a pool member that wanders is a
     moving target rather than a fixed opponent to measure against."""
 
-    def __init__(self, model: Any, name: str, deterministic: bool = True) -> None:
+    def __init__(self, model: Any, name: str, deterministic: bool = True,
+                 block_waste: bool = False) -> None:
         self.name = name
         self._model = model
         self._deterministic = deterministic
+        self._block_waste = block_waste
         self._encode = networks.encoder_for_model(model).encode
 
     def act(self, match: Match) -> None:
         player = match.player_to_act()
         vector = self._encode(match.view(player))
-        mask = np.array(match.mask(), dtype=bool)
+        mask = play_mask(match, self._block_waste)
         index, _ = self._model.predict(vector, action_masks=mask,
                                        deterministic=self._deterministic)
         match.step(int(index))
@@ -151,13 +154,15 @@ class Pool:
     """
 
     def __init__(self, members: list[Callable[[int], Opponent]], seed: int = 0,
-                 baseline_share: float = 0.5, max_checkpoints: int = 0) -> None:
+                 baseline_share: float = 0.5, max_checkpoints: int = 0,
+                 block_waste: bool = False) -> None:
         if not members:
             raise ValueError("an empty pool leaves nobody in the other seat")
         self._members = members
         self._baseline_count = len(members)
         self._baseline_share = baseline_share
         self._max_checkpoints = max_checkpoints
+        self._block_waste = block_waste  # past selves play by the learner's own filter
         self._added: set[str] = set()
         self._rng = random.Random(seed)
 
@@ -192,7 +197,8 @@ class Pool:
         self._added.add(str(path))
         model = loader(path)
         name = path.stem
-        self._members.append(lambda seed: ModelOpponent(model, name))
+        self._members.append(
+            lambda seed: ModelOpponent(model, name, block_waste=self._block_waste))
         if self._max_checkpoints:
             excess = len(self._members) - self._baseline_count - self._max_checkpoints
             if excess > 0:
@@ -212,7 +218,7 @@ DEFAULT_BASELINES = ("random", "greedy")
 
 def baseline_pool(seed: int = 0, baseline_share: float = 0.5,
                   names: tuple[str, ...] | list[str] = DEFAULT_BASELINES,
-                  max_checkpoints: int = 0) -> Pool:
+                  max_checkpoints: int = 0, block_waste: bool = False) -> Pool:
     """Where a run starts: the published Phase 4 bots, or a chosen subset of them.
 
     Random finds nothing about play and everything about legality; greedy is the bot
@@ -230,4 +236,5 @@ def baseline_pool(seed: int = 0, baseline_share: float = 0.5,
     if not names:
         raise ValueError("a pool needs at least one baseline; nobody would be in the other seat")
     return Pool([(lambda s, n=name: BotOpponent(n, s)) for name in names],
-                seed=seed, baseline_share=baseline_share, max_checkpoints=max_checkpoints)
+                seed=seed, baseline_share=baseline_share, max_checkpoints=max_checkpoints,
+                block_waste=block_waste)

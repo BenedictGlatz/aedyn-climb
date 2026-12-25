@@ -87,11 +87,12 @@ class Watchers:
         return {name: probe.summary() for name, probe in self._probes.items()}
 
 
-def make_opponent(spec: str, seed: int, device: str):
+def make_opponent(spec: str, seed: int, device: str, block_waste: bool = False):
     """`random`, `greedy`, `random-index`, or `model:<path>`."""
     if spec.startswith("model:"):
         path = Path(spec.split(":", 1)[1])
-        return ModelOpponent(checkpoint.load_for_play(path, device), path.stem)
+        return ModelOpponent(checkpoint.load_for_play(path, device), path.stem,
+                             block_waste=block_waste)
     if spec == "random-index":
         return RandomIndexOpponent(seed)
     return BotOpponent(spec, seed)
@@ -210,12 +211,13 @@ def play_job(job: tuple) -> dict:
     setup = MatchSetup(seed=seed, harvesters=tuple(pair), starting_player=0,
                        bags=None if bags is None else tuple(list(b) for b in bags))
     device = str(_WORKER["device"])
-    opponent = make_opponent(opponent_spec, opponent_seed, device)
+    block_waste = bool(_WORKER.get("block_waste"))
+    opponent = make_opponent(opponent_spec, opponent_seed, device, block_waste)
     try:
         record = play_one(_WORKER["model"], opponent, setup, seat, device,
                           deterministic=deterministic, probes=tuple(probes),
                           searcher=make_searcher(_WORKER["model"], device),
-                          block_waste=bool(_WORKER.get("block_waste")))
+                          block_waste=block_waste)
     except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
         return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
                 "agent_seat": seat, "match_id": number,

@@ -221,9 +221,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="ABLATION ONLY: restore the pre-fix cut, which drops the one move "
                              "that creates a strike because the policy ranks it low")
     parser.add_argument("--block-wasted-feeds", action="store_true", default=False,
-                        help="the AGENT never feeds a Root-only Fruit to an enemy card when its "
-                             "own card could eat it. A different player from the plain "
-                             "checkpoint, so say so on anything quoted from it. Not with --search")
+                        help="no checkpoint at the table, agent or model: opponent, feeds a "
+                             "Root-only Fruit to an enemy card when an own card could eat it. "
+                             "A different player from the plain checkpoint, so say so on "
+                             "anything quoted from it. Not with --search")
     parser.add_argument("--seed", type=int, default=500_000)
     parser.add_argument("--device", default="cpu",
                         help="cpu is faster here: batch-of-one inference in many workers beats "

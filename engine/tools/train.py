@@ -72,12 +72,13 @@ def build(args: argparse.Namespace):
 
     counts = bag_counts(args.bag)
     pool = baseline_pool(args.seed, baseline_share=args.baseline_share,
-                         names=tuple(args.baselines), max_checkpoints=args.pool_checkpoints)
+                         names=tuple(args.baselines), max_checkpoints=args.pool_checkpoints,
+                         block_waste=args.block_wasted_feeds)
     # A fine-tune keeps the network it started with, so the checkpoint decides, not the flag.
     encoder = (networks.encoder_for_model(load_for_play(args.start_from)) if args.start_from
                else networks.encoder_for_network(args.network))
     factory = make_env(ordered_pairs(), pool=pool, bag_counts=counts, seed=args.seed,
-                       encoder=encoder.name)
+                       encoder=encoder.name, block_waste=args.block_wasted_feeds)
     factories = [factory for _ in range(max(args.envs, 1))]
     envs = (GroupedVecEnv(factories, args.workers or args.envs) if args.envs > 1
             else DummyVecEnv(factories))
@@ -154,6 +155,7 @@ def run(args: argparse.Namespace) -> int:
         # earlier manifest claim an eleven-member pool that never existed.
         "pool_at_start": pool.names,
         "bag_counts": counts,
+        "block_wasted_feeds": args.block_wasted_feeds,
     }
     record = manifest.build(run_id=args.run, kind="finetune" if args.start_from else "baseline",
                             config=config, parent=args.start_from,
@@ -260,6 +262,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="stop an update early once the policy has moved this far. The leash "
                              "a fine-tune wants: without one, PPO can lurch far enough in a "
                              "single update to undo what was cloned. ~0.02 is a normal value")
+    parser.add_argument("--block-wasted-feeds", action="store_true", default=False,
+                        help="the learner and its past selves never feed a Root-only Fruit to an "
+                             "enemy card when an own card could eat it; see rl/move_filter.py. "
+                             "Evaluate such a run with the same flag")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--progress", action="store_true")
     return run(parser.parse_args(argv))
