@@ -2803,12 +2803,54 @@ that nothing is being missed on the other side.
       outputs, so nothing learned about a strike from one tile carries over to the next. The new
       one rates a strike from the two cards involved. 4.0M weights instead of 14.5M, and training
       runs at 268 steps/s against 278.
-- [ ] **Find out whether either one wins games.** `run_networks.ps1` trains `planes`, `cards-flat`
-      (identity only) and `cards` (both) for the same steps and evaluates each. A first look at
-      200-game clones shows **no difference in win rate** (34.7%, 37.4% and 33.7% over 720 games,
-      about +-3.5 each). That was to be expected of a copy of greedy, which barely reads card
-      identity, and it is not evidence that the change helps. The PPO stage is the test. If neither
-      new network beats `planes` there, stop before spending a long run on them.
+- [x] **Find out whether either one wins games.** `cards` does, `cards-flat` does not. 1440 games
+      against greedy each (about +-2.6 points), same training steps:
+
+      | network | clone | after PPO |
+      |---|---|---|
+      | `planes` | 38.9% | 45.8% |
+      | `cards-flat` | 38.9% | 42.7% |
+      | `cards` | 37.0% | **55.4%** |
+
+      So seeing card identity alone gained nothing, and rating moves from their parts is where the
+      gain is. Each network was trained once, so part of the gap may be luck of the run.
+
+#### Longer training against past selves (2026-12-25)
+
+`run_league.ps1` trains a checkpoint further against the bots and frozen past versions of itself.
+All rows are plain play, without search, 1440 games each:
+
+| run | started from | vs greedy |
+|---|---|---|
+| `league1-small` (2M steps, rollout 128, batch 1024) | `net1-cards-ppo` | 63.6% |
+| `league1-big` (2M steps, rollout 256, batch 4096) | `net1-cards-ppo` | 61.2% |
+| `league2` (9M steps) | `league1-small` | 74.2% |
+| `league3` (1.5M steps, rate 5e-5) | `league2` | **75.8%** |
+
+- **Greedy is running out as a yardstick.** `league2` scored 73.3% at 5.25M steps and 74.2% at 9M,
+  which looks like a standstill. Played directly, the 9M version beats the 5.25M one **61.0%** of
+  the time, and `league1-small` 70.3%. Judge further runs by direct matches as well.
+- **`league3` is close to a standstill.** It beats `league2` directly only 52.3% of the time, which
+  is within chance. More steps of the same kind are not the next lever.
+- **The search no longer helps.** `league2` with search and a value net trained on this agent's
+  games (`value6`) wins 75.0%, against 76.6% without search on the same 432 setups. An earlier
+  version at 3M steps had seemed to gain from it (69.6% to 74.3%, on different numbers of games).
+- Both `league1` runs mostly met only their newest past self, because of a pool bug fixed before
+  `league2` (`a73373b`).
+
+Open:
+
+- [ ] **Train with the feeding filter on.** The agent gives about ten Provisions a game to an enemy
+      card, which gains it nothing, and longer training made that worse. `rl/move_filter.py` keeps
+      it from choosing those moves, and `eval_agent.py --block-wasted-feeds` switches it on.
+      Measured on `league3` against greedy, on two sets of 1440 paired setups: **75.8% to 80.2%**
+      and **75.8% to 79.0%**. It also buys 5.4 cards a game instead of 4.3, so **use the filter
+      before quoting card statistics from this agent**. So far it only applies to evaluation:
+      training, replays, the search and the Play menu do not use it.
+- [ ] **It rarely moves and then strikes.** On 65.2% of the turns where a move would have put the
+      enemy Harvester in range, `league3` did not take the strike. Not every one of those is a mistake.
+- [ ] **Five or more triggers at once do not fit the action space**, which has room to order four.
+      Such games are abandoned safely in training (three in one night), but the gap is real.
 
 #### Margin-weight and oversample sweep, unspent
 
