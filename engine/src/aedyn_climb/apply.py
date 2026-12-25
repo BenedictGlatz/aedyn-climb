@@ -12,11 +12,11 @@ part-way through a resolution: the caller always gets a board somebody can act o
 
 from __future__ import annotations
 
-import copy
 from typing import Any
 
 from . import (activation, chain, combat, legal, market, movement, state as st, turn,
                zones)
+from .copying import copy_state
 
 State = dict[str, Any]
 Action = dict[str, Any]
@@ -32,7 +32,7 @@ def apply(state: State, action: Action, *, check: bool = True) -> State:
     if check and not _is_legal(state, action):
         raise IllegalAction(f"not legal in this state: {action.get('action')}")
 
-    working = copy.deepcopy(state)
+    working = copy_state(state)
     player = action["player"]
     body = action["action"]
     if body["type"] != "CHOOSE":

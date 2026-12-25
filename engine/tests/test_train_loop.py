@@ -30,10 +30,11 @@ import train
 def _args(tmp_path, **overrides) -> argparse.Namespace:
     """The real defaults, shrunk. Anything not overridden is what a real run uses."""
     base = dict(
-        run="smoke", steps=512, envs=2, bag="7/3", start_from=None, baselines=["greedy"],
+        run="smoke", steps=512, workers=0, envs=2, bag="7/3", start_from=None,
+        baselines=["greedy"],
         baseline_share=0.5, pool_checkpoints=0, snapshot_every=256, seed=1, rollout=64,
         batch=64, lr=1e-4, lr_schedule="linear", gamma=0.99, entropy=0.01, n_epochs=2,
-        target_kl=0.02, device="cpu", progress=False,
+        target_kl=0.02, device="cpu", progress=False, network="planes",
     )
     base.update(overrides)
     return argparse.Namespace(**base)
@@ -152,3 +153,20 @@ def test_loading_to_play_drops_the_rollout_buffer_but_not_the_weights(runs_dir) 
     mask[:64] = True
     assert (full.predict(observation, action_masks=mask, deterministic=True)[0]
             == lean.predict(observation, action_masks=mask, deterministic=True)[0])
+
+
+@pytest.mark.parametrize("network", ["cards", "cards-flat"])
+def test_the_card_networks_train_save_and_resume(runs_dir, network) -> None:
+    """The whole path for a new network: train, save, reload, continue, and play as an opponent.
+    `--network` stays at its default for the second run, because the checkpoint must decide."""
+    pytest.importorskip("sb3_contrib")
+    from aedyn_climb.rl import manifest, networks
+
+    small = dict(steps=128, snapshot_every=0, rollout=32, batch=32, envs=1)
+    train.run(_args(runs_dir, network=network, **small))
+    first = runs_dir / "smoke" / "final.zip"
+    train.run(_args(runs_dir, run="more", start_from=str(first), **small))
+
+    record = manifest.read(runs_dir / "more" / "manifest.json")
+    assert record["config"]["network"] == network
+    assert record["observation_size"] == networks.CARDS.size()

@@ -53,47 +53,11 @@ sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 import numpy as np  # noqa: E402
 
 from aedyn_climb.rl import (  # noqa: E402
-    action_index as ai, agreement, dataset, manifest, observation as obs, teacher,
+    agreement, dataset, manifest, networks, teacher,
 )
-from clone_fit import _fit, _score  # noqa: E402
+from clone_fit import DECISIVE, DEFAULT_DECISIVE, _fit, _score, rows_per_game  # noqa: E402
 
 RUNS_DIR = REPO_ROOT / "engine" / "data" / "runs"
-
-#: Rows reserved per game in the aggregate buffer.
-#:
-#: **This is what silently truncates a DAgger run when it is too low**, and it was. 260 was set
-#: against greedy's ~210 decisions a game. `greedy-cautious` retreats instead of trading, so its
-#: games run LONGER -- measured at 374 rows a game, 44% over the reservation. Round 1 of a
-#: 600/4x100 run therefore ate 96% of the buffer on its own, round 2 got the crumbs and rounds 3
-#: and 4 collected nothing at all, leaving a plain behaviour clone. Which is exactly the shape the
-#: header above says does not improve play.
-#:
-#: 460 covers the measured 374 with room for a teacher that stalls more still. The headroom costs
-#: memory that is allocated either way; a truncated round costs the whole point of the run.
-ROWS_PER_GAME = 460
-
-#: The same trap, one teacher later. A SEARCH teacher logs 720-930 decisions a game, so 460
-#: truncates it by roughly half -- silently, exactly as 260 truncated `greedy-cautious`. Kept
-#: teacher-dependent rather than raised for everyone: the buffer is allocated up front, and 960
-#: rows for a greedy run would double a reservation already measured in gigabytes to hold rows
-#: nothing will write.
-SEARCH_ROWS_PER_GAME = 960
-
-#: Score margin above which a decision counts as decisive, per teacher.
-#:
-#: **The two teachers report margins in different UNITS, and that is the whole hazard.** Greedy's
-#: is a difference of hand-written scores where a Harvester kill is 1000; 50 sits sensibly between
-#: ordinary play and a real decision. `Plan.first_gap` is a difference of critic values, which live
-#: in about [-2, +2], so 50 selects nothing: the last run recorded `decisive: null` and printed
-#: BELOW THE GATE, and the `--oversample` machinery did nothing at all.
-DECISIVE = {"search": 0.25}
-DEFAULT_DECISIVE = 50.0
-
-
-def rows_per_game(teacher: str) -> int:
-    """Rows to reserve per game. Too LOW does not raise -- `Aggregate.add` truncates and returns a
-    smaller count -- so this has to be right, not merely usually large enough."""
-    return SEARCH_ROWS_PER_GAME if teacher == "search" else ROWS_PER_GAME
 
 
 def train(args: argparse.Namespace) -> int:
@@ -110,12 +74,15 @@ def train(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     checkpoint = out / "final.zip"
 
+    encoder = networks.encoder_for_network(args.network)
     envs = DummyVecEnv([make_env(teacher.ordered_pairs(), pool=baseline_pool(args.seed),
-                                 bag_counts=counts, seed=args.seed)])
-    model = MaskablePPO("MlpPolicy", envs, device=args.device, seed=args.seed,
+                                 bag_counts=counts, seed=args.seed,
+                                 encoder=encoder.name)])
+    policy_class, policy_kwargs = networks.policy_for(args.network)
+    model = MaskablePPO(policy_class, envs, device=args.device, seed=args.seed,
                         n_steps=args.rollout, batch_size=args.batch, learning_rate=args.lr,
                         gamma=args.gamma, ent_coef=args.entropy,
-                        policy_kwargs={"net_arch": [512, 512]})
+                        policy_kwargs=policy_kwargs)
     policy, device = model.policy, model.device
     optimiser = torch.optim.Adam(policy.parameters(), lr=args.bc_lr)
 
@@ -125,8 +92,9 @@ def train(args: argparse.Namespace) -> int:
     per_game = rows_per_game(args.teacher)
     if args.decisive is None:
         args.decisive = DECISIVE.get(args.teacher, DEFAULT_DECISIVE)
-    aggregate = dataset.Aggregate(total_games * per_game, path=scratch, dtype=store)
-    gigabytes = total_games * per_game * obs.size() * np.dtype(store).itemsize / 1e9
+    aggregate = dataset.Aggregate(total_games * per_game, path=scratch, dtype=store,
+                                  width=encoder.size())
+    gigabytes = total_games * per_game * encoder.size() * np.dtype(store).itemsize / 1e9
     print(f"observations: {'disk ' + str(scratch) if scratch else 'RAM'}, "
           f"{np.dtype(store).name}, {gigabytes:.1f} GB")
     scored: dict = {}
@@ -157,7 +125,7 @@ def train(args: argparse.Namespace) -> int:
         added = aggregate.add(*teacher.collect(
             games, args.jobs, counts, args.seed + 100_000 * round_number, args.gamma,
             args.tie_break, driver=driver, first_game=collected, teacher=args.teacher,
-            search_spec=search_spec))
+            search_spec=search_spec, encoder=encoder.name))
         collected += games
         print(f"  +{added} decisions, {aggregate.filled} in the set")
         if added == 0:
@@ -180,7 +148,9 @@ def train(args: argparse.Namespace) -> int:
               " the bar\n  instead of at it, and no training budget fixes a bad starting point."
               "\n  Saved anyway, so it can be inspected.", file=sys.stderr)
 
-    record = manifest.build(run_id=args.run, kind="behaviour_clone", config={
+    record = manifest.build(run_id=args.run, kind="behaviour_clone",
+                            observation_size=encoder.size(), config={
+        "network": args.network,
         "games": args.games, "rounds": args.rounds, "dagger_games": args.dagger_games,
         "decisions": int(aggregate.filled), "epochs": args.epochs,
         "bc_lr": args.bc_lr, "bc_batch": args.bc_batch, "bag": args.bag, "seed": args.seed,
@@ -201,6 +171,8 @@ def train(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run", default="cloned")
+    parser.add_argument("--network", default=networks.DEFAULT, choices=networks.NETWORKS,
+                        help="what the student sees and how it rates moves; see rl/networks.py")
     parser.add_argument("--teacher", default="greedy",
                         help="which bot supplies the labels, from bots.POLICIES. "
                              "greedy-cautious beats greedy 62.3%%, which raises the ceiling a "

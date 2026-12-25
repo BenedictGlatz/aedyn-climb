@@ -39,11 +39,13 @@ class Aggregate:
     """
 
     def __init__(self, capacity: int, path: Path | None = None,
-                 dtype: Any = np.float32) -> None:
+                 dtype: Any = np.float32, width: int | None = None) -> None:
         self.capacity = capacity
         self.filled = 0
         self.path = path
         self.dtype = dtype
+        # How many numbers one observation has, which depends on the encoder the run uses.
+        width = obs.size() if width is None else width
         # Only the observations are worth putting on disk: at 8,259 float32 they are 33 KB a row
         # and everything else here is tens of bytes. A thousand games is 7 GB of observations and
         # under 300 MB of everything else, so backing the rest would buy nothing and cost the
@@ -51,9 +53,9 @@ class Aggregate:
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             self.observations = np.memmap(path, dtype=dtype, mode="w+",
-                                          shape=(capacity, obs.size()))
+                                          shape=(capacity, width))
         else:
-            self.observations = np.empty((capacity, obs.size()), dtype=dtype)
+            self.observations = np.empty((capacity, width), dtype=dtype)
         self.actions = np.empty(capacity, dtype=np.int64)
         self.masks = np.empty((capacity, (ai.space_size() + 7) // 8), dtype=np.uint8)
         self.returns = np.empty(capacity, dtype=np.float32)
@@ -90,3 +92,51 @@ class Aggregate:
         """Flush a disk-backed buffer and let go of the file. A no-op in memory."""
         if self.path is not None:
             self.observations.flush()
+
+
+def weights(margins: np.ndarray, strength: float) -> np.ndarray:
+    """Per-decision loss weights, from how far the teacher's choice outscored the next one.
+
+    **Why weight at all.** Plain cross-entropy treats every decision as equally worth getting
+    right. They are nothing like equal: a game is ~200 decisions, one missed lethal loses it, and
+    a thousand arbitrary choices between interchangeable Provisions lose nothing. Measured: a
+    clone at 94.4% by-type agreement still declined **47.5% of the unanswerable wins** it was
+    offered, because those positions were 0.16% of its decisions and an average cannot see 0.16%.
+
+    **Why `log1p` and not the margin itself.** A Harvester kill scores 1000 against an ordinary
+    action's handful, so weighting by the raw margin would make one decision worth a thousand
+    others and the gradient would BE that decision. Compressed, a lethal is worth roughly eight
+    ordinary choices: enough to be learned, not enough to be all that is learned.
+
+    A tie has margin 0 and therefore weight 1, never 0. The action is still legal and sensible and
+    the network should still learn to produce it; what it must not be is punished for picking a
+    different member of the tie, which collecting with `tie_break="first"` already prevents.
+    """
+    return (1.0 + strength * np.log1p(np.maximum(margins, 0.0))).astype(np.float32)
+
+
+def split(game_of: np.ndarray, holdout: float, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Which rows train and which are held out, split by GAME rather than by decision.
+
+    Two decisions from the same game are nearly the same position with nearly the same answer, so
+    a decision-level split leaks the test set into the training set and reports memorisation as
+    skill. Whole games go one side or the other.
+
+    **Each game's side is decided from its own id, and that is what makes it safe across DAgger
+    rounds.** Shuffling the games present and taking the first slice looks equivalent and is not:
+    the set grows every round, so the shuffle changes, and a game trained on in round 2 could
+    become "held out" in round 3 -- scoring the network on rows it had already fitted. Hashing the
+    id instead fixes a game's side the first time it is seen and never moves it.
+
+    The cost is that the held-out share is only approximately `holdout`, since each game is decided
+    independently. That is the right trade: an exact 5% that silently leaks is worth less than a
+    4.7% that does not. At least one game is always held back -- rounding to nothing would score
+    the gate over an empty set, and an empty gate does not fail, it passes.
+    """
+    games = np.unique(game_of)
+    draws = np.array([np.random.default_rng([seed, int(game)]).random() for game in games])
+    held = games[draws < holdout]
+    if not len(held):
+        held = games[np.argmin(draws)][None]
+    is_held = np.isin(game_of, held)
+    return np.nonzero(~is_held)[0], np.nonzero(is_held)[0]

@@ -114,7 +114,7 @@ def git_dirty() -> bool:
 
 
 def build(*, run_id: str, kind: str, config: dict[str, Any],
-          parent: str | None = None) -> dict[str, Any]:
+          parent: str | None = None, observation_size: int | None = None) -> dict[str, Any]:
     """The manifest for one run. `parent` is the checkpoint a fine-tune started from -- Q26's
     sweep is three fine-tunes off one baseline, and without this the three could not be told from
     three unrelated runs."""
@@ -134,7 +134,7 @@ def build(*, run_id: str, kind: str, config: dict[str, Any],
         "git_dirty": git_dirty(),
         "python": sys.version.split()[0],
         "action_space": ai.space_size(),
-        "observation_size": obs.size(),
+        "observation_size": obs.size() if observation_size is None else observation_size,
         "config": config,
     }
 

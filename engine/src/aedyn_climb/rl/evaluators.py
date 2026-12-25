@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 
 from .. import game
+from . import networks
 
 State = dict[str, Any]
 
@@ -36,11 +37,10 @@ class CriticEvaluator:
     def __init__(self, model: Any, device: str = "cpu") -> None:
         self._model = model
         self._device = device
+        self._encode = networks.encoder_for_model(model).encode
 
     def __call__(self, states: list[State], player: int) -> np.ndarray:
         import torch
-
-        from . import observation as obs
 
         out = np.zeros(len(states), dtype=np.float32)
         vectors: list[np.ndarray] = []
@@ -50,7 +50,7 @@ class CriticEvaluator:
             if winner is not None:
                 out[i] = 1.0 if winner == player else -1.0
             else:
-                vectors.append(obs.encode(game.view(state, player)))
+                vectors.append(self._encode(game.view(state, player)))
                 where.append(i)
         if vectors:
             with torch.no_grad():

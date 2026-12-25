@@ -24,7 +24,7 @@ from typing import Any, Callable, Protocol
 import numpy as np
 
 from ..bots import POLICIES
-from . import observation as obs
+from . import networks
 from .env import Match
 
 
@@ -58,10 +58,11 @@ class ModelOpponent:
         self.name = name
         self._model = model
         self._deterministic = deterministic
+        self._encode = networks.encoder_for_model(model).encode
 
     def act(self, match: Match) -> None:
         player = match.player_to_act()
-        vector = obs.encode(match.view(player))
+        vector = self._encode(match.view(player))
         mask = np.array(match.mask(), dtype=bool)
         index, _ = self._model.predict(vector, action_masks=mask,
                                        deterministic=self._deterministic)
@@ -92,6 +93,7 @@ class FinisherOpponent:
         self.name = name
         self._model = model
         self._deterministic = deterministic
+        self._encode = networks.encoder_for_model(model).encode
         self.finishes = 0
 
     def act(self, match: Match) -> None:
@@ -104,7 +106,7 @@ class FinisherOpponent:
                 self.finishes += 1
                 match.step_envelope(envelope)
                 return
-        vector = obs.encode(match.view(player))
+        vector = self._encode(match.view(player))
         mask = np.array(match.mask(), dtype=bool)
         index, _ = self._model.predict(vector, action_masks=mask,
                                        deterministic=self._deterministic)
@@ -156,6 +158,7 @@ class Pool:
         self._baseline_count = len(members)
         self._baseline_share = baseline_share
         self._max_checkpoints = max_checkpoints
+        self._added: set[str] = set()
         self._rng = random.Random(seed)
 
     def sample(self) -> Opponent:
@@ -181,6 +184,12 @@ class Pool:
         held per worker: twenty-four workers times a 172 MB checkpoint is four gigabytes
         for ONE frozen opponent, so even a cap of two is a serious bill.
         """
+        # Games that share a process share this pool (`grouped_env.py`), and each of them passes
+        # the same checkpoint on. Without this, eight copies of the newest one pushed every older
+        # version out, and the variety the pool exists for was gone.
+        if str(path) in self._added:
+            return
+        self._added.add(str(path))
         model = loader(path)
         name = path.stem
         self._members.append(lambda seed: ModelOpponent(model, name))

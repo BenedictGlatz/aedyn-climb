@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from . import observation as obs, search
+from . import networks, search
 from .env import Match
 
 Action = dict[str, Any]
@@ -60,6 +60,7 @@ class SearchOpponent:
         self._budget = budget
         self._expand = expand
         self._deterministic = deterministic
+        self._encode = networks.encoder_for_model(model).encode
         #: Whether `_outcome_appeared` runs. **An ablation switch, not a tuning knob.** The
         #: staleness detector is the one behaviour that changed between the measurement recorded
         #: in the roadmap and the code that was committed eight hours later, so being able to turn
@@ -277,7 +278,7 @@ class SearchOpponent:
         return False
 
     def _policy_step(self, match: Match, player: int) -> None:
-        vector = obs.encode(match.view(player))
+        vector = self._encode(match.view(player))
         mask = np.array(match.mask(), dtype=bool)
         index, _ = self._model.predict(vector, action_masks=mask,
                                        deterministic=self._deterministic)

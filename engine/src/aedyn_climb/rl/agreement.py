@@ -136,7 +136,9 @@ def on_trajectories(model: Any, games: int, *, bag: dict[str, int] | None,
     from ..bots.greedy_bot import GreedyBot
     from ..bots.match import MatchSetup
     from .env import Match
-    from . import observation as obs
+    from . import networks
+
+    encode = networks.encoder_for_model(model).encode
 
     harvesters = game_setup.playable_harvesters()
     pairs = [(a, b) for a in harvesters for b in harvesters]
@@ -161,7 +163,7 @@ def on_trajectories(model: Any, games: int, *, bag: dict[str, int] | None,
             allowed = {i for i, e in table.items() if e in acceptable}
             envelope = acceptable[0]
             taught = next((i for i, e in table.items() if e == envelope), None)
-            took, _ = model.predict(obs.encode(view),
+            took, _ = model.predict(encode(view),
                                     action_masks=np.array(match.mask(), dtype=bool),
                                     deterministic=True)
             took = int(took)
