@@ -64,8 +64,10 @@ def make_seats(policy: str, seed: int) -> tuple:
     if policy.startswith("model:"):
         import torch
 
-        torch.manual_seed(seed)
         seat = _model_seat(policy.split(":", 1)[1], seed)
+        # After loading, which draws random numbers itself: seeded before it, the first game a
+        # worker played could not be replayed from its seed.
+        torch.manual_seed(seed)
         return seat, seat
     return _bot_seat(policy, seed * 2), _bot_seat(policy, seed * 2 + 1)
 

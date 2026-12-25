@@ -8,6 +8,10 @@ import pytest
 from aedyn_climb.rl import critic_games, value_net
 
 
+#: Fixes the untrained network, whose habits decide which of the games below finish.
+SEED = 1
+
+
 def _check(result) -> None:
     rows, labels, turns = result
     assert rows.shape == (len(labels), value_net.input_size(True)) and len(turns) == len(labels)
@@ -31,7 +35,7 @@ def test_a_checkpoint_can_play_the_games_and_replays_them_from_the_seed(tmp_path
     policy, kwargs = networks.policy_for("cards")
     env = DummyVecEnv([make_env([("ember", "tharo")], encoder="cards")])
     MaskablePPO(policy, env, policy_kwargs=kwargs, device="cpu", n_steps=8,
-                batch_size=8).save(tmp_path / "model.zip")
+                batch_size=8, seed=SEED).save(tmp_path / "model.zip")
 
     # An untrained network may stall one game, which gives no label. Not all of them, though.
     jobs = [(seed, ["ember", "tharo"], f"model:{tmp_path / 'model.zip'}", 6, True)
