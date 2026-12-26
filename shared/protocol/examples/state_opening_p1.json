@@ -1,5 +1,5 @@
 {
-  "$comment": "Turn 1, player 0 part-way through their Action Phase. The whole Aedyn is here, expanded from `copies` and shuffled -- 80 cards, six of them face up in the two Observations. Player 1 has not had a turn yet, so their hand is empty and their bag is untouched, which is what an opening actually looks like rather than a symmetric board.",
+  "$comment": "Turn 1, player 0 part-way through their Action Phase. The whole Aedyn is here, expanded from `copies` and shuffled -- 80 cards, six of them face up in the two Observations. Player 1 has not had a turn yet, so their hand is empty and their bag is untouched, which is what an opening actually looks like rather than a symmetric board. The five-card hand predates Q78, which has the starting player draw three in this turn.",
   "protocol_version": "2.10",
   "perspective": 1,
   "prices": [

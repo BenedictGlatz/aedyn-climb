@@ -87,7 +87,8 @@ cannot be declined, so only the active player chose anything.
 
 1. Reset your Root to 0.
 2. Drain your whole hand into your Drained Zone.
-3. Draw 5 cards. If you cannot draw 5, shuffle your Drained Zone back into your deck first.
+3. Draw 5 cards. **Only in the very first turn of the game, the starting player draws 3 instead**,
+   to make up for going first. If you cannot draw that many, shuffle your Drained Zone back into your deck first.
 4. You may exhaust your cards and activate their exhaust effects.
 
 ### Action Phase

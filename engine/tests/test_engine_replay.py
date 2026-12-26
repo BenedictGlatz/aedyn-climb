@@ -36,7 +36,7 @@ LINE_2 = "supersonic_beetle"
 
 GOLDEN_GAMES = [
     ("opening", 20260820, ("nobb_apprentice", "bronn"), 0, 11, 60),
-    ("reshuffle", 161803, ("ember", "tharo"), 1, 7, 900),
+    ("reshuffle", 161803, ("ember", "tharo"), 1, 18, 900),
 ]
 
 

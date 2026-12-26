@@ -2674,3 +2674,33 @@ were wrong with it were rules rather than rendering.
       justification is that the teacher now plays the line that measured 60.3% instead of the one
       that measured 41.0%, not that a resulting student has been evaluated. The next
       `overnight.sh` produces that number.
+
+## Closed in Phase 7 — going first
+
+- [x] **Q78 — the starting player draws 3 cards instead of 5 in the very first turn of the game.**
+      *(2026-12-26)*
+
+      The first player won 58.9% and no rule made up for it. `league4` against itself, the same
+      2,880 setups each, +-1.8 points:
+
+      | first player's first hand | second player's extra Root | first player wins | run |
+      |---|---|---|---|
+      | 5 (before) | 0 | 58.9% | `league4-mirror` |
+      | 4 | 0 | 56.6% | `q78-hand4` |
+      | **3** | **0** | **53.5%** | `q78-hand3` |
+      | 5 | 1 | 54.9% | `q78-root1` |
+      | 5 | 2 | 54.7% | `q78-root2` |
+      | 4 | 1 | 54.3% | `q78-hand4-root1` |
+      | 3 | 1 | 49.9% | `q78-hand3-root1` |
+
+      **The owner chose 3 cards and no Root, for simplicity.** 3 cards plus 1 Root was the only
+      variant inside the 48-52% first aimed for, but the remaining 3.5 points were judged
+      negligible: who wins depends far more on the Harvester (a spread of 23 points), and one rule
+      at setup is easier to remember than two.
+
+      Also considered and not measured: no attack in the first turn, and more HP for the second
+      player, which would contradict the printed number.
+
+      Side effect: that player goes through their 10-card bag slightly out of step. And the agent
+      behind these numbers had only practised the old rule, so they are measured again after it has
+      been trained on this one.

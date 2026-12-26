@@ -13,53 +13,6 @@
       "protocol_version": "2.10",
       "player": 0,
       "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p0_bag_04",
-        "consumer": "p0_harvester"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "BEGIN_STEP",
-        "step": "strike"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "REFRESH",
-        "slot": 0
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "BEGIN_STEP",
-        "step": "movement"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "MOVE",
-        "iid": "p0_harvester",
-        "path": [
-          {
-            "x": 2,
-            "y": 1
-          }
-        ]
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
         "type": "END_TURN"
       }
     },
@@ -67,30 +20,13 @@
       "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "END_TURN"
+        "type": "BEGIN_STEP",
+        "step": "strike"
       }
     },
     {
       "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p0_bag_03",
-        "consumer": "made_shieldog_1"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p0_bag_01",
-        "consumer": "p1_harvester"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
+      "player": 1,
       "action": {
         "type": "BEGIN_STEP",
         "step": "summon"
@@ -98,7 +34,28 @@
     },
     {
       "protocol_version": "2.10",
-      "player": 0,
+      "player": 1,
+      "action": {
+        "type": "SUMMON",
+        "iid": "p1_bag_03",
+        "tile": {
+          "x": 3,
+          "y": 5
+        }
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_04",
+        "consumer": "p1_bag_03"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
       "action": {
         "type": "BEGIN_STEP",
         "step": "movement"
@@ -106,62 +63,27 @@
     },
     {
       "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "MOVE",
-        "iid": "p0_harvester",
-        "path": [
-          {
-            "x": 1,
-            "y": 1
-          }
-        ]
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
+      "player": 1,
       "action": {
         "type": "EAT_FRUIT",
-        "fruit": "p0_bag_07",
-        "consumer": "p1_harvester"
+        "fruit": "p1_bag_10",
+        "consumer": "p0_harvester"
       }
     },
     {
       "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "ACTIVATE",
-        "iid": "p0_harvester",
-        "effect_index": 0
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "CHOOSE",
-        "tile": {
-          "x": 0,
-          "y": 2
-        }
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
+      "player": 1,
       "action": {
         "type": "EAT_FRUIT",
-        "fruit": "p0_bag_06",
-        "consumer": "made_shieldog_1"
+        "fruit": "p1_bag_09",
+        "consumer": "p1_bag_03"
       }
     },
     {
       "protocol_version": "2.10",
-      "player": 0,
+      "player": 1,
       "action": {
-        "type": "BEGIN_STEP",
-        "step": "strike"
+        "type": "END_TURN"
       }
     },
     {
@@ -175,16 +97,9 @@
       "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "BEGIN_STEP",
-        "step": "movement"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 1,
-      "action": {
-        "type": "BEGIN_STEP",
-        "step": "strike"
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_08",
+        "consumer": "p1_harvester"
       }
     },
     {
@@ -193,128 +108,12 @@
       "action": {
         "type": "EAT_FRUIT",
         "fruit": "p1_bag_05",
-        "consumer": "p0_harvester"
+        "consumer": "p1_bag_03"
       }
     },
     {
       "protocol_version": "2.10",
       "player": 1,
-      "action": {
-        "type": "BEGIN_STEP",
-        "step": "summon"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 1,
-      "action": {
-        "type": "END_TURN"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p0_bag_07",
-        "consumer": "p1_harvester"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p0_bag_06",
-        "consumer": "made_shieldog_1"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "ACTIVATE",
-        "iid": "p0_harvester",
-        "effect_index": 0
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "CHOOSE",
-        "tile": {
-          "x": 0,
-          "y": 1
-        }
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p0_bag_02",
-        "consumer": "p0_harvester"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "ACTIVATE",
-        "iid": "p0_harvester",
-        "effect_index": 1
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "CHOOSE",
-        "tile": {
-          "x": 0,
-          "y": 2
-        }
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "BUY",
-        "row": 0,
-        "slot": 2
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p0_bag_05",
-        "consumer": "p1_harvester"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "BEGIN_STEP",
-        "step": "movement"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "BEGIN_STEP",
-        "step": "summon"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
       "action": {
         "type": "BEGIN_STEP",
         "step": "strike"
@@ -322,17 +121,11 @@
     },
     {
       "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "END_TURN"
-      }
-    },
-    {
-      "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "BEGIN_STEP",
-        "step": "summon"
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_07",
+        "consumer": "p0_harvester"
       }
     },
     {
@@ -348,26 +141,42 @@
       "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "REFRESH",
-        "slot": 2
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 1,
-      "action": {
-        "type": "EAT_FRUIT",
-        "fruit": "p1_bag_05",
-        "consumer": "p1_harvester"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 1,
-      "action": {
         "type": "BUY",
-        "row": 1,
-        "slot": 2
+        "row": 0,
+        "slot": 0
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "ACTIVATE",
+        "iid": "p1_bag_03",
+        "effect_index": 0
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "BEGIN_STEP",
+        "step": "summon"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "REFRESH",
+        "slot": 1
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "BEGIN_STEP",
+        "step": "movement"
       }
     },
     {
@@ -383,7 +192,7 @@
       "action": {
         "type": "ACTIVATE",
         "iid": "p0_harvester",
-        "effect_index": 1
+        "effect_index": 0
       }
     },
     {
@@ -392,28 +201,8 @@
       "action": {
         "type": "CHOOSE",
         "tile": {
-          "x": 0,
-          "y": 3
-        }
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "BEGIN_STEP",
-        "step": "summon"
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 0,
-      "action": {
-        "type": "SUMMON",
-        "iid": "p0_bag_09",
-        "tile": {
-          "x": 0,
-          "y": 4
+          "x": 1,
+          "y": 1
         }
       }
     },
@@ -422,16 +211,101 @@
       "player": 0,
       "action": {
         "type": "EAT_FRUIT",
-        "fruit": "p0_bag_01",
-        "consumer": "p0_harvester"
+        "fruit": "p0_bag_07",
+        "consumer": "p1_bag_03"
       }
     },
     {
       "protocol_version": "2.10",
       "player": 0,
       "action": {
-        "type": "REFRESH",
-        "slot": 2
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_06",
+        "consumer": "p1_harvester"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_01",
+        "consumer": "p1_harvester"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_05",
+        "consumer": "made_shieldog_1"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_03",
+        "consumer": "made_shieldog_1"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "BEGIN_STEP",
+        "step": "movement"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "END_TURN"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "BEGIN_STEP",
+        "step": "summon"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_05",
+        "consumer": "p0_harvester"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_10",
+        "consumer": "p0_harvester"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "END_TURN"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_02",
+        "consumer": "p1_bag_03"
       }
     },
     {
@@ -446,8 +320,48 @@
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
-        "fruit": "p1_bag_10",
-        "consumer": "p1_harvester"
+        "fruit": "p1_bag_09",
+        "consumer": "p1_bag_03"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "BEGIN_STEP",
+        "step": "movement"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_07",
+        "consumer": "p0_harvester"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "MOVE",
+        "iid": "p1_harvester",
+        "path": [
+          {
+            "x": 2,
+            "y": 4
+          }
+        ]
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "ACTIVATE",
+        "iid": "p1_bag_03",
+        "effect_index": 0
       }
     },
     {
@@ -471,8 +385,77 @@
       "protocol_version": "2.10",
       "player": 1,
       "action": {
+        "type": "BEGIN_STEP",
+        "step": "summon"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
         "type": "REFRESH",
-        "slot": 1
+        "slot": 0
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "SUMMON",
+        "iid": "aedyn_21",
+        "tile": {
+          "x": 3,
+          "y": 4
+        }
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "BUY",
+        "row": 0,
+        "slot": 2
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "END_TURN"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_07",
+        "consumer": "made_shieldog_1"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "BEGIN_STEP",
+        "step": "summon"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p0_bag_03",
+        "consumer": "aedyn_21"
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 0,
+      "action": {
+        "type": "END_TURN"
       }
     },
     {
@@ -480,16 +463,36 @@
       "player": 1,
       "action": {
         "type": "EAT_FRUIT",
-        "fruit": "p1_bag_09",
-        "consumer": "p1_harvester"
+        "fruit": "p1_bag_05",
+        "consumer": "p1_bag_03"
       }
     },
     {
       "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "BEGIN_STEP",
-        "step": "summon"
+        "type": "ACTIVATE",
+        "iid": "aedyn_21",
+        "effect_index": 1
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "CHOOSE",
+        "targets": [
+          "p1_bag_05"
+        ]
+      }
+    },
+    {
+      "protocol_version": "2.10",
+      "player": 1,
+      "action": {
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_07",
+        "consumer": "p1_harvester"
       }
     },
     {
@@ -505,75 +508,60 @@
       "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "SUMMON",
-        "iid": "p1_bag_01",
-        "tile": {
-          "x": 3,
-          "y": 5
-        }
+        "type": "ACTIVATE",
+        "iid": "p1_bag_03",
+        "effect_index": 0
       }
     },
     {
       "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "BEGIN_STEP",
-        "step": "movement"
+        "type": "EAT_FRUIT",
+        "fruit": "p1_bag_10",
+        "consumer": "p1_bag_03"
       }
     },
     {
       "protocol_version": "2.10",
       "player": 1,
       "action": {
-        "type": "MOVE",
-        "iid": "p1_harvester",
-        "path": [
-          {
-            "x": 1,
-            "y": 5
-          }
-        ]
-      }
-    },
-    {
-      "protocol_version": "2.10",
-      "player": 1,
-      "action": {
-        "type": "END_TURN"
+        "type": "REFRESH",
+        "slot": 2
       }
     }
   ],
   "final_state": {
     "protocol_version": "2.10",
     "perspective": "god",
-    "turn": 9,
-    "active_player": 0,
+    "turn": 10,
+    "active_player": 1,
     "phase": "PREPARATION",
     "rng": {
       "seed": 20260820,
-      "draws": 123
+      "draws": 130
     },
     "winner": null,
     "instances": {
       "p0_harvester": {
-        "card_id": "nobb_root_induced",
+        "card_id": "nobb_apprentice",
         "owner": 0,
         "controller": 0,
         "zone": "field",
         "tile": {
-          "x": 0,
-          "y": 3
+          "x": 1,
+          "y": 1
         },
         "facing": "N",
         "exhausted": false,
-        "damage": 0,
+        "damage": 1,
         "moved_this_turn": false,
         "attacks_used": 0,
         "summoned_this_turn": false,
         "moved_by_effect_this_turn": false,
         "effect_uses": {},
         "modifiers": [],
-        "transformed": true
+        "transformed": false
       },
       "p1_harvester": {
         "card_id": "bronn",
@@ -581,13 +569,13 @@
         "controller": 1,
         "zone": "field",
         "tile": {
-          "x": 1,
-          "y": 5
+          "x": 2,
+          "y": 4
         },
         "facing": "S",
         "exhausted": false,
         "damage": 0,
-        "moved_this_turn": true,
+        "moved_this_turn": false,
         "attacks_used": 0,
         "summoned_this_turn": false,
         "moved_by_effect_this_turn": false,
@@ -633,8 +621,8 @@
       },
       "aedyn_07": {
         "card_id": "beetle_matriarch",
-        "owner": 0,
-        "controller": 0,
+        "owner": 1,
+        "controller": 1,
         "zone": "observation"
       },
       "aedyn_08": {
@@ -671,7 +659,7 @@
         "card_id": "buffo",
         "owner": 1,
         "controller": 1,
-        "zone": "drained"
+        "zone": "observation_decay"
       },
       "aedyn_14": {
         "card_id": "bulwark_shieldfruit",
@@ -717,9 +705,24 @@
       },
       "aedyn_21": {
         "card_id": "coralwhipper",
-        "owner": 0,
-        "controller": 0,
-        "zone": "observation_decay"
+        "owner": 1,
+        "controller": 1,
+        "zone": "field",
+        "tile": {
+          "x": 3,
+          "y": 4
+        },
+        "facing": "S",
+        "exhausted": false,
+        "damage": 0,
+        "moved_this_turn": false,
+        "attacks_used": 0,
+        "summoned_this_turn": false,
+        "moved_by_effect_this_turn": false,
+        "effect_uses": {
+          "1": 1
+        },
+        "modifiers": []
       },
       "aedyn_22": {
         "card_id": "crimson_nightstalker",
@@ -759,8 +762,8 @@
       },
       "aedyn_28": {
         "card_id": "dreadcoil_leviathan",
-        "owner": 1,
-        "controller": 1,
+        "owner": 0,
+        "controller": 0,
         "zone": "observation"
       },
       "aedyn_29": {
@@ -795,9 +798,9 @@
       },
       "aedyn_34": {
         "card_id": "feastweaver",
-        "owner": 0,
-        "controller": 0,
-        "zone": "deck"
+        "owner": 1,
+        "controller": 1,
+        "zone": "hand"
       },
       "aedyn_35": {
         "card_id": "feastweaver",
@@ -879,9 +882,9 @@
       },
       "aedyn_48": {
         "card_id": "razorback_boar",
-        "owner": 0,
-        "controller": 0,
-        "zone": "observation_decay"
+        "owner": 1,
+        "controller": 1,
+        "zone": "observation"
       },
       "aedyn_49": {
         "card_id": "razorback_boar",
@@ -897,9 +900,9 @@
       },
       "aedyn_51": {
         "card_id": "root_bat",
-        "owner": 1,
-        "controller": 1,
-        "zone": "observation"
+        "owner": 0,
+        "controller": 0,
+        "zone": "aedyn"
       },
       "aedyn_52": {
         "card_id": "root_bat",
@@ -1079,25 +1082,14 @@
         "card_id": "provisions_forest",
         "owner": 0,
         "controller": 0,
-        "zone": "hand",
-        "attached_to": null,
-        "effect_uses": {
-          "0": 2
-        },
-        "modifiers": []
-      },
-      "p0_bag_02": {
-        "card_id": "provisions_forest",
-        "owner": 0,
-        "controller": 0,
-        "zone": "hand",
+        "zone": "deck",
         "attached_to": null,
         "effect_uses": {
           "0": 1
         },
         "modifiers": []
       },
-      "p0_bag_03": {
+      "p0_bag_02": {
         "card_id": "provisions_forest",
         "owner": 0,
         "controller": 0,
@@ -1108,16 +1100,22 @@
         },
         "modifiers": []
       },
+      "p0_bag_03": {
+        "card_id": "provisions_forest",
+        "owner": 0,
+        "controller": 0,
+        "zone": "drained",
+        "attached_to": null,
+        "effect_uses": {
+          "0": 2
+        },
+        "modifiers": []
+      },
       "p0_bag_04": {
         "card_id": "provisions_forest",
         "owner": 0,
         "controller": 0,
-        "zone": "hand",
-        "attached_to": null,
-        "effect_uses": {
-          "0": 1
-        },
-        "modifiers": []
+        "zone": "deck"
       },
       "p0_bag_05": {
         "card_id": "provisions_forest",
@@ -1134,10 +1132,10 @@
         "card_id": "provisions_forest",
         "owner": 0,
         "controller": 0,
-        "zone": "deck",
+        "zone": "hand",
         "attached_to": null,
         "effect_uses": {
-          "0": 2
+          "0": 1
         },
         "modifiers": []
       },
@@ -1145,7 +1143,7 @@
         "card_id": "provisions_forest",
         "owner": 0,
         "controller": 0,
-        "zone": "hand",
+        "zone": "drained",
         "attached_to": null,
         "effect_uses": {
           "0": 2
@@ -1162,28 +1160,27 @@
         "card_id": "supersonic_beetle",
         "owner": 0,
         "controller": 0,
-        "zone": "field",
-        "tile": {
-          "x": 0,
-          "y": 4
-        },
-        "facing": "N",
-        "exhausted": false,
-        "damage": 0,
-        "moved_this_turn": false,
-        "attacks_used": 0,
-        "summoned_this_turn": false,
-        "moved_by_effect_this_turn": false,
-        "effect_uses": {},
-        "modifiers": []
+        "zone": "deck"
       },
       "p0_bag_10": {
         "card_id": "supersonic_beetle",
         "owner": 0,
         "controller": 0,
-        "zone": "deck"
+        "zone": "hand"
       },
       "p1_bag_01": {
+        "card_id": "chomper",
+        "owner": 1,
+        "controller": 1,
+        "zone": "hand"
+      },
+      "p1_bag_02": {
+        "card_id": "chomper",
+        "owner": 1,
+        "controller": 1,
+        "zone": "deck"
+      },
+      "p1_bag_03": {
         "card_id": "chomper",
         "owner": 1,
         "controller": 1,
@@ -1193,35 +1190,23 @@
           "y": 5
         },
         "facing": "S",
-        "exhausted": false,
+        "exhausted": true,
         "damage": 0,
         "moved_this_turn": false,
         "attacks_used": 0,
-        "summoned_this_turn": true,
+        "summoned_this_turn": false,
         "moved_by_effect_this_turn": false,
         "effect_uses": {},
         "modifiers": []
-      },
-      "p1_bag_02": {
-        "card_id": "chomper",
-        "owner": 1,
-        "controller": 1,
-        "zone": "drained"
-      },
-      "p1_bag_03": {
-        "card_id": "chomper",
-        "owner": 1,
-        "controller": 1,
-        "zone": "hand"
       },
       "p1_bag_04": {
         "card_id": "provisions_mountain",
         "owner": 1,
         "controller": 1,
-        "zone": "drained",
+        "zone": "deck",
         "attached_to": null,
         "effect_uses": {
-          "0": 1
+          "0": 2
         },
         "modifiers": []
       },
@@ -1229,10 +1214,10 @@
         "card_id": "provisions_mountain",
         "owner": 1,
         "controller": 1,
-        "zone": "drained",
+        "zone": "decay",
         "attached_to": null,
         "effect_uses": {
-          "0": 2
+          "0": 3
         },
         "modifiers": []
       },
@@ -1240,7 +1225,7 @@
         "card_id": "provisions_mountain",
         "owner": 1,
         "controller": 1,
-        "zone": "drained",
+        "zone": "deck",
         "attached_to": null,
         "effect_uses": {
           "0": 1
@@ -1251,22 +1236,32 @@
         "card_id": "provisions_mountain",
         "owner": 1,
         "controller": 1,
-        "zone": "drained"
+        "zone": "drained",
+        "attached_to": null,
+        "effect_uses": {
+          "0": 3
+        },
+        "modifiers": []
       },
       "p1_bag_08": {
         "card_id": "provisions_mountain",
         "owner": 1,
         "controller": 1,
-        "zone": "drained"
+        "zone": "deck",
+        "attached_to": null,
+        "effect_uses": {
+          "0": 1
+        },
+        "modifiers": []
       },
       "p1_bag_09": {
         "card_id": "provisions_mountain",
         "owner": 1,
         "controller": 1,
-        "zone": "drained",
+        "zone": "deck",
         "attached_to": null,
         "effect_uses": {
-          "0": 1
+          "0": 2
         },
         "modifiers": []
       },
@@ -1277,112 +1272,89 @@
         "zone": "drained",
         "attached_to": null,
         "effect_uses": {
-          "0": 1
+          "0": 3
         },
         "modifiers": []
-      },
-      "made_shieldog_1": {
-        "card_id": "shieldog",
-        "owner": 1,
-        "controller": 1,
-        "zone": "field",
-        "tile": {
-          "x": 1,
-          "y": 4
-        },
-        "facing": "S",
-        "exhausted": true,
-        "damage": 0,
-        "moved_this_turn": false,
-        "attacks_used": 0,
-        "summoned_this_turn": false,
-        "moved_by_effect_this_turn": false,
-        "effect_uses": {},
-        "modifiers": [
-          {
-            "source": "p1_harvester",
-            "duration": "END_OF_TURN",
-            "keyword": "TEMPORARY"
-          }
-        ]
       }
     },
     "players": [
       {
         "root": 0,
         "hand": [
-          "p0_bag_04",
-          "p0_bag_01",
           "p0_bag_08",
-          "p0_bag_07",
-          "p0_bag_02"
+          "p0_bag_10",
+          "p0_bag_06"
         ],
         "deck": [
-          "aedyn_34",
-          "p0_bag_06",
-          "p0_bag_10",
-          "p0_bag_03",
-          "p0_bag_05"
+          "p0_bag_05",
+          "p0_bag_04",
+          "p0_bag_01",
+          "p0_bag_02",
+          "p0_bag_09"
         ],
-        "drained": [],
+        "drained": [
+          "p0_bag_07",
+          "p0_bag_03"
+        ],
         "decay": [],
         "observation": [
           "aedyn_22",
           "aedyn_65",
-          "aedyn_07"
+          "aedyn_28"
         ],
-        "observation_decay": [
-          "aedyn_21",
-          "aedyn_48"
-        ],
+        "observation_decay": [],
         "harvester": "p0_harvester",
         "refresh_used": false,
+        "steps_used": {
+          "movement": false,
+          "summon": true,
+          "strike": false
+        },
+        "open_step": null
+      },
+      {
+        "root": 3,
+        "hand": [
+          "aedyn_34",
+          "p1_bag_01"
+        ],
+        "deck": [
+          "p1_bag_08",
+          "p1_bag_06",
+          "p1_bag_09",
+          "p1_bag_04",
+          "p1_bag_02"
+        ],
+        "drained": [
+          "p1_bag_07",
+          "aedyn_44",
+          "p1_bag_10"
+        ],
+        "decay": [
+          "p1_bag_05"
+        ],
+        "observation": [
+          "aedyn_07",
+          "aedyn_48",
+          "aedyn_05"
+        ],
+        "observation_decay": [
+          "aedyn_67",
+          "aedyn_13",
+          "aedyn_06"
+        ],
+        "harvester": "p1_harvester",
+        "refresh_used": true,
         "steps_used": {
           "movement": false,
           "summon": false,
           "strike": false
         },
         "open_step": null
-      },
-      {
-        "root": 0,
-        "hand": [
-          "p1_bag_03"
-        ],
-        "deck": [],
-        "drained": [
-          "p1_bag_06",
-          "p1_bag_05",
-          "aedyn_44",
-          "p1_bag_08",
-          "p1_bag_07",
-          "p1_bag_02",
-          "p1_bag_10",
-          "p1_bag_04",
-          "p1_bag_09",
-          "aedyn_13"
-        ],
-        "decay": [],
-        "observation": [
-          "aedyn_51",
-          "aedyn_05",
-          "aedyn_28"
-        ],
-        "observation_decay": [
-          "aedyn_06",
-          "aedyn_67"
-        ],
-        "harvester": "p1_harvester",
-        "refresh_used": true,
-        "steps_used": {
-          "movement": true,
-          "summon": true,
-          "strike": true
-        },
-        "open_step": null
       }
     ],
     "aedyn": [
+      "aedyn_51",
       "aedyn_39",
       "aedyn_18",
       "aedyn_71",
@@ -1460,33 +1432,25 @@
     "pending_grants": [],
     "event_log": [
       {
-        "type": "keyword_triggered",
-        "turn": 5,
-        "player": 0,
-        "by": "p0_harvester",
-        "card_id": "nobb_root_induced",
-        "keyword": "ENTER"
-      },
-      {
         "type": "buy_card",
-        "turn": 5,
-        "player": 0,
-        "by": null,
-        "card_id": "feastweaver"
-      },
-      {
-        "type": "buy_card",
-        "turn": 6,
+        "turn": 4,
         "player": 1,
         "by": null,
-        "card_id": "mountain_imp"
+        "card_id": "coralwhipper"
       },
       {
         "type": "buy_card",
         "turn": 8,
         "player": 1,
         "by": null,
-        "card_id": "buffo"
+        "card_id": "feastweaver"
+      },
+      {
+        "type": "buy_card",
+        "turn": 10,
+        "player": 1,
+        "by": null,
+        "card_id": "mountain_imp"
       }
     ]
   }

@@ -57,8 +57,8 @@ def assert_valid(validator: Draft202012Validator, document: dict[str, Any]) -> N
 #: The seed is chosen for one property: this game **finishes**, so there is a winner to render
 #: and a log that replays to one. Random play rarely gets there, so a seed that does is a fixture
 #: rather than a coincidence -- and it was re-picked when Q33 variant 1 changed what the bots
-#: could afford, which moved every random game.
-MATCH_SEED = 4
+#: could afford, and again when Q78 shrank the first hand. Both moved every random game.
+MATCH_SEED = 5
 MATCH_HARVESTERS = ("nobb_apprentice", "bronn")
 
 

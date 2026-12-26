@@ -162,22 +162,21 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     return record
 
 
-def use_rules(first_turn_hand: int, second_player_root: int) -> None:
-    """Play this process's games under one Q78 variant.
+def use_rules(first_turn_hand: int) -> None:
+    """Play this process's games with this first hand (Q78).
 
     Called in the parent AND in every worker: Windows starts workers from a fresh import, so a
-    switch set only in the parent would silently measure the printed rules.
+    switch set only in the parent would silently measure the default rules.
     """
     turn.FIRST_TURN_HAND = first_turn_hand
-    turn.SECOND_PLAYER_ROOT = second_player_root
     # The fingerprint is cached per process and was possibly taken before the switch.
     manifest_lib.rules_hash.cache_clear()
 
 
 def init_worker(model_path: str, device: str, search: dict | None = None,
                 block_waste: bool = False,
-                rules: tuple[int, int] = (turn.FIRST_TURN_HAND, turn.SECOND_PLAYER_ROOT)) -> None:
-    use_rules(*rules)
+                first_turn_hand: int = turn.FIRST_TURN_HAND) -> None:
+    use_rules(first_turn_hand)
     checkpoint.single_threaded()
     _WORKER["model"] = checkpoint.load_for_play(model_path, device)
     _WORKER["device"] = device

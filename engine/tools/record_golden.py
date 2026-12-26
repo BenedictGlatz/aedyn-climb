@@ -34,10 +34,10 @@ GOLDEN_DIR = REPO_ROOT / "engine" / "tests" / "golden"
 GAMES: list[dict[str, Any]] = [
     {"name": "opening", "seed": 20260820, "harvesters": ["nobb_apprentice", "bronn"],
      "starting_player": 0, "bot_seed": 11, "steps": 60},
-    # Re-picked for the 5x6 board (see the note in test_engine_replay.py). Two reshuffles, and
-    # the game still reaches a winner, which the old seed no longer did.
+    # Re-picked for the 5x6 board (see the note in test_engine_replay.py), and the bot seed again
+    # when Q78 shrank the first hand. Three reshuffles, and the game still reaches a winner.
     {"name": "reshuffle", "seed": 161803, "harvesters": ["ember", "tharo"],
-     "starting_player": 1, "bot_seed": 7, "steps": 900},
+     "starting_player": 1, "bot_seed": 18, "steps": 900},
 ]
 
 

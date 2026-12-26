@@ -24,17 +24,17 @@ TRAINED_ON = {"run_id": "old", "card_set_hash": "trained-cards", "rules_hash": "
 
 @pytest.fixture(autouse=True)
 def _printed_rules_afterwards():
-    before = (turn.FIRST_TURN_HAND, turn.SECOND_PLAYER_ROOT)
+    before = turn.FIRST_TURN_HAND
     yield
-    eval_match.use_rules(*before)
+    eval_match.use_rules(before)
 
 
 def test_each_variant_is_recorded_as_a_different_game() -> None:
     seen = set()
-    for rules in ((5, 0), (4, 0), (3, 0), (5, 1), (5, 2)):
-        eval_match.use_rules(*rules)
+    for rules in (5, 4, 3):
+        eval_match.use_rules(rules)
         seen.add(eval_agent.played_manifest(TRAINED_ON)["rules_hash"])
-    assert len(seen) == 5
+    assert len(seen) == 3
     assert "trained-rules" not in seen
 
 
@@ -48,5 +48,5 @@ def test_a_worker_plays_the_variant_it_was_given(monkeypatch) -> None:
     """Workers import the engine afresh, so the switch has to travel with them."""
     monkeypatch.setattr(eval_match.checkpoint, "single_threaded", lambda: None)
     monkeypatch.setattr(eval_match.checkpoint, "load_for_play", lambda *_: None)
-    eval_match.init_worker("unused", "cpu", None, False, (4, 1))
-    assert (turn.FIRST_TURN_HAND, turn.SECOND_PLAYER_ROOT) == (4, 1)
+    eval_match.init_worker("unused", "cpu", None, False, 4)
+    assert turn.FIRST_TURN_HAND == 4

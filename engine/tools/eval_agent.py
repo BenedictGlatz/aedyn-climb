@@ -93,8 +93,7 @@ def played_manifest(manifest: dict) -> dict:
 
 
 def run(args: argparse.Namespace) -> int:
-    rules = (args.first_turn_hand, args.second_player_root)
-    use_rules(*rules)
+    use_rules(args.first_turn_hand)
     model = checkpoint.load_for_play(args.model, args.device)
     run_dir = Path(args.model).parent
     manifest_path = run_dir / "manifest.json"
@@ -112,8 +111,7 @@ def run(args: argparse.Namespace) -> int:
                 "swap_seats": args.swap_seats, "deterministic": args.deterministic,
                 "parent_run": manifest.get("run_id"),
                 "block_wasted_feeds": args.block_wasted_feeds,
-                "first_turn_hand": args.first_turn_hand,
-                "second_player_root": args.second_player_root})
+                "first_turn_hand": args.first_turn_hand})
 
     # One tuple rather than a flag per probe on every job. See `eval_match.PROBES`: the point of
     # the registry is that adding a probe is a flag here and nothing else.
@@ -143,7 +141,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"agent plans its turns: width {args.search_width}, expand {args.search_expand}, "
               f"leaves by {args.search_value_net or 'the checkpoint value head'}", file=sys.stderr)
     for record in _results(jobs, args.jobs, str(args.model), args.device, model, search_spec,
-                           args.block_wasted_feeds, rules):
+                           args.block_wasted_feeds, args.first_turn_hand):
         records.append(record)
         seat = record["agent_seat"]
         if record["outcome"] == "crash":
@@ -187,7 +185,7 @@ def run(args: argparse.Namespace) -> int:
 
 def _results(jobs, workers: int, model_path: str, device: str, model, search=None,
              block_waste: bool = False,
-             rules: tuple[int, int] = (turn.FIRST_TURN_HAND, turn.SECOND_PLAYER_ROOT)):
+             first_turn_hand: int = turn.FIRST_TURN_HAND):
     if workers == 1:
         set_worker(model, device, search, block_waste)
         yield from (play_job(job) for job in jobs)
@@ -195,7 +193,7 @@ def _results(jobs, workers: int, model_path: str, device: str, model, search=Non
     from concurrent.futures import ProcessPoolExecutor
 
     with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
-                             initargs=(model_path, device, search, block_waste, rules)) as pool:
+                             initargs=(model_path, device, search, block_waste, first_turn_hand)) as pool:
         yield from pool.map(play_job, jobs, chunksize=2)
 
 
@@ -244,8 +242,6 @@ def main(argv: list[str] | None = None) -> int:
                              "anything quoted from it. Not with --search")
     parser.add_argument("--first-turn-hand", type=int, default=turn.FIRST_TURN_HAND,
                         help="Q78: cards the starting player draws in the game's first turn")
-    parser.add_argument("--second-player-root", type=int, default=turn.SECOND_PLAYER_ROOT,
-                        help="Q78: Root the other player begins their own first turn with")
     parser.add_argument("--seed", type=int, default=500_000)
     parser.add_argument("--device", default="cpu",
                         help="cpu is faster here: batch-of-one inference in many workers beats "

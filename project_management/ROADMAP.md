@@ -23,15 +23,13 @@ Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best 
 `engine/data/runs/league4/final.zip` (on the owner's PC only), always evaluated with
 `--block-wasted-feeds`.
 
-1. [x] **Test the starting-player rule (Q78).** Seven variants measured; the table is in Q78. Only
-       **3 cards for the first player plus 1 Root for the second** lands in the 48-52% target
-       (49.9%).
-2. [ ] **The owner picks the rule (Q78).** Then make it the default in `turn.py`
-       (`FIRST_TURN_HAND`, `SECOND_PLAYER_ROOT`), write it into `rules_overview.md`, and move Q78 to
-       `closed-questions.md`. Until then `eval_agent.py --first-turn-hand / --second-player-root`
-       plays a variant.
-3. [ ] **Fine-tune the agent on the chosen rule and measure again**, since it only knows the old one.
-       `run_league.ps1 -BlockWaste`, started from `league4`.
+1. [x] **Test the starting-player rule (Q78).** Settled: the starting player draws **3 cards** in the
+       very first turn, nothing for the second player. `league4` gives the first player 53.5% there.
+2. [x] **Make it the default** (`turn.FIRST_TURN_HAND`).
+3. [ ] **Fine-tune the agent on the new rule and measure again.** Run `league5`, 9M steps from
+       `league4`, started on 2026-12-26 with the same settings. It then plays greedy (`league5`) and
+       itself (`league5-mirror`, 2,880 games, seed 900000). Compare the mirror with `q78-hand3`, not
+       with `league4-mirror`, which is the old rule.
 4. [x] **Make room for more than four simultaneous triggers.** Done without changing the action
        space, so old checkpoints still load.
 5. [ ] **Cross-check the balance numbers with `league3`**, then try one card change at a time.

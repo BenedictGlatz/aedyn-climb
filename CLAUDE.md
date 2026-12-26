@@ -143,7 +143,8 @@ a FIXED shared 80-card pool.
 
 ## Variance model
 
-Players drain their hand and draw 5 fresh cards every turn, from a 10-card bag. Consequence:
+Players drain their hand and draw 5 fresh cards every turn, from a 10-card bag (the starting
+player draws 3 in the very first turn, Q78). Consequence:
 
 There is no card-DRAW luck, only card-ORDER luck. Every player sees their whole bag roughly
 every two turns. No brick hands, no dead draws. The only randomness is sequencing — whether the

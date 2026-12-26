@@ -1,6 +1,7 @@
 """The turn: Preparation, the three Action steps, and the End Phase.
 
-**Preparation** resets Root to 0, drains the whole hand and draws 5 -- and then leaves the player
+**Preparation** resets Root to 0, drains the whole hand and draws 5 (3 in the
+game's very first turn, Q78) -- and then leaves the player
 free to exhaust cards and activate their exhaust effects. There is no action that ends it,
 because there is nothing to end: the phase becomes ACTION the moment the player ENTERS a step, and
 activations and buys are legal on both sides of that line.
@@ -28,15 +29,10 @@ State = dict[str, Any]
 #: The Preparation Phase draw.
 HAND_SIZE = 5
 
-#: Q78: what makes up for going first. **Both are switches because the question is open**, in the
-#: way `market.CROSS_BUY_EXEMPTS_OWN_FACTION` is one: the defaults are the printed rules, and a
-#: measurement changes one of them at a time (`eval_agent.py --first-turn-hand`,
-#: `--second-player-root`).
-#:
-#: The first is how many cards the starting player draws in the very first turn of the game. The
-#: second is how much Root the other player begins their own first turn with.
-FIRST_TURN_HAND = HAND_SIZE
-SECOND_PLAYER_ROOT = 0
+#: Q78: the starting player draws fewer cards in the very first turn of the game, which is what
+#: makes up for going first. A name of its own so that a balance run can still play the old rule
+#: (`eval_agent.py --first-turn-hand 5`) and compare.
+FIRST_TURN_HAND = 3
 
 
 def begin_turn(state: State, player: int) -> None:
@@ -52,9 +48,7 @@ def begin_turn(state: State, player: int) -> None:
         inst["moved_by_effect_this_turn"] = False
 
     side = state["players"][player]
-    # Turn 1 is always the starting player's and turn 2 always the other's, so the turn counter
-    # says whose opening turn this is without the state having to remember who began.
-    side["root"] = SECOND_PLAYER_ROOT if state["turn"] == 2 else 0
+    side["root"] = 0
     side["refresh_used"] = False
     side["steps_used"] = {"movement": False, "summon": False, "strike": False}
     side["open_step"] = None
@@ -63,6 +57,7 @@ def begin_turn(state: State, player: int) -> None:
     for iid, inst in state["instances"].items():
         if inst["zone"] == "field" and inst["controller"] == player:
             inst["effect_uses"] = {}
+    # Turn 1 is always the starting player's, so the counter is all this has to read.
     zones.draw(state, player, FIRST_TURN_HAND if state["turn"] == 1 else HAND_SIZE)
 
 
