@@ -15,12 +15,12 @@ to fix at the end of its own phase and expensive to fix three phases later.
 
 ---
 
-## Next steps (as of 2026-12-26)
+## Next steps (as of 2026-12-27)
 
 Start here when picking the work up again, and keep this list current.
 
 Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best agent:
-`engine/data/runs/league5/final.zip` (on the owner's PC only), always evaluated with
+`engine/data/runs/league6/final.zip` (on the owner's PC only), always evaluated with
 `--block-wasted-feeds`.
 
 1. [x] **Test the starting-player rule (Q78).** Settled: the starting player draws **3 cards** in the
@@ -32,11 +32,12 @@ Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best 
 4. [x] **Make room for more than four simultaneous triggers.** Done without changing the action
        space, so old checkpoints still load.
 5. [x] **Cross-check the balance numbers with `league3`.** All three agents name the same outliers.
-6. [ ] **Find out what makes Razorback Boar strong.** Cost 4, 1 Root and 3 attack each failed to
-       bring it inside the band. Next: forbid one side to buy it, to see what it is really worth,
-       then test it without Frenzy. The owner decides any card change.
-7. [ ] **Then one change at a time** for Inferno Phoenix and the weak Harvesters (Dalora, Marco,
-       Ricon, Frost).
+6. [x] **Razorback Boar now has 3 attack instead of 4**, the owner's call. `league6` trained 3M steps
+       on it: 67.3% against its cost, down from 73.9%, and no longer clearly outside the band.
+7. [ ] **Inferno Phoenix.** Worth more than the Boar: going without it costs 5.4 points. The owner
+       decides what to change. Measure with `eval_agent.py --agent-never-buys inferno_phoenix`.
+8. [ ] **Then the Harvesters, one at a time.** Weak for every agent: Dalora, Marco, Ricon, Frost.
+       Strong: Bronn, Nobb, Doralu, Eery.
 
 ---
 
@@ -2920,8 +2921,8 @@ one another, so they agree more easily than three independent ones would.
 | Dalora | 40.2% | 39.6% | 37.5% |
 
 - **Razorback Boar is too good for 3 Root**, clearly and for all three.
-- **No single change tried so far brings it inside the band.** Each was measured in a throwaway copy,
-  on the same 2,880 setups. No card in `shared/cards/` was changed.
+- **No single change brought it clearly inside the band.** Each was measured in a throwaway copy,
+  on the same 2,880 setups. The owner then chose 3 attack.
 
   | Razorback Boar | agent | against its cost | wins when bought | run |
   |---|---|---|---|---|
@@ -2932,10 +2933,23 @@ one another, so they agree more easily than three independent ones would.
   | gains 1 Root, not 2 | `league5` | 73.1% | 64.6% | `boar-root1-league5` |
   | 3 attack, not 4 | `league5` | 68.9% | 60.5% | `boar-attack3-league5` |
 
-  Only the third cost row comes from an agent that had practised the change. Still untested: its
+  Only the third cost-4 row comes from an agent that had practised the change. Still untested: its
   Frenzy, which removes a drained card from the bag and draws one on every kill.
-- **The number may overstate the card.** Winning after buying it is not proof that it won the game.
-  A direct test is to forbid one side to buy it and see how much that side loses.
+- **The number overstates the card.** Winning after buying it is not proof that it won the game. The
+  direct test forbids one side to buy a card (`--agent-never-buys`) and counts what that costs it,
+  2,880 games each, on the same setups as the mirror, with the Boar at 3 attack:
+
+  | forbidden card | agent | win rate without it | loss | run |
+  |---|---|---|---|---|
+  | Temporal Shifter, for comparison | `league5` | 49.0% | 0.4 (+-1.5) | `ban-temporal_shifter` |
+  | Razorback Boar | `league5` | 46.5% | 2.9 (+-1.5) | `ban-razorback_boar` |
+  | **Inferno Phoenix** | `league5` | 44.0% | **5.4** (+-1.2) | `ban-inferno_phoenix` |
+  | Razorback Boar | `league6` | 47.7% | 3.1 (+-1.5) | `league6-ban-razorback_boar` |
+
+  The Boar at 4 attack was not measured this way.
+- **`league6` is `league5` trained 3M steps on the 3-attack Boar.** 86.6% against greedy; the first
+  player wins 54.3%. Boar 67.3% and Inferno Phoenix 67.6% against cards of their cost, and only the
+  Phoenix is still clearly above the band. Not played directly against `league5`.
 - **Inferno Phoenix sits at the upper edge** of the 35-65% band.
 - **Dalora is the weakest Harvester** on average; Marco, Ricon and Frost are weak for all three too.
 - Nobb, Bronn, Doralu and Eery are strong for all three. Their order changes from agent to agent.
