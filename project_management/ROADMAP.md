@@ -31,8 +31,12 @@ Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best 
        in Phase 7, "Balance numbers from three agents".
 4. [x] **Make room for more than four simultaneous triggers.** Done without changing the action
        space, so old checkpoints still load.
-5. [ ] **Cross-check the balance numbers with `league3`**, then try one card change at a time.
-       Candidates: Razorback Boar from cost 3 to 4, Inferno Phoenix, Eery, Frost, Dalora.
+5. [x] **Cross-check the balance numbers with `league3`.** All three agents name the same outliers.
+6. [ ] **Find out what makes Razorback Boar strong.** Cost 4, 1 Root and 3 attack each failed to
+       bring it inside the band. Next: forbid one side to buy it, to see what it is really worth,
+       then test it without Frenzy. The owner decides any card change.
+7. [ ] **Then one change at a time** for Inferno Phoenix and the weak Harvesters (Dalora, Marco,
+       Ricon, Frost).
 
 ---
 
@@ -2916,9 +2920,22 @@ one another, so they agree more easily than three independent ones would.
 | Dalora | 40.2% | 39.6% | 37.5% |
 
 - **Razorback Boar is too good for 3 Root**, clearly and for all three.
-- **Cost 4 hardly changes that.** Measured in a throwaway copy on the same setups (`boar4-league5`,
-  `boar4-league3`): 68.8% and 70.1% against cards of its cost, and bought nearly as often. Neither
-  agent had trained on the new price.
+- **No single change tried so far brings it inside the band.** Each was measured in a throwaway copy,
+  on the same 2,880 setups. No card in `shared/cards/` was changed.
+
+  | Razorback Boar | agent | against its cost | wins when bought | run |
+  |---|---|---|---|---|
+  | as printed | `league5` | 73.9% | 65.0% | `league5-mirror` |
+  | cost 4 | `league5` | 68.8% | 62.4% | `boar4-league5` |
+  | cost 4 | `league3` | 70.1% | 67.0% | `boar4-league3` |
+  | cost 4 | `league5` + 2M steps on that price | 72.2% | 65.5% | `league5-boar4-mirror` |
+  | gains 1 Root, not 2 | `league5` | 73.1% | 64.6% | `boar-root1-league5` |
+  | 3 attack, not 4 | `league5` | 68.9% | 60.5% | `boar-attack3-league5` |
+
+  Only the third cost row comes from an agent that had practised the change. Still untested: its
+  Frenzy, which removes a drained card from the bag and draws one on every kill.
+- **The number may overstate the card.** Winning after buying it is not proof that it won the game.
+  A direct test is to forbid one side to buy it and see how much that side loses.
 - **Inferno Phoenix sits at the upper edge** of the 35-65% band.
 - **Dalora is the weakest Harvester** on average; Marco, Ricon and Frost are weak for all three too.
 - Nobb, Bronn, Doralu and Eery are strong for all three. Their order changes from agent to agent.
