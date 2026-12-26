@@ -15,7 +15,7 @@ to fix at the end of its own phase and expensive to fix three phases later.
 
 ---
 
-## Next steps (as of 2026-12-25)
+## Next steps (as of 2026-12-26)
 
 Start here when picking the work up again, and keep this list current.
 
@@ -23,15 +23,18 @@ Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best 
 `engine/data/runs/league4/final.zip` (on the owner's PC only), always evaluated with
 `--block-wasted-feeds`.
 
-1. [ ] **Test the starting-player rule (Q78).** The first player wins 58.9%. Try drawing **4 cards
-       instead of 5** in their very first turn, and if that is not enough, 3. Then +1 and +2 Root
-       for the second player as the fallback. One variant at a time, 2,880 games of `league4`
-       against itself each, compared with run `league4-mirror`. The hand is drawn in `turn.py`
-       (`HAND_SIZE`). Keep it switchable until the owner has chosen a rule.
-2. [ ] **Fine-tune the agent on the chosen rule and measure again**, since it only knows the old one.
-3. [ ] **Make room for more than four simultaneous triggers** in the action space. Changing its size
-       affects existing checkpoints, so plan that before step 2's training.
-4. [ ] **Cross-check the balance numbers with `league3`**, then try one card change at a time.
+1. [x] **Test the starting-player rule (Q78).** Seven variants measured; the table is in Q78. Only
+       **3 cards for the first player plus 1 Root for the second** lands in the 48-52% target
+       (49.9%).
+2. [ ] **The owner picks the rule (Q78).** Then make it the default in `turn.py`
+       (`FIRST_TURN_HAND`, `SECOND_PLAYER_ROOT`), write it into `rules_overview.md`, and move Q78 to
+       `closed-questions.md`. Until then `eval_agent.py --first-turn-hand / --second-player-root`
+       plays a variant.
+3. [ ] **Fine-tune the agent on the chosen rule and measure again**, since it only knows the old one.
+       `run_league.ps1 -BlockWaste`, started from `league4`.
+4. [x] **Make room for more than four simultaneous triggers.** Done without changing the action
+       space, so old checkpoints still load.
+5. [ ] **Cross-check the balance numbers with `league3`**, then try one card change at a time.
        Candidates: Razorback Boar from cost 3 to 4, Inferno Phoenix, Eery, Frost, Dalora.
 
 ---
@@ -2876,9 +2879,16 @@ Open:
         Inferno Phoenix (68.7%).
 - [ ] **It rarely moves and then strikes.** On 66.2% of the turns where a move would have put the
       enemy Harvester in range, `league4` did not take the strike. Not every one of those is a mistake.
-- [ ] **Five or more triggers at once do not fit the action space**, which has room to order four.
-      Such games are abandoned safely in training (three in one night) and count as
-      crashes in evaluation, but the gap is real.
+- [x] **Five or more triggers at once did not fit the action space**, which has room to order four.
+      Such games were abandoned in training and counted as crashes in evaluation. Up to nine
+      occurred, and nine have 362,880 orders, so a bigger bound was no answer. The engine now asks
+      for the next trigger one at a time until four are left (`chain.ORDER_AT_ONCE`).
+- [x] **Both sides' triggers now share one chain**, as Q23 ruling 8 says. The active player's used
+      to resolve before the other side's were added. Rare (1 pool in 301), and **`rules_hash` does
+      not notice it**: its three fixed games never reach that position.
+- [x] **An evaluation is filed under the rules and cards it played.** It used to copy both hashes
+      from the agent's training run, so an old agent on a new rule or a changed card looked like
+      the old game.
 
 #### Margin-weight and oversample sweep, unspent
 

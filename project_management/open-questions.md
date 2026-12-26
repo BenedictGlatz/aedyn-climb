@@ -205,7 +205,25 @@ remember afterwards. Side effect: that player goes through their 10-card bag sli
 * **No attack in the first player's first turn** may do little, if hardly anyone attacks then.
 * **More HP for the second player** is finely adjustable but contradicts the printed number.
 
-Take the simplest rule that lands between 48% and 52%. Not measured yet.
+Take the simplest rule that lands between 48% and 52%.
+
+**Measured on 2026-12-26.** `league4` against itself, the same 2,880 setups each, +-1.8 points:
+
+| first player's first hand | second player's extra Root | first player wins | run |
+|---|---|---|---|
+| 5 (today) | 0 | 58.9% | `league4-mirror` |
+| 4 | 0 | 56.6% | `q78-hand4` |
+| 3 | 0 | 53.5% | `q78-hand3` |
+| 5 | 1 | 54.9% | `q78-root1` |
+| 5 | 2 | 54.7% | `q78-root2` |
+| 4 | 1 | 54.3% | `q78-hand4-root1` |
+| **3** | **1** | **49.9%** | `q78-hand3-root1` |
+
+**Recommendation now: 3 cards and 1 Root.** It is the only variant in the target range, and still
+one sentence at setup. A second extra Root adds nothing over the first.
+
+The limit of these numbers: the agent learned the game under today's rule and has never practised
+any of these. It has to be trained on the chosen rule and measured again before the rule is final.
 
 ---
 
