@@ -27,6 +27,34 @@ def test_preparation_resets_root_drains_the_hand_and_draws_five() -> None:
     assert len(side["deck"]) == 10 - turn.HAND_SIZE
 
 
+def _opening_turns(count: int) -> list[tuple[int, int]]:
+    """(cards in hand, Root) at the start of each of the game's first `count` turns."""
+    state = ac.new_game(4242, starting_player=1)
+    seen = []
+    for _ in range(count):
+        side = state["players"][state["active_player"]]
+        seen.append((len(side["hand"]), side["root"]))
+        state = ac.apply(state, boards.action(state, type="END_TURN"))
+    return seen
+
+
+def test_by_default_nothing_makes_up_for_going_first() -> None:
+    """Q78 is open, so the printed rules stay the default."""
+    assert _opening_turns(4) == [(5, 0)] * 4
+
+
+def test_a_smaller_first_hand_touches_only_the_very_first_turn(monkeypatch) -> None:
+    """Q78. The starting player alone, once: their second turn draws five like any other."""
+    monkeypatch.setattr(turn, "FIRST_TURN_HAND", 4)
+    assert _opening_turns(4) == [(4, 0), (5, 0), (5, 0), (5, 0)]
+
+
+def test_opening_root_goes_to_the_second_player_once(monkeypatch) -> None:
+    """Q78's fallback."""
+    monkeypatch.setattr(turn, "SECOND_PLAYER_ROOT", 2)
+    assert _opening_turns(4) == [(5, 0), (5, 2), (5, 0), (5, 0)]
+
+
 def test_the_hand_drains_rather_than_decaying() -> None:
     """A drained card comes back on the next reshuffle; that is the whole difference between
     Drain and Decay, and the reason a 10-card bag is seen roughly every two turns."""

@@ -22,11 +22,12 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
+from aedyn_climb import turn  # noqa: E402
 from aedyn_climb.analysis import (exposure as exposure_probe,  # noqa: E402
                                   feeding as feeding_probe, lethal as lethal_probe,
                                   reach as reach_probe)
 from aedyn_climb.bots.match import MatchSetup  # noqa: E402
-from aedyn_climb.rl import checkpoint  # noqa: E402
+from aedyn_climb.rl import checkpoint, manifest as manifest_lib  # noqa: E402
 from aedyn_climb.rl.env import Match  # noqa: E402
 from aedyn_climb.rl.move_filter import play_mask  # noqa: E402
 from aedyn_climb.rl.policies import BotOpponent, ModelOpponent, RandomIndexOpponent  # noqa: E402
@@ -161,8 +162,22 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
     return record
 
 
+def use_rules(first_turn_hand: int, second_player_root: int) -> None:
+    """Play this process's games under one Q78 variant.
+
+    Called in the parent AND in every worker: Windows starts workers from a fresh import, so a
+    switch set only in the parent would silently measure the printed rules.
+    """
+    turn.FIRST_TURN_HAND = first_turn_hand
+    turn.SECOND_PLAYER_ROOT = second_player_root
+    # The fingerprint is cached per process and was possibly taken before the switch.
+    manifest_lib.rules_hash.cache_clear()
+
+
 def init_worker(model_path: str, device: str, search: dict | None = None,
-                block_waste: bool = False) -> None:
+                block_waste: bool = False,
+                rules: tuple[int, int] = (turn.FIRST_TURN_HAND, turn.SECOND_PLAYER_ROOT)) -> None:
+    use_rules(*rules)
     checkpoint.single_threaded()
     _WORKER["model"] = checkpoint.load_for_play(model_path, device)
     _WORKER["device"] = device

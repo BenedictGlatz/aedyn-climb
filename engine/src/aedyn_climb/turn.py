@@ -28,6 +28,16 @@ State = dict[str, Any]
 #: The Preparation Phase draw.
 HAND_SIZE = 5
 
+#: Q78: what makes up for going first. **Both are switches because the question is open**, in the
+#: way `market.CROSS_BUY_EXEMPTS_OWN_FACTION` is one: the defaults are the printed rules, and a
+#: measurement changes one of them at a time (`eval_agent.py --first-turn-hand`,
+#: `--second-player-root`).
+#:
+#: The first is how many cards the starting player draws in the very first turn of the game. The
+#: second is how much Root the other player begins their own first turn with.
+FIRST_TURN_HAND = HAND_SIZE
+SECOND_PLAYER_ROOT = 0
+
 
 def begin_turn(state: State, player: int) -> None:
     """Everything in the Preparation Phase that is not a decision."""
@@ -42,7 +52,9 @@ def begin_turn(state: State, player: int) -> None:
         inst["moved_by_effect_this_turn"] = False
 
     side = state["players"][player]
-    side["root"] = 0
+    # Turn 1 is always the starting player's and turn 2 always the other's, so the turn counter
+    # says whose opening turn this is without the state having to remember who began.
+    side["root"] = SECOND_PLAYER_ROOT if state["turn"] == 2 else 0
     side["refresh_used"] = False
     side["steps_used"] = {"movement": False, "summon": False, "strike": False}
     side["open_step"] = None
@@ -51,7 +63,7 @@ def begin_turn(state: State, player: int) -> None:
     for iid, inst in state["instances"].items():
         if inst["zone"] == "field" and inst["controller"] == player:
             inst["effect_uses"] = {}
-    zones.draw(state, player, HAND_SIZE)
+    zones.draw(state, player, FIRST_TURN_HAND if state["turn"] == 1 else HAND_SIZE)
 
 
 def enter_action_phase(state: State) -> None:

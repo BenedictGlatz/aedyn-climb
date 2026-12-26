@@ -43,13 +43,14 @@ sys.path.insert(0, str(REPO_ROOT / "engine" / "src"))
 
 sys.path.insert(0, str(REPO_ROOT / "engine" / "tools"))
 
-from aedyn_climb import cards, setup as game_setup  # noqa: E402
+from aedyn_climb import cards, setup as game_setup, turn  # noqa: E402
 from aedyn_climb.analysis import results_db  # noqa: E402
 from aedyn_climb.rl import checkpoint, manifest as manifest_lib  # noqa: E402
 
 # Playing and watching one match lives next door -- see `eval_match.py` for why the two were
 # split. `PROBES` names what may be watched; this file only decides which of them are on.
-from eval_match import PROBES, REPORTS, init_worker, play_job, set_worker  # noqa: E402
+from eval_match import (PROBES, REPORTS, init_worker, play_job, set_worker,  # noqa: E402
+                        use_rules)
 
 DEFAULT_DB = REPO_ROOT / "engine" / "data" / "results.db"
 
@@ -80,7 +81,20 @@ def bags_for(pair: tuple[str, str], counts: dict[str, int] | None):
                  for harvester in pair)
 
 
+def played_manifest(manifest: dict) -> dict:
+    """The checkpoint's manifest, with the hashes of the game actually PLAYED.
+
+    The manifest says what the agent was trained on. A run is compared by what its games were
+    played on, and those differ in exactly the runs that matter: an old agent trying a new rule or
+    a changed card. `parent_run` in the config still leads back to the training side.
+    """
+    return {**manifest, "card_set_hash": manifest_lib.card_set_hash(),
+            "rules_hash": manifest_lib.rules_hash()}
+
+
 def run(args: argparse.Namespace) -> int:
+    rules = (args.first_turn_hand, args.second_player_root)
+    use_rules(*rules)
     model = checkpoint.load_for_play(args.model, args.device)
     run_dir = Path(args.model).parent
     manifest_path = run_dir / "manifest.json"
@@ -92,12 +106,14 @@ def run(args: argparse.Namespace) -> int:
     results_db.start_run(
         connection, run_id=args.run_id, kind="eval",
         policies=(_model_name(args.model), args.opponent), bag=args.bag or None,
-        manifest=manifest, train_steps=(manifest.get("config") or {}).get("steps"),
+        manifest=played_manifest(manifest), train_steps=(manifest.get("config") or {}).get("steps"),
         notes=args.notes,
         config={"games": args.games, "model": str(args.model), "opponent": args.opponent,
                 "swap_seats": args.swap_seats, "deterministic": args.deterministic,
                 "parent_run": manifest.get("run_id"),
-                "block_wasted_feeds": args.block_wasted_feeds})
+                "block_wasted_feeds": args.block_wasted_feeds,
+                "first_turn_hand": args.first_turn_hand,
+                "second_player_root": args.second_player_root})
 
     # One tuple rather than a flag per probe on every job. See `eval_match.PROBES`: the point of
     # the registry is that adding a probe is a flag here and nothing else.
@@ -127,7 +143,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"agent plans its turns: width {args.search_width}, expand {args.search_expand}, "
               f"leaves by {args.search_value_net or 'the checkpoint value head'}", file=sys.stderr)
     for record in _results(jobs, args.jobs, str(args.model), args.device, model, search_spec,
-                           args.block_wasted_feeds):
+                           args.block_wasted_feeds, rules):
         records.append(record)
         seat = record["agent_seat"]
         if record["outcome"] == "crash":
@@ -153,7 +169,7 @@ def run(args: argparse.Namespace) -> int:
         # diagnostic is a bigger commitment than the diagnostic has earned. Read it off the run.
         merge, report = REPORTS[name]
         print(report(merge(record.get(name) for record in records)))
-    print(f"card set {manifest.get('card_set_hash', '?')}")
+    print(f"card set {manifest_lib.card_set_hash()}, rules {manifest_lib.rules_hash()}")
     print(f"wrote {args.db} as run '{args.run_id}'")
     if crashes:
         print(f"CRASHES: {crashes}", file=sys.stderr)
@@ -170,7 +186,8 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _results(jobs, workers: int, model_path: str, device: str, model, search=None,
-             block_waste: bool = False):
+             block_waste: bool = False,
+             rules: tuple[int, int] = (turn.FIRST_TURN_HAND, turn.SECOND_PLAYER_ROOT)):
     if workers == 1:
         set_worker(model, device, search, block_waste)
         yield from (play_job(job) for job in jobs)
@@ -178,7 +195,7 @@ def _results(jobs, workers: int, model_path: str, device: str, model, search=Non
     from concurrent.futures import ProcessPoolExecutor
 
     with ProcessPoolExecutor(max_workers=workers, initializer=init_worker,
-                             initargs=(model_path, device, search, block_waste)) as pool:
+                             initargs=(model_path, device, search, block_waste, rules)) as pool:
         yield from pool.map(play_job, jobs, chunksize=2)
 
 
@@ -225,6 +242,10 @@ def main(argv: list[str] | None = None) -> int:
                              "Root-only Fruit to an enemy card when an own card could eat it. "
                              "A different player from the plain checkpoint, so say so on "
                              "anything quoted from it. Not with --search")
+    parser.add_argument("--first-turn-hand", type=int, default=turn.FIRST_TURN_HAND,
+                        help="Q78: cards the starting player draws in the game's first turn")
+    parser.add_argument("--second-player-root", type=int, default=turn.SECOND_PLAYER_ROOT,
+                        help="Q78: Root the other player begins their own first turn with")
     parser.add_argument("--seed", type=int, default=500_000)
     parser.add_argument("--device", default="cpu",
                         help="cpu is faster here: batch-of-one inference in many workers beats "
