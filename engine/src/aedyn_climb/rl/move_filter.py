@@ -44,11 +44,32 @@ def wasted_feeds(state: State, legal: list[Action]) -> list[Action]:
     return wasted
 
 
-def play_mask(match: Match, block_waste: bool = False) -> np.ndarray:
+def purchases_of(state: State, legal: list[Action], card_id: str) -> list[Action]:
+    """The offers that buy this card, from either row.
+
+    For measuring what a card is worth: one side goes without it and the win rate says how much
+    that cost. Leaving them out never empties the offer list, since buying is always optional.
+    """
+    bought = []
+    for entry in legal:
+        action = entry["action"]
+        if action["type"] != "BUY":
+            continue
+        on_offer = st.pile(state, action["row"], "observation")[action["slot"]]
+        if st.card_id(state, on_offer) == card_id:
+            bought.append(entry)
+    return bought
+
+
+def play_mask(match: Match, block_waste: bool = False, never_buy: str | None = None) -> np.ndarray:
     """What a checkpoint chooses from. Unfiltered by default, so older numbers stay comparable."""
     mask = np.array(match.mask(), dtype=bool)
     if block_waste:
         wasted = wasted_feeds(match.state, match.legal())
         if wasted:
             mask[list(ai.lookup(match.state, wasted))] = False
+    if never_buy:
+        banned = purchases_of(match.state, match.legal(), never_buy)
+        if banned:
+            mask[list(ai.lookup(match.state, banned))] = False
     return mask

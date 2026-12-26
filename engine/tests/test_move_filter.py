@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -51,6 +52,29 @@ def test_the_mask_loses_exactly_the_wasted_feeds_and_only_when_asked() -> None:
         seen += len(wasted)
         match.step(int(blocked.nonzero()[0][0]))
     assert seen, "the game never offered a wasted feed, so this proved nothing"
+
+
+def test_a_banned_card_is_the_only_purchase_that_disappears() -> None:
+    match = Match(MatchSetup(seed=3, harvesters=("bronn", "doralu"), starting_player=0,
+                             bags=None))
+    pick = random.Random(0)
+    seen = others = 0
+    for _ in range(400):
+        if match.over:
+            break
+        state = match.state
+        buys = [entry["action"] for entry in match.legal() if entry["action"]["type"] == "BUY"]
+        names = [st.card_id(state, st.pile(state, buy["row"], "observation")[buy["slot"]])
+                 for buy in buys]
+        plain = move_filter.play_mask(match)
+        if names:
+            banned = move_filter.play_mask(match, never_buy=names[0])
+            assert plain.sum() - banned.sum() == names.count(names[0])
+            assert banned.any()
+            seen += 1
+            others += len(set(names)) > 1
+        match.step(int(pick.choice(plain.nonzero()[0])))
+    assert seen and others, "nothing was ever for sale, so this proved nothing"
 
 
 def test_the_training_environment_hides_the_wasted_feeds_from_the_learner() -> None:

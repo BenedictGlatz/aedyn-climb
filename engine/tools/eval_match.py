@@ -101,7 +101,7 @@ def make_opponent(spec: str, seed: int, device: str, block_waste: bool = False):
 
 def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
              deterministic: bool = True, probes: tuple[str, ...] = (), searcher=None,
-             block_waste: bool = False) -> dict:
+             block_waste: bool = False, never_buy: str | None = None) -> dict:
     """One match: the agent in `agent_seat`, the opponent in the other.
 
     **Deterministic by default, and it has to match how the opponent plays.** `ModelOpponent`
@@ -138,7 +138,7 @@ def play_one(model, opponent, setup: MatchSetup, agent_seat: int, device: str,
                 watchers.watch(position, offers, match.log[before])
             continue
         vector = encode(match.view(player))
-        mask = play_mask(match, block_waste)
+        mask = play_mask(match, block_waste, never_buy)
         index, _ = model.predict(vector, action_masks=mask, deterministic=deterministic)
         if watchers:
             # Before stepping, and against the same cached offer table the mask was built
@@ -175,20 +175,18 @@ def use_rules(first_turn_hand: int) -> None:
 
 def init_worker(model_path: str, device: str, search: dict | None = None,
                 block_waste: bool = False,
-                first_turn_hand: int = turn.FIRST_TURN_HAND) -> None:
+                first_turn_hand: int = turn.FIRST_TURN_HAND,
+                never_buy: str | None = None) -> None:
     use_rules(first_turn_hand)
     checkpoint.single_threaded()
-    _WORKER["model"] = checkpoint.load_for_play(model_path, device)
-    _WORKER["device"] = device
-    _WORKER["search"] = search
-    _WORKER["block_waste"] = block_waste
+    set_worker(checkpoint.load_for_play(model_path, device), device, search, block_waste, never_buy)
 
 
 def set_worker(model, device: str, search: dict | None = None,
-               block_waste: bool = False) -> None:
-    """The single-process path, where there is no pool to initialise."""
+               block_waste: bool = False, never_buy: str | None = None) -> None:
+    """What every game of this process shares; called directly when there is no pool."""
     _WORKER["model"], _WORKER["device"], _WORKER["search"] = model, device, search
-    _WORKER["block_waste"] = block_waste
+    _WORKER["block_waste"], _WORKER["never_buy"] = block_waste, never_buy
 
 
 def make_searcher(model, device: str):
@@ -231,7 +229,7 @@ def play_job(job: tuple) -> dict:
         record = play_one(_WORKER["model"], opponent, setup, seat, device,
                           deterministic=deterministic, probes=tuple(probes),
                           searcher=make_searcher(_WORKER["model"], device),
-                          block_waste=block_waste)
+                          block_waste=block_waste, never_buy=_WORKER.get("never_buy"))
     except Exception as error:  # noqa: BLE001 -- reported, with the seed that reproduces it
         return {"setup": setup.as_json(), "outcome": "crash", "winner": None, "turns": 0,
                 "agent_seat": seat, "match_id": number,
