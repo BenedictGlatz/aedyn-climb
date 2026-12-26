@@ -20,16 +20,15 @@ to fix at the end of its own phase and expensive to fix three phases later.
 Start here when picking the work up again, and keep this list current.
 
 Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best agent:
-`engine/data/runs/league4/final.zip` (on the owner's PC only), always evaluated with
+`engine/data/runs/league5/final.zip` (on the owner's PC only), always evaluated with
 `--block-wasted-feeds`.
 
 1. [x] **Test the starting-player rule (Q78).** Settled: the starting player draws **3 cards** in the
        very first turn, nothing for the second player. `league4` gives the first player 53.5% there.
 2. [x] **Make it the default** (`turn.FIRST_TURN_HAND`).
-3. [ ] **Fine-tune the agent on the new rule and measure again.** Run `league5`, 9M steps from
-       `league4`, started on 2026-12-26 with the same settings. It then plays greedy (`league5`) and
-       itself (`league5-mirror`, 2,880 games, seed 900000). Compare the mirror with `q78-hand3`, not
-       with `league4-mirror`, which is the old rule.
+3. [x] **Fine-tune the agent on the new rule and measure again.** `league5`, 9M steps from
+       `league4`, beats it 55.1% directly. The first player wins 55.0% against itself. Results are
+       in Phase 7, "Balance numbers from three agents".
 4. [x] **Make room for more than four simultaneous triggers.** Done without changing the action
        space, so old checkpoints still load.
 5. [ ] **Cross-check the balance numbers with `league3`**, then try one card change at a time.
@@ -2869,8 +2868,8 @@ Open:
       `league3` **58.7%** of the time with the filter on for both. The run cannot say how much of
       that is the filter and how much the 9M extra steps. Evaluate it with
       `--block-wasted-feeds`; replays, the search and the Play menu do not use the filter.
-- [ ] **Check the first balance numbers of a strong agent.** `league4` against itself, 2,880 games,
-      run `league4-mirror`. One agent's opinion, so confirm before changing a card:
+- [x] **Check the first balance numbers of a strong agent.** `league4` against itself, 2,880 games,
+      run `league4-mirror`, on the rule before Q78. Confirmed below by two more agents:
       - First player wins **58.9%**.
       - Harvesters spread over 23.3 points: Eery 61.8% down to Dalora 40.2% and Frost 38.5%.
       - Two Aedyn cards clear the 35-65% band after adjusting for cost: Razorback Boar (70.6%) and
@@ -2887,6 +2886,42 @@ Open:
 - [x] **An evaluation is filed under the rules and cards it played.** It used to copy both hashes
       from the agent's training run, so an old agent on a new rule or a changed card looked like
       the old game.
+
+#### Balance numbers from three agents (2026-12-26)
+
+`league5` is `league4` trained 9M steps further on the Q78 rule. All on that rule, with the filter:
+
+| match | games | win rate |
+|---|---|---|
+| `league4` against greedy (`league4-newrule`) | 1,440 | 82.7% |
+| `league5` against greedy (`league5`) | 1,440 | 85.6% |
+| `league5` against `league4` (`league5-vs-league4`) | 1,440 | **55.1%** (+-2.6) |
+
+Each agent against itself, 2,880 games, about +-1.8 points on the first player and +-4.5 on a
+Harvester. `league4` played the old rule, the other two the new one. The agents were trained from
+one another, so they agree more easily than three independent ones would.
+
+| | `league4-mirror` | `league5-mirror` | `league3-mirror-q78` |
+|---|---|---|---|
+| First player wins | 58.9% | 55.0% | 53.1% |
+| **Razorback Boar**, against cards of its cost | 70.6% | 73.9% | 70.0% |
+| Inferno Phoenix, against cards of its cost | 68.7% | 67.2% | 65.1% |
+| Nobb | 56.5% | 59.0% | 62.7% |
+| Bronn | 56.6% | 59.9% | 58.3% |
+| Doralu | 55.0% | 55.8% | 60.2% |
+| Eery | 61.8% | 55.4% | 57.7% |
+| Frost | 38.5% | 43.8% | 45.6% |
+| Ricon | 44.8% | 43.2% | 43.5% |
+| Marco | 42.9% | 39.4% | 42.1% |
+| Dalora | 40.2% | 39.6% | 37.5% |
+
+- **Razorback Boar is too good for 3 Root**, clearly and for all three.
+- **Cost 4 hardly changes that.** Measured in a throwaway copy on the same setups (`boar4-league5`,
+  `boar4-league3`): 68.8% and 70.1% against cards of its cost, and bought nearly as often. Neither
+  agent had trained on the new price.
+- **Inferno Phoenix sits at the upper edge** of the 35-65% band.
+- **Dalora is the weakest Harvester** on average; Marco, Ricon and Frost are weak for all three too.
+- Nobb, Bronn, Doralu and Eery are strong for all three. Their order changes from agent to agent.
 
 #### Margin-weight and oversample sweep, unspent
 

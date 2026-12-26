@@ -2702,5 +2702,5 @@ were wrong with it were rules rather than rendering.
       player, which would contradict the printed number.
 
       Side effect: that player goes through their 10-card bag slightly out of step. And the agent
-      behind these numbers had only practised the old rule, so they are measured again after it has
-      been trained on this one.
+      behind these numbers had only practised the old rule. Trained on this one for 9M more steps
+      (`league5-mirror`), it gives the first player **55.0%**, within chance of the 53.5% above.
