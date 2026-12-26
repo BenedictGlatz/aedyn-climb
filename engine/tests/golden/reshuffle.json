@@ -7473,7 +7473,7 @@
         },
         "facing": "N",
         "exhausted": false,
-        "damage": 8,
+        "damage": 6,
         "moved_this_turn": true,
         "attacks_used": 0,
         "summoned_this_turn": false,
