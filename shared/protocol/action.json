@@ -188,7 +188,7 @@
         "number": { "type": "integer" },
         "consumer": { "$ref": "#/$defs/instance_id" },
         "order": {
-          "$comment": "A permutation of indices into `pending.triggers` -- the order this player's simultaneous triggers go onto the chain. Indices rather than instance ids, because one card can hold two rows that fire at once and an id could not tell them apart.",
+          "$comment": "A permutation of indices into `pending.triggers` -- the order this player's simultaneous triggers go onto the chain. With more than four waiting it holds ONE index instead, the trigger that goes on next, and the question is asked again until four are left. Indices rather than instance ids, because one card can hold two rows that fire at once and an id could not tell them apart.",
           "type": "array",
           "items": { "type": "integer", "minimum": 0 }
         }

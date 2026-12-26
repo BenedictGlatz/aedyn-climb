@@ -15,7 +15,7 @@ from __future__ import annotations
 from itertools import combinations, permutations
 from typing import Any
 
-from . import queries, selectors, state as st
+from . import chain, queries, selectors, state as st
 from .context import Context
 from .effects import questions as question_lib
 
@@ -107,9 +107,13 @@ def _open_question(state: State, frame: dict[str, Any]) -> dict[str, Any] | None
 def _orderings(state: State, player: int) -> list[Action]:
     """Q23 ruling 8: each player orders their own simultaneous triggers, answered by one CHOOSE
     carrying the whole permutation rather than one pick at a time -- so a player with three costs
-    the chain one decision instead of three."""
+    the chain one decision instead of three.
+
+    Beyond `chain.ORDER_AT_ONCE` it IS one pick at a time, because the permutations explode."""
     mine = [i for i, frame in enumerate(state["pending"]["triggers"])
             if frame["resolver"] == player]
+    if len(mine) > chain.ORDER_AT_ONCE:
+        return [{"type": "CHOOSE", "order": [i]} for i in mine]
     return [{"type": "CHOOSE", "order": list(order)} for order in permutations(mine)]
 
 

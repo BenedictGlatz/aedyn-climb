@@ -245,7 +245,7 @@
       "axes": [
         "permutation of this player's simultaneous triggers"
       ],
-      "$comment": "Q23 ruling 8, answered in one CHOOSE. Sized as the sum of n! for n up to `order_max`, enumerated lexicographically -- 34 slots for up to four triggers, against a measured maximum of two."
+      "$comment": "Q23 ruling 8, answered in one CHOOSE. Sized as the sum of n! for n up to `order_max`, enumerated lexicographically -- 34 slots for up to four triggers, against a measured maximum of two. Longer pools do occur (nine, in a training game) and are not a reason to raise the bound: 9! is 362,880. The engine asks for them one at a time until `order_max` are left, and such a pick is encoded as CHOOSE_NUMBER, the place of the trigger in the pool."
     },
     {
       "name": "CHOOSE_TARGETS_MULTI",

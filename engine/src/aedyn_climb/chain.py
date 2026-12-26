@@ -31,6 +31,13 @@ State = dict[str, Any]
 #: during Phase 4's ten thousand games rather than a hang nobody can attach a state to.
 _MAX_CYCLES = 500
 
+#: Up to this many simultaneous triggers are ordered in one answer. Beyond it the player names
+#: them one at a time until this many are left. The same orders are reachable either way; what
+#: changes is the size of the list -- nine triggers, which a training game reached, have 362,880
+#: orders, and the engine enumerates every legal answer. Matches `order_max` in
+#: `action_index.json`, and a test holds the two together.
+ORDER_AT_ONCE = 4
+
 
 class ChainLoop(RuntimeError):
     """The resolve/trigger/check cycle did not settle. Always a rules hole, never a bad action."""
@@ -196,8 +203,9 @@ def _promote_triggers(state: State) -> None:
         if len(mine) > 1:
             pending["decision"] = {"player": player, "kind": "ORDER_TRIGGERS"}
             return
+        # No return here: the other side's triggers join the SAME chain. Leaving now would hand a
+        # half-built chain back to `advance`, which would resolve it without a window.
         _promote(state, mine)
-        return
     open_window(state)
 
 
@@ -208,19 +216,26 @@ def _promote(state: State, order: list[int]) -> None:
     pending["triggers"] = [frame for i, frame in enumerate(pending["triggers"])
                            if i not in set(order)]
     pending["chain"] += moving
-    if not pending["triggers"]:
-        open_window(state)
 
 
 def order_triggers(state: State, player: int, order: list[int]) -> None:
     """Answer an ORDER_TRIGGERS decision. Indices rather than instance ids, because one card can
-    hold two rows that fire at once and an id could not tell them apart."""
+    hold two rows that fire at once and an id could not tell them apart.
+
+    With more than `ORDER_AT_ONCE` waiting, the answer names only the next one to go on.
+    """
     mine = [i for i, frame in enumerate(state["pending"]["triggers"])
             if frame["resolver"] == player]
     chosen = [i for i in order if i in mine]
-    chosen += [i for i in mine if i not in chosen]
+    if len(mine) > ORDER_AT_ONCE:
+        chosen = (chosen or mine)[:1]
+    else:
+        chosen += [i for i in mine if i not in chosen]
     state["pending"]["decision"] = None
     _promote(state, chosen)
+    # Whatever is still pooled goes on before anything resolves: the rest of this player's, then
+    # the other side's. Opens the window once the pool is empty.
+    _promote_triggers(state)
 
 
 def answer(state: State, payload: dict[str, Any]) -> None:

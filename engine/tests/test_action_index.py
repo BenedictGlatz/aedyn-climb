@@ -296,3 +296,20 @@ def test_an_unaddressable_instance_raises_rather_than_returning_a_sentinel() -> 
     state = game.new_game(7, ("nobb_apprentice", "bronn"), 0)
     with pytest.raises(slots.Unaddressable):
         slots.slot_of(state, 0, "no_such_instance")
+
+
+def test_a_pool_too_big_to_order_at_once_still_fits_the_space() -> None:
+    """Six or more simultaneous triggers used to abandon the game in training and count as a crash
+    in evaluation. Each pick has an index of its own, and the space did not grow for it."""
+    from aedyn_climb import chain
+
+    assert chain.ORDER_AT_ONCE == SPEC["bounds"]["order_max"]
+    for size in (2, 4, 5, 9):
+        state = game.new_game(1)
+        source = st.harvester(state, 0)
+        state["pending"]["triggers"] = [
+            {"kind": "EFFECT", "source": source, "effect_index": 0, "resolver": 0}] * size
+        state["pending"]["decision"] = {"player": 0, "kind": "ORDER_TRIGGERS"}
+        legal = game.legal_actions(state)
+        assert len(ai.lookup(state, legal)) == len(legal)
+    assert ai.space_size() == 10_509

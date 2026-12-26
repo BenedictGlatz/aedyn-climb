@@ -191,6 +191,11 @@ def _encode_choose(state: State, player: int, action: Action) -> int:
     if "tile" in action:
         return _flat("CHOOSE_TILE", tile_index(action["tile"]))
     if "order" in action:
+        if len(action["order"]) == 1:
+            # One trigger alone is never ordered, so a single entry always means "this one goes on
+            # next" out of a pool too big to order at once. A place in a list, so it is a number
+            # -- and the space keeps its size, which is what keeps old checkpoints loadable.
+            return _flat("CHOOSE_NUMBER", action["order"][0])
         return _flat("CHOOSE_ORDER", _order_ordinal(action["order"]))
     if "targets" in action:
         targets = action["targets"]
