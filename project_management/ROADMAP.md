@@ -34,8 +34,10 @@ Branch: `phase-7-filtered-training`, pushed but not yet merged into `dev`. Best 
 5. [x] **Cross-check the balance numbers with `league3`.** All three agents name the same outliers.
 6. [x] **Razorback Boar now has 3 attack instead of 4**, the owner's call. `league6` trained 3M steps
        on it: 67.3% against its cost, down from 73.9%, and no longer clearly outside the band.
-7. [ ] **Inferno Phoenix.** Worth more than the Boar: going without it costs 5.4 points. The owner
-       decides what to change. Measure with `eval_agent.py --agent-never-buys inferno_phoenix`.
+7. [ ] **Inferno Phoenix: limit its last effect** (3 nearby Symbiosis creatures drain all enemy
+       creatures). That effect is the whole strength of the card; the owner decides how to limit
+       it. Its Root gain went from 3 to 2, which changed nothing measurable. Card costs stay as they
+       are, because the cost curve is even across the biomes on purpose.
 8. [ ] **Then the Harvesters, one at a time.** Weak for every agent: Dalora, Marco, Ricon, Frost.
        Strong: Bronn, Nobb, Doralu, Eery.
 
@@ -2950,6 +2952,17 @@ one another, so they agree more easily than three independent ones would.
 - **`league6` is `league5` trained 3M steps on the 3-attack Boar.** 86.6% against greedy; the first
   player wins 54.3%. Boar 67.3% and Inferno Phoenix 67.6% against cards of their cost, and only the
   Phoenix is still clearly above the band. Not played directly against `league5`.
+- **Inferno Phoenix is strong because of one effect:** drain 3 nearby Symbiosis creatures to drain all
+  enemy creatures. `league6` against itself, one side never buys the card, 2,880 games each. With
+  both sides buying, the same seats win 50.8%. The agent had not trained on any variant.
+
+  | Phoenix | win rate without it | loss | run |
+  |---|---|---|---|
+  | 3 Root (before) | 43.6% | 7.2 (+-1.2) | `phoenix-root3-ban` |
+  | **2 Root (printed since 2026-12-27)** | 43.5% | 7.3 (+-1.2) | `phoenix2-ban-inferno_phoenix` |
+  | 2 Root, 3 movement | 43.6% | 7.2 (+-1.3) | `phoenix-move3-ban` |
+  | 2 Root, 1 attack | 43.8% | 7.1 (+-1.3) | `phoenix-attack1-ban` |
+  | 2 Root, without the drain effect | 52.0% | **none** (-1.1 +-1.5) | `phoenix-nodrain-ban` |
 - **Inferno Phoenix sits at the upper edge** of the 35-65% band.
 - **Dalora is the weakest Harvester** on average; Marco, Ricon and Frost are weak for all three too.
 - Nobb, Bronn, Doralu and Eery are strong for all three. Their order changes from agent to agent.
